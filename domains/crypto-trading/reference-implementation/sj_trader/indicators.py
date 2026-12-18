@@ -111,6 +111,51 @@ def atr(candles: Sequence[Candle], period: int=14) -> tuple[Decimal|None, ...]:
         current=(current*D(period-1)+trs[i])/D(period); out[i]=current
     return tuple(out)
 
+def adx(candles: Sequence[Candle], period: int=14) -> tuple[Decimal|None, ...]:
+    """Average Directional Index using Wilder smoothing; values are 0..100."""
+    _period(period)
+    if not candles:
+        raise IndicatorError("candles must not be empty")
+    if any(not isinstance(item, Candle) for item in candles):
+        raise IndicatorError("all items must be Candle instances")
+    if any(b.timestamp_ms <= a.timestamp_ms for a,b in zip(candles,candles[1:])):
+        raise IndicatorError("candle timestamps must be strictly increasing")
+    trs=true_range(candles)
+    plus_dm=[D(0)]
+    minus_dm=[D(0)]
+    for previous,current in zip(candles,candles[1:]):
+        up=current.high-previous.high
+        down=previous.low-current.low
+        plus_dm.append(up if up > down and up > 0 else D(0))
+        minus_dm.append(down if down > up and down > 0 else D(0))
+    out=[None]*len(candles)
+    if len(candles) < 2*period-1:
+        return tuple(out)
+    smooth_tr=sum(trs[:period],D(0))
+    smooth_plus=sum(plus_dm[:period],D(0))
+    smooth_minus=sum(minus_dm[:period],D(0))
+    dx_values=[]
+    adx_value=None
+    for i in range(period-1,len(candles)):
+        if i >= period:
+            smooth_tr=smooth_tr-smooth_tr/D(period)+trs[i]
+            smooth_plus=smooth_plus-smooth_plus/D(period)+plus_dm[i]
+            smooth_minus=smooth_minus-smooth_minus/D(period)+minus_dm[i]
+        if smooth_tr == 0:
+            plus_di=minus_di=D(0)
+        else:
+            plus_di=D(100)*smooth_plus/smooth_tr
+            minus_di=D(100)*smooth_minus/smooth_tr
+        denominator=plus_di+minus_di
+        dx=D(0) if denominator == 0 else D(100)*abs(plus_di-minus_di)/denominator
+        dx_values.append(dx)
+        if len(dx_values) == period:
+            adx_value=sum(dx_values,D(0))/D(period)
+            out[i]=adx_value
+        elif len(dx_values) > period:
+            adx_value=(adx_value*D(period-1)+dx)/D(period)
+            out[i]=adx_value
+    return tuple(out)
 def bollinger_bands(values: Iterable[str|int|Decimal], period: int=20, deviations: str|int|Decimal="2"):
     _period(period); xs=_series(values); mult=_d(deviations,"deviations")
     if mult <= 0: raise IndicatorError("deviations must be positive")
