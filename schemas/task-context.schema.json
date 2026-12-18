@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/sj-ai/task-context.schema.json",
+  "$id": "urn:sj-ai:task-context.schema.json",
   "title": "SJ Engineering Task Context",
   "type": "object",
   "additionalProperties": false,
