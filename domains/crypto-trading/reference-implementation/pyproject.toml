@@ -13,7 +13,7 @@ dependencies = []
 desktop = ["PySide6-Essentials>=6.7,<7", "pywin32>=306; sys_platform == 'win32'"]
 
 [project.scripts]
-sj-trader = "sj_trader.desktop_app:main"
+sj-trader = "sj_trader.workbench_app:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
