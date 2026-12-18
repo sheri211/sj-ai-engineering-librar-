@@ -1,0 +1,65 @@
+name: SJ Trader Windows release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "sj-trader-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build Windows application and installer
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy -Scope Process Bypass
+          & .\domains\crypto-trading\reference-implementation\scripts\build_windows_installer.ps1
+      - name: Sign installer when protected certificate secrets are configured
+        if: \${{ secrets.WINDOWS_SIGNING_PFX_BASE64 != '' && secrets.WINDOWS_SIGNING_PFX_PASSWORD != '' }}
+        shell: pwsh
+        env:
+          PFX_B64: \${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          PFX_PASSWORD: \${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          TIMESTAMP_SERVER: \${{ vars.WINDOWS_TIMESTAMP_SERVER }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "sj-trader-signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_B64))
+          $secure = ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force
+          $certs = Import-PfxCertificate -FilePath $pfx -CertStoreLocation "Cert:\CurrentUser\My" -Password $secure
+          $cert = $certs | Where-Object { $_.HasPrivateKey } | Select-Object -First 1
+          if (-not $cert) { throw "No signing certificate with private key was imported." }
+          $installer = ".\domains\crypto-trading\packaging\windows\Output\SJTrader-Setup-0.1.0.exe"
+          $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
+          & $signtool sign /sha1 $cert.Thumbprint /s My /fd SHA256 /td SHA256 /tr $env:TIMESTAMP_SERVER $installer
+          if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed." }
+          & $signtool verify /pa /v $installer
+          if ($LASTEXITCODE -ne 0) { throw "Authenticode verification failed." }
+          Remove-Item -LiteralPath $pfx -Force
+      - name: Report unsigned state when no certificate is configured
+        if: \${{ secrets.WINDOWS_SIGNING_PFX_BASE64 == '' || secrets.WINDOWS_SIGNING_PFX_PASSWORD == '' }}
+        run: echo "Installer is unsigned. Configure protected Windows signing secrets before distributing as trusted software."
+      - name: Generate SHA-256 manifest
+        shell: pwsh
+        run: |
+          $file = ".\domains\crypto-trading\packaging\windows\Output\SJTrader-Setup-0.1.0.exe"
+          Get-FileHash -Algorithm SHA256 $file | Format-List | Out-File ".\domains\crypto-trading\packaging\windows\Output\SHA256.txt"
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SJTrader-Windows-Installer
+          path: |
+            domains/crypto-trading/packaging/windows/Output/SJTrader-Setup-0.1.0.exe
+            domains/crypto-trading/packaging/windows/Output/SHA256.txt
+          if-no-files-found: error
