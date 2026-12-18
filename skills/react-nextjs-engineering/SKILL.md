@@ -15,7 +15,7 @@ Build maintainable React interfaces and Next.js applications using supported fra
 - Identify React/Next.js versions, router mode, rendering strategy, deployment target and existing conventions.
 - Inspect existing components and tests before replacing architecture.
 
-## Engineering procedure
+## Workflow
 1. Define route, layout, loading, error and not-found states before implementation.
 2. Keep components small and cohesive; extract domain logic from presentation.
 3. In Next.js App Router, default to Server Components. Add Client Components only for browser state, event handlers or client-only APIs.
