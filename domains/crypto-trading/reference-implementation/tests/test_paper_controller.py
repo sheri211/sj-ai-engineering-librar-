@@ -27,6 +27,15 @@ class ControllerTests(unittest.TestCase):
   fill=self.controller.market_order("buy","0.1",BOOK,now_ms=100000)
   self.assertEqual(fill.side,"buy")
   self.assertEqual(self.engine.account("100").base_balance,D("0.1"))
+ def test_daily_mark_to_market_loss_trips_paper_kill_switch(self):
+  from sj_trader.risk import RiskLimits
+  self.controller.risk = RiskGuard(RiskLimits(max_daily_loss_quote=D("0.05")))
+  self.controller.risk.reset(operator_confirmed=True,health_checks_passed=True)
+  self.controller.market_order("buy","0.1",BOOK,now_ms=100000)
+  with self.assertRaises(RiskRejected):
+   self.controller.market_order("buy","0.1",BOOK,now_ms=100001)
+  self.assertTrue(self.controller.risk.halted)
+
  def test_kill_switch_blocks_subsequent_order(self):
   self.risk.reset(operator_confirmed=True,health_checks_passed=True)
   self.risk.emergency_stop("test")
