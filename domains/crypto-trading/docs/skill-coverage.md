@@ -58,6 +58,10 @@ The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit fou
 | paper-soak-live-release-gate | Paper soak and human release approval |
 | performance-attribution | Explainable PnL and benchmark attribution |
 
+## Application and production integration gaps
+
+The following are implementation gaps in the application, not missing Markdown skill documents. The presence of a corresponding skill does not mean the feature exists in the product.
+
 ## Major remaining gaps
 
 The following capabilities are still required before the skill library can be considered comprehensive:
