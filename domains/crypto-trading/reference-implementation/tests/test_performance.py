@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from decimal import Decimal as D
 from sj_trader.backtest import BacktestFill, BacktestResult, EquityPoint, SignalSide
 from sj_trader.performance import calculate_performance
@@ -44,7 +45,7 @@ class PerformanceTests(unittest.TestCase):
         self.assertEqual(r.win_rate,D("1"))
         self.assertEqual(r.gross_profit,D("10"))
     def test_profit_factor_win_rate_expectancy(self):
-        fills=[fill(SignalSide.BUY,1,100),fill(SignalSide.SELL,1,120,ts=2),
+        fills=[fill(SignalSide.BUY,1,100,ts=1),fill(SignalSide.SELL,1,120,ts=2),
                fill(SignalSide.BUY,1,100,ts=3),fill(SignalSide.SELL,1,90,ts=4)]
         r=calculate_performance(result(fills,D("1010"),D("0"),D("90")))
         self.assertEqual(r.gross_profit,D("20"))
@@ -56,8 +57,10 @@ class PerformanceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             calculate_performance(result([fill(SignalSide.SELL,1,110)],D("1110"),D("0"),D("110")))
     def test_detects_equity_reconciliation_error(self):
+        good=result([fill(SignalSide.BUY,1,100)],D("900"),D("1"),D("110"))
+        bad=replace(good, final_equity=good.final_equity + D("1"))
         with self.assertRaises(ValueError):
-            calculate_performance(result([fill(SignalSide.BUY,1,100)],D("900"),D("1"),D("110")))
+            calculate_performance(bad)
 
 if __name__ == "__main__":
     unittest.main()
