@@ -4,7 +4,7 @@ from sj_trader.indicators import Candle
 from sj_trader.regimes import classify_regimes,RegimeConfig,MarketRegime
 class RegimeTests(unittest.TestCase):
  def test_warmup_unknown_and_output_length(self):
-  cs=[Candle.from_values(i*1000+1000,D("100"),D("102"),D("98"),D(str(100+i)),D("1")) for i in range(10)]
+  cs=[Candle.from_values(i*1000+1000,D("100"),D(str(102+i)),D(str(98+i)),D(str(100+i)),D("1")) for i in range(10)]
   out=classify_regimes(cs,RegimeConfig(adx_period=3,ema_period=3,atr_period=3))
   self.assertEqual(len(out),len(cs));self.assertEqual(out[0].regime,MarketRegime.UNKNOWN)
  def test_no_future_rows_required(self):
