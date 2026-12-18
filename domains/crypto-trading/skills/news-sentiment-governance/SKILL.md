@@ -24,3 +24,6 @@ Treat news and social sentiment as noisy, potentially manipulated context rather
 - Historical replay uses only information available at each decision time.
 - No LLM output can bypass risk controls or submit an order.
 - Reports disclose source coverage and classification uncertainty.
+
+
+This skill grants no order authority and cannot enable live trading.
