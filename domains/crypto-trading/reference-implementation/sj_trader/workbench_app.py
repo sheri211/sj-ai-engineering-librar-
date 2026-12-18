@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 import time
+import sqlite3
 from decimal import Decimal
 from pathlib import Path
 
@@ -21,6 +22,8 @@ from sj_trader.dataset_manager import HistoricalDatasetManager
 from sj_trader.research_runner import run_research, load_candles
 from sj_trader.ai_paper import AIPaperOrchestrator, AIPaperError
 from sj_trader.ml_forecaster import train_chronological_model
+from sj_trader.prediction_ledger import PredictionLedger
+from sj_trader.forecast_tracking import record_latest_forecast, resolve_matured_forecasts
 from sj_trader.paper import PaperTradingEngine, PaperTradingError
 from sj_trader.paper_controller import PaperExecutionController
 from sj_trader.risk import RiskGuard, RiskRejected
@@ -41,6 +44,10 @@ def app_dir() -> Path:
 
 def market_db() -> Path:
     return app_dir() / "market-data.sqlite3"
+
+
+def prediction_ledger_db() -> Path:
+    return app_dir() / "prediction-ledger.sqlite3"
 
 
 class Chart(QWidget):
@@ -176,16 +183,36 @@ class MLResearchWorker(QThread):
 
     def run(self):
         store = None
+        ledger = None
         try:
+            interval_ms = RESOLUTIONS[self.resolution]
             store = NobitexMarketStore(market_db())
-            candles = load_candles(store, interval_ms=RESOLUTIONS[self.resolution])
+            candles = load_candles(store, interval_ms=interval_ms)
             report = train_chronological_model(
-                candles, interval_ms=RESOLUTIONS[self.resolution],
+                candles, interval_ms=interval_ms,
                 horizon=3, edge_bps=12.0, train_fraction=0.70, epochs=300)
-            self.succeeded.emit(report)
+            ledger = PredictionLedger(prediction_ledger_db())
+            now_ms = candles[-1].timestamp_ms + interval_ms
+            resolved, waiting = resolve_matured_forecasts(
+                ledger, candles, interval_ms=interval_ms, now_ms=now_ms,
+                edge_bps=report.model.edge_bps, symbol="BTCIRT")
+            recorded = True
+            try:
+                record_latest_forecast(ledger, report.model, candles,
+                    interval_ms=interval_ms, symbol="BTCIRT")
+            except sqlite3.IntegrityError:
+                # The same model version and candle were already recorded.
+                recorded = False
+            summary = ledger.counts(model_version=report.model.VERSION)
+            self.succeeded.emit({
+                "report": report, "recorded": recorded, "resolved": resolved,
+                "waiting": waiting, "ledger": summary,
+            })
         except Exception as exc:
             self.failed.emit(str(exc))
         finally:
+            if ledger is not None:
+                ledger.close()
             if store is not None:
                 store.close()
 
@@ -468,14 +495,19 @@ class Workbench(QMainWindow):
         self.ml_worker.failed.connect(self.ml_training_failed)
         self.ml_worker.start()
 
-    def ml_training_succeeded(self, report):
+    def ml_training_succeeded(self, result):
         self.ml_train_button.setEnabled(True)
+        report = result["report"]
+        ledger = result["ledger"]
+        record_state = "پیش‌بینی جدید در دفتر دائمی ثبت شد." if result["recorded"] else "این کندل و نسخه مدل قبلاً ثبت شده بود."
         self.ml_state.setText(
             f"آموزش و ارزیابی تمام شد — Train: {report.train_samples} | Test: {report.test_samples}\n"
             f"Accuracy: {report.accuracy:.3f} | Balanced Accuracy: {report.balanced_accuracy:.3f}\n"
             f"Multiclass Brier: {report.multiclass_brier:.4f} | Log-loss: {report.log_loss:.4f}\n"
             f"بازه آزمون: {report.test_start_ms} تا {report.test_end_ms}\n"
             f"SHA-256 دیتاست: {report.dataset_sha256}\n"
+            f"{record_state} برچسب‌های تازه ارزیابی‌شده: {result['resolved']} | در انتظار کندل: {result['waiting']}\n"
+            f"دفتر پیش‌بینی — کل: {ledger['total']} | برچسب‌خورده: {ledger['labelled']} | در انتظار: {ledger['pending']}\n"
             "نتیجه فقط پژوهشی است؛ مدل به موتور تصمیم یا Paper متصل نشده است.")
 
     def ml_training_failed(self, message):
