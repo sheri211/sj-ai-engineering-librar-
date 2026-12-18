@@ -88,6 +88,9 @@ def load_skill_catalog(
             )
         )
 
+    if not definitions:
+        raise SkillCatalogError(f"No SKILL.md files found in: {root}")
+
     if expected_count is not None and len(definitions) != expected_count:
         raise SkillCatalogError(
             f"Expected {expected_count} skills, found {len(definitions)}"
