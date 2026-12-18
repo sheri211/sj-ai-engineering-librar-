@@ -1,0 +1,38 @@
+import tempfile
+import unittest
+from decimal import Decimal as D
+from pathlib import Path
+from sj_trader.market_data import BookLevel,OrderBook
+from sj_trader.paper import PaperTradingEngine,PaperTradingError
+from sj_trader.risk import RiskGuard,RiskRejected
+from sj_trader.paper_controller import PaperExecutionController
+
+BOOK=OrderBook("BTCIRT",100000,D("100"),
+ (BookLevel(D("99"),D("3")),),(BookLevel(D("101"),D("3")),))
+
+class ControllerTests(unittest.TestCase):
+ def setUp(self):
+  self.tmp=tempfile.TemporaryDirectory()
+  self.engine=PaperTradingEngine(Path(self.tmp.name)/"paper.db",initial_quote="1000000")
+  self.risk=RiskGuard()
+  self.controller=PaperExecutionController(self.engine,self.risk)
+ def tearDown(self):
+  self.engine.close();self.tmp.cleanup()
+ def test_halted_engine_rejects_order(self):
+  with self.assertRaises(RiskRejected):
+   self.controller.market_order("buy","0.1",BOOK,now_ms=100000)
+  self.assertEqual(self.engine.account("100").fills,())
+ def test_confirmed_enable_then_paper_fill(self):
+  self.risk.reset(operator_confirmed=True,health_checks_passed=True)
+  fill=self.controller.market_order("buy","0.1",BOOK,now_ms=100000)
+  self.assertEqual(fill.side,"buy")
+  self.assertEqual(self.engine.account("100").base_balance,D("0.1"))
+ def test_kill_switch_blocks_subsequent_order(self):
+  self.risk.reset(operator_confirmed=True,health_checks_passed=True)
+  self.risk.emergency_stop("test")
+  with self.assertRaises(RiskRejected):
+   self.controller.market_order("buy","0.1",BOOK,now_ms=100000)
+  self.assertEqual(self.engine.account("100").fills,())
+
+
+if __name__=="__main__":unittest.main()
