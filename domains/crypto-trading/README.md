@@ -60,3 +60,5 @@ This code has been committed and read-back verified. Read-back verification is n
 - Exact response replay is idempotent; overlapping recent-trade windows are not falsely deduplicated because the current parsed contract has no stable trade ID.
 
 - Read-only BTCIRT recent-trades collector with conservative local polling interval, raw-payload retention and ingestion-run tracking. See [Nobitex collector contract and limits](docs/nobitex-collector.md).
+
+- Conservative market-data quality checks for stale/future/out-of-order trade rows, duplicate candidates, candle alignment and timestamp gaps. These checks report anomalies without deleting trades or inventing missing candles. See [Nobitex data quality](docs/nobitex-data-quality.md).
