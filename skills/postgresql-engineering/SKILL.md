@@ -10,7 +10,7 @@ status: draft
 ## Scope
 Design correct, secure and maintainable PostgreSQL data layers. Confirm the deployed PostgreSQL major version before using version-specific features.
 
-## Procedure
+## Workflow
 1. Inspect current schema, migrations, extensions, connection pooling and backup/restore strategy.
 2. Model entities and relationships with explicit primary keys, foreign keys, uniqueness and check constraints.
 3. Choose data types deliberately; use numeric for exact quantities/money and timestamptz for absolute instants.
