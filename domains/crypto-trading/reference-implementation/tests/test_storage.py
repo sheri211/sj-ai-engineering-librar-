@@ -13,8 +13,21 @@ class StorageTests(unittest.TestCase):
         self.store=NobitexMarketStore(self.path)
     def tearDown(self):
         self.store.close(); self.tmp.cleanup()
-    def test_schema_migrates_to_v1(self):
+    def test_schema_migrates_to_v2(self):
         self.assertEqual(self.store.schema_version(),1)
+    def test_existing_v1_database_upgrades_transactionally_to_v2(self):
+        self.store._conn.execute("DROP TABLE dataset_manifests")
+        self.store._conn.execute("DROP INDEX dataset_manifest_range_idx")
+        self.store._conn.execute("UPDATE schema_meta SET version=1 WHERE id=1")
+        self.store.close()
+        upgraded=NobitexMarketStore(self.path)
+        try:
+            self.assertEqual(upgraded.schema_version(),2)
+            names={row[0] for row in upgraded._conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            self.assertIn("dataset_manifests",names)
+        finally:
+            upgraded.close()
+        self.store=NobitexMarketStore(self.path)
     def test_raw_batch_is_stored_and_exact_replay_is_idempotent(self):
         raw=b'{"status":"ok","trades":[]}'
         first=self.store.store_trade_batch(endpoint="/v2/trades/BTCIRT",symbol="BTCIRT",
