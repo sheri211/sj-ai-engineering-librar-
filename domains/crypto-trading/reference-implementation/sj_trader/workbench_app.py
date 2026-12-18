@@ -165,6 +165,7 @@ class Workbench(QMainWindow):
             QFrame { background:#1A1E21; border:1px solid #30373B; border-radius:8px; }
         """)
         self.last_book = None
+        self._last_market_request_monotonic = None
         self.market_worker = None
         self.dataset_worker = None
         self.research_worker = None
@@ -212,6 +213,12 @@ class Workbench(QMainWindow):
     def refresh_market(self):
         if self.market_worker is not None and self.market_worker.isRunning():
             return
+        now = time.monotonic()
+        if (self._last_market_request_monotonic is not None
+                and now - self._last_market_request_monotonic < 2.0):
+            self.market_state.setText("برای رعایت محدودیت درخواست، حداقل دو ثانیه فاصله لازم است.")
+            return
+        self._last_market_request_monotonic = now
         self.market_button.setEnabled(False) if hasattr(self, "market_button") else None
         self.market_worker = MarketWorker(self)
         self.market_worker.succeeded.connect(self.market_loaded)
@@ -417,6 +424,12 @@ class Workbench(QMainWindow):
 
     def closeEvent(self, event):
         self.timer.stop()
+        for worker in (self.market_worker, self.dataset_worker, self.research_worker):
+            if worker is not None and worker.isRunning():
+                worker.wait(30000)
+                if worker.isRunning():
+                    event.ignore()
+                    return
         self.paper.close()
         super().closeEvent(event)
 
