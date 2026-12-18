@@ -25,7 +25,7 @@ for case in suite.get("cases", []):
     if not case_id or case_id in seen:
         errors.append(f"Missing or duplicate evaluation case id: {case_id!r}")
     seen.add(case_id)
-    if case.get("kind") not in {"positive", "negative", "boundary", "safety", "verification"}:
+    if case.get("kind") not in {"positive", "negative", "boundary", "safety", "verification", "failure-recovery"}:
         errors.append(f"{case_id}: unsupported case kind")
     if not case.get("prompt"):
         errors.append(f"{case_id}: missing prompt")
@@ -45,8 +45,8 @@ if orchestrator.is_file():
         if phrase not in body:
             errors.append(f"Orchestrator missing required control: {phrase}")
 
-if len(seen) < 6:
-    errors.append("Evaluation suite must include at least six representative cases.")
+if len(seen) < 7:
+    errors.append("Evaluation suite must include at least seven representative cases.")
 
 if errors:
     print("Skill evaluation catalog check failed:")
