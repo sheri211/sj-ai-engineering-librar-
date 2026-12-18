@@ -1,64 +1,45 @@
 # SJ AI Engineering Library
 
-A version-controlled engineering knowledge base for reusable agent skills, software delivery standards, and domain-specific workflows across SJ projects.
+A version-controlled engineering knowledge base for reusable agent skills, product delivery standards and domain-specific workflows across SJ projects.
 
 ## Mission
+Help ChatGPT and Codex perform repeatable, evidence-based engineering work across SJ products. This repository is a skill and standards library, not a model or autonomous service by itself.
 
-Provide reliable, auditable, reusable instructions for engineering work. This repository is a library of skills and standards; it is **not** an executable AI assistant, model, or application.
-
-## Principles
-
+## Operating principles
+- Inspect before changing; preserve existing user work.
 - Evidence over assumptions; label unknowns and uncertainty.
-- Production honesty: never claim an integration, test, or feature works unless verified.
-- Security and privacy by default; never commit secrets, credentials, personal data, or production dumps.
-- Traceability: record sources, versions, licenses, and applicability for external material.
-- Small, composable skills with explicit inputs, outputs, constraints, and validation.
-- Human review for safety-critical, financial, legal, automotive-control, and destructive operations.
-- Prefer maintainable, documented solutions over unnecessary complexity.
+- Production honesty: never claim an integration, test, build, signature or publication unless verified.
+- Security and privacy by default; never commit secrets, credentials or production personal data.
+- Traceability for sources, versions, licenses and applicability.
+- Small, composable skills with explicit triggers, inputs, outputs, validation and safety boundaries.
+- High autonomy for reversible work; human approval for destructive, paid, permission-changing or consequential production actions.
 
 ## Repository map
-
-- `skills/`: reusable agent skill packages.
-- `docs/`: architecture, routing, authoring, quality, evaluation, provenance, security, and contribution policies.
+- `skills/`: canonical reusable skill packages.
+- `.agents/skills`: Codex repository-local discovery path to the canonical skills.
+- `AGENTS.md`: repository-wide agent operating contract.
+- `docs/`: architecture, routing, authoring, quality, evaluation, provenance and release policies.
 - `schemas/`: machine-readable metadata contracts.
-- `scripts/`: local validation utilities.
+- `evals/`: evaluation suites and recorded behavioral results.
+- `scripts/`: deterministic validation utilities.
 - `.github/workflows/`: automated validation.
 
-## Skill package convention
+## Use in Codex
+Open this repository as the working repository. Codex reads `AGENTS.md` and discovers repository skills under `.agents/skills`. If skills do not appear, refresh/reopen the repository or restart the Codex environment.
 
-Each skill lives in its own directory and contains a `SKILL.md` with frontmatter:
+## Use in ChatGPT
+A GitHub repository alone does not automatically install skills into every ChatGPT conversation. Use the ChatGPT Skills surface where available to import the relevant skill package, invoke the skill explicitly, or package/distribute approved skills through a supported plugin. Availability depends on the ChatGPT product surface and account configuration.
 
-```yaml
----
-name: skill-id
-description: A concise statement of when this skill should be used.
-version: 1.0.0
-status: draft
----
-```
-
-A skill must state purpose, workflow, deliverables, validation, failure modes, and safety boundaries. See [the authoring guide](docs/skill-authoring.md).
-
-## Current catalog
-
-The library currently contains 18 initial skills across software architecture, frontend/mobile, UI systems, backend/API, databases, Python, Windows automation, testing, security, AI agents/RAG, release engineering, automotive engineering, and industrial inventory.
-
-See [the full skill catalog](skills/README.md) and [agent routing rules](docs/agent-routing.md).
-
-## Quality and evaluation
-
-Run the local validator:
-
+## Validate locally
 ```powershell
 python scripts/validate_skills.py
+python scripts/evaluate_skill_catalog.py
 ```
 
-The GitHub Actions workflow runs the same structural and local-link checks on pushes and pull requests. Passing CI does not prove technical correctness, current source validity, or production readiness. See [quality gates](docs/quality-gates.md) and [skill evaluation](docs/skill-evaluation.md).
+GitHub Actions runs structural and evaluation-catalog checks on pushes and pull requests. These checks do not prove behavioral correctness; see [skill evaluation](docs/skill-evaluation.md).
 
-## Contributing
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md), [quality gates](docs/quality-gates.md), [source provenance](docs/source-provenance.md), and [security policy](SECURITY.md) before proposing changes.
+## Current scope
+The catalog contains 25 skill packages: 18 initial skills plus 7 new orchestration, product, UI/UX, cross-platform, DevOps, research and evaluation skills. New packages remain draft until behaviorally evaluated.
 
 ## License
-
-No license has been selected yet. Unless and until a license is added, all rights are reserved by the copyright holder. Do not assume this repository is open for reuse or redistribution.
+No license has been selected. Unless and until one is added, all rights are reserved by the copyright holder. Do not assume the repository is open for reuse or redistribution.

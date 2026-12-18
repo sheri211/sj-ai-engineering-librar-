@@ -1,4 +1,4 @@
-name: Validate skills
+name: Validate SJ engineering skills
 
 on:
   push:
@@ -19,5 +19,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Validate skill metadata, sections, and local links
+      - name: Validate skill structure and local links
         run: python scripts/validate_skills.py
+      - name: Validate behavioral evaluation catalog
+        run: python scripts/evaluate_skill_catalog.py
