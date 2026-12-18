@@ -1,55 +1,36 @@
 ---
 name: software-architecture
-description: Use when designing or reviewing application architecture, module boundaries, data flows, integrations, deployment topology, or major technical decisions.
-version: 1.0.0
+description: Use when defining system boundaries, architecture decisions, deployment topology, integration contracts, quality attributes, and evolution strategy.
+version: 1.1.0
 status: draft
 ---
 
 # Software Architecture
 
 ## Purpose
-
-Produce an architecture that is implementable, testable, secure, and appropriate to the product's actual scale and constraints.
-
-## When to use
-
-Use for new systems, major refactors, platform decisions, service boundaries, offline synchronization, and integration design.
-
-## When not to use
-
-Do not use this as a substitute for detailed domain analysis, threat modeling, or safety-critical engineering review.
-
-## Required inputs
-
-Product goals, users and roles, platforms, data sensitivity, expected scale, offline requirements, integrations, budget/operational constraints, and existing repository state. If critical inputs are missing, list them rather than silently assuming.
+Choose architecture from verified requirements, quality attributes, constraints, and operational realities rather than fashion or premature abstraction.
 
 ## Workflow
-
-1. Inspect the existing codebase and deployment constraints before proposing changes.
-2. Translate product goals into functional and non-functional requirements.
-3. Identify trust boundaries, data ownership, lifecycle, and failure conditions.
-4. Compare viable architecture options with explicit trade-offs.
-5. Define module boundaries, interfaces, persistence, synchronization, and observability.
-6. Plan migrations and backward compatibility.
-7. Define test strategy, deployment, backup, recovery, and rollback.
-8. Record decisions as concise ADRs with status and rationale.
+1. Identify actors, business capabilities, critical workflows, data ownership, external systems, constraints, and measurable non-functional requirements.
+2. Define system context and trust boundaries. Model containers and components at a level useful to the team; use C4 views where they clarify decisions.
+3. Compare architecture options against quality attributes: security, availability, latency, scalability, maintainability, portability, cost, and recoverability.
+4. Prefer the simplest design that satisfies measured needs. Do not default to microservices, event sourcing, or distributed infrastructure without a concrete driver.
+5. Define module boundaries, dependency direction, API/event contracts, data ownership, consistency model, and failure semantics.
+6. Record consequential choices as ADRs: context, decision, alternatives, consequences, date, and revisit triggers.
+7. Threat-model sensitive flows and map controls to trust boundaries.
+8. Plan migration/evolution: compatibility, data migration, observability, rollback, and ownership.
+9. Validate architecture with a vertical slice or representative prototype where uncertainty is high.
 
 ## Deliverables
-
-Context diagram, component/module map, data-flow description, key interface contracts, ADRs, migration plan, and measurable acceptance criteria.
+Context/container/component views as useful, ADRs, interface contracts, quality-attribute scenarios, threat model, and evolution plan.
 
 ## Validation
-
-Check that every requirement maps to a component and test; every external dependency has an owner and failure behavior; sensitive data has an access policy; and deployment/rollback steps are feasible.
+Check that each critical quality attribute has a measurable scenario and verification method. Review failure modes, ownership, security boundaries, deployment assumptions, and migration paths with implementers.
 
 ## Failure modes
-
-Avoid premature microservices, duplicated sources of truth, hidden coupling, unbounded background jobs, and architecture based on hypothetical scale. Revisit decisions when measured constraints change.
-
-## Safety and security
-
-Threat-model authentication, authorization, secrets, data export, synchronization conflicts, and administrative actions. Never expose private data in logs.
+Do not present diagrams as proof of correctness. Avoid architecture astronautics, shared database coupling across independently deployed services, and unmeasured scalability claims.
 
 ## Sources
-
-Use current official platform and framework documentation during implementation. Record exact versions and access dates in project-specific decisions.
+- C4 Model: https://c4model.com/
+- C4 FAQ and applicability: https://c4model.com/faq
+- OWASP Secure Application Development: https://cheatsheetseries.owasp.org/cheatsheets/Secure_Application_Development_Cheat_Sheet.html
