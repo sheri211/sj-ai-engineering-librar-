@@ -25,3 +25,11 @@ Change summary, commit/branch reference, verification evidence, and any remainin
 ## Failure modes
 
 A successful API request is not proof that a workflow passed or an artifact is installable. Do not claim a release exists unless the release and its assets have been inspected.
+
+## Purpose
+
+Manage repository changes and automation with traceable commits, least-privilege permissions, and verified outcomes.
+
+## Validation
+
+Inspect the resulting commit and changed paths; confirm required checks and workflow runs actually completed. Verify release assets independently before describing a release as available.
