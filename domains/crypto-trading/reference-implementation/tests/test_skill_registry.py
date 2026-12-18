@@ -6,6 +6,8 @@ from sj_trader.skill_registry import (
     SkillCatalogError,
     find_skill,
     load_skill_catalog,
+    read_skill,
+    search_skills,
 )
 
 
@@ -21,6 +23,22 @@ class SkillRegistryTests(unittest.TestCase):
         skill = find_skill("nobitex-order-placement")
         self.assertEqual(skill.name, "nobitex-order-placement")
         self.assertFalse(skill.grants_order_authority)
+
+    def test_skill_content_is_read_as_reference_text(self):
+        content = read_skill("nobitex-order-placement")
+        self.assertIn("Safety boundary", content)
+        self.assertIn("grants no order authority", content)
+
+    def test_search_is_deterministic_and_bounded(self):
+        first = search_skills("Nobitex order placement", limit=5)
+        second = search_skills("Nobitex order placement", limit=5)
+        self.assertEqual(first, second)
+        self.assertLessEqual(len(first), 5)
+        self.assertTrue(any(item.name == "nobitex-order-placement" for item in first))
+
+    def test_search_rejects_empty_query(self):
+        with self.assertRaises(ValueError):
+            search_skills("   ")
 
     def test_invalid_frontmatter_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
