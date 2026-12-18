@@ -169,8 +169,11 @@ class NobitexPublicMarketData:
         payload = self._transport(f"{self._base_url}/v3/orderbook/{symbol}", self._timeout)
         return parse_order_book(symbol, payload)
 
-    def recent_trades(self, symbol: str) -> tuple[PublicTrade, ...]:
+    def recent_trades_payload(self, symbol: str) -> bytes:
+        """Return the raw documented public trades response for audit/storage."""
         if not _SYMBOL.fullmatch(symbol):
             raise MarketDataError("invalid market symbol")
-        payload = self._transport(f"{self._base_url}/v2/trades/{symbol}", self._timeout)
-        return parse_trades(payload)
+        return self._transport(f"{self._base_url}/v2/trades/{symbol}", self._timeout)
+
+    def recent_trades(self, symbol: str) -> tuple[PublicTrade, ...]:
+        return parse_trades(self.recent_trades_payload(symbol))
