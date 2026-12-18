@@ -1,23 +1,42 @@
 # SJ Quant Trading Domain
 
-This domain is the reusable engineering and research foundation for **SJ Autonomous Crypto Trader**, targeting Nobitex spot markets.
+Reusable engineering, research and operational knowledge for **SJ Autonomous Crypto Trader**, initially targeting Nobitex spot markets.
 
-## Product constraints carried forward
-- Initial exchange: Nobitex; market-data and trading access only through documented official API.
-- Initial market: BTCIRT (configurable after validation).
-- Spot only. No margin, leverage, futures, borrowing, or withdrawals.
-- Initial capital previously specified: 1,000,000 toman. This is a user-provided test constraint, not a recommendation or promise of returns.
-- Modes must be isolated: research, backtest, paper, and live.
-- Live trading remains disabled until explicit configuration, credential validation, risk checks, and operational readiness gates pass.
-- Persian-first Windows desktop UX; local-first operation.
-- No profit, win-rate, or monthly-return guarantees.
+## Product baseline
+- Exchange: Nobitex through documented official APIs only.
+- Initial instrument: BTCIRT, subject to symbol/market metadata verification.
+- Spot-only: no margin, leverage, futures, borrowing or withdrawals.
+- User-stated initial capital context: 1,000,000 toman. This is not a recommendation or authorization to risk the full amount.
+- Windows-first, Persian RTL, local-first.
+- Modes: Research, Backtest, Paper, Live. Live is disabled by default.
+- No guaranteed returns, win rate or monthly profit claims.
 
-## Domain map
-- `skills/`: individual agent skills.
-- `docs/`: architecture, trading policy, threat model, research protocol, operations.
-- `sources/`: primary references, upstream repositories, licenses, review status.
-- `evaluations/`: skill test cases and acceptance criteria.
-- `schemas/`: machine-readable strategy and risk contracts.
+## Folder map
+- `skills/`: reusable, testable agent skills.
+- `docs/`: architecture, strategy taxonomy, requirements, bot benchmark, API notes, testing and operations.
+- `sources/`: source registry and adoption policy.
+- `evaluations/`: future behavioral test cases.
+- `schemas/`: future typed strategy/risk contracts.
 
-## Status
-Foundation and source register are being established. This folder is **not a trading application** and does not place orders. Skills are not considered production-ready until their tests and evidence checks pass.
+## Current deliverables
+- Architecture and risk policy.
+- 100-skill coverage roadmap.
+- Strategy/bot taxonomy.
+- Open-source framework benchmark.
+- Nobitex API integration notes.
+- Engineering requirements and test matrix.
+- Skills: Nobitex API contract, quant research validation, trading bot taxonomy, order execution safety, portfolio risk controls, market data quality, strategy validation, secure exchange credentials.
+
+## Important status distinction
+This is an engineering knowledge base, **not yet a runnable trading bot**. The skill catalog is not 100% complete. Each skill must pass its own tests and source/license review. No live order capability is implemented or enabled by these documents.
+
+## Recommended implementation sequence
+1. Freeze official Nobitex endpoint/auth/permission contracts.
+2. Build read-only market-data adapter and validate BTCIRT data.
+3. Build immutable local data store and market-quality checks.
+4. Implement deterministic backtest and paper execution.
+5. Implement risk gateway, ledger, reconciliation and kill switch.
+6. Build Persian Windows UI and operational monitoring.
+7. Only after independent acceptance gates, consider live spot order support.
+
+See [engineering requirements](docs/engineering-requirements.md), [bot catalog](docs/bot-and-strategy-catalog.md), [open-source benchmark](docs/open-source-bot-benchmark.md), [Nobitex integration notes](docs/nobitex-integration-notes.md), and [testing matrix](docs/testing-matrix.md).
