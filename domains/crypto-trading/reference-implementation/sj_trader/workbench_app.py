@@ -195,15 +195,15 @@ class MLResearchWorker(QThread):
             now_ms = candles[-1].timestamp_ms + interval_ms
             resolved, waiting = resolve_matured_forecasts(
                 ledger, candles, interval_ms=interval_ms, now_ms=now_ms,
-                edge_bps=report.model.edge_bps, symbol="BTCIRT")
+                edge_bps=report.model.edge_bps, symbol="BTCIRT",\n                model_version=ledger_model_version)
             recorded = True
             try:
                 record_latest_forecast(ledger, report.model, candles,
-                    interval_ms=interval_ms, symbol="BTCIRT")
+                    interval_ms=interval_ms, symbol="BTCIRT",\n                    model_version=ledger_model_version)
             except sqlite3.IntegrityError:
                 # The same model version and candle were already recorded.
                 recorded = False
-            summary = ledger.counts(model_version=report.model.VERSION)
+            summary = ledger.counts(model_version=ledger_model_version)
             self.succeeded.emit({
                 "report": report, "recorded": recorded, "resolved": resolved,
                 "waiting": waiting, "ledger": summary,
