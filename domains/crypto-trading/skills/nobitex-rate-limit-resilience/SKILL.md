@@ -24,3 +24,6 @@ Protect the Nobitex adapter from request storms and distinguish rate limiting fr
 - Tests verify no busy loop, no unbounded retry and no duplicate mutation.
 - 401/403/400 errors are not retried as transient failures.
 - Request budget tests stay below documented limits.
+
+
+This skill grants no order authority and cannot enable live trading.
