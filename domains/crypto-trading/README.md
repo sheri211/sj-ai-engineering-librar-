@@ -54,7 +54,7 @@ The reference implementation is scoped to **Nobitex BTCIRT spot**:
 
 See [Nobitex candle pipeline](docs/nobitex-candle-data-pipeline.md), [technical indicators contract](docs/technical-indicators-engine.md), and [market intelligence requirements](docs/market-intelligence-and-forecasting.md).
 
-The reference test suite has been executed through GitHub Actions on Windows and Ubuntu with Python 3.11 and 3.12. The suite passed at the ADX implementation checkpoint (74 tests in each matrix job). This validates the tested code paths, not live Nobitex data completeness or production trading readiness; exchange payload behavior, rate limits and real-world data continuity still require monitored validation.
+The reference test suite passed through GitHub Actions on Windows and Ubuntu with Python 3.11 and 3.12: 107 tests in each of the four matrix jobs (428 successful test executions). This validates the tested code paths, not live Nobitex data completeness or production trading readiness; exchange payload behavior, rate limits and real-world data continuity still require monitored validation.
 
 - SQLite local market store for Nobitex raw public payloads, normalized trades, OHLCV candles, ingestion runs and data-gap records. See [Nobitex local market store](docs/nobitex-local-market-store.md).
 - Exact response replay is idempotent; overlapping recent-trade windows are not falsely deduplicated because the current parsed contract has no stable trade ID.
@@ -71,3 +71,6 @@ The reference implementation includes a provenance-aware BTCIRT dataset manifest
 - Deterministic market regime classifier using Wilder ADX and ATR percentage. High-volatility labeling requires an explicit timeframe-specific threshold; it does not infer trend direction, news shocks or liquidity. See [market regime detection](docs/market-regime-detection.md).
 
 - Deterministic long-only spot backtest baseline: close-time signals execute at the next contiguous candle open, with explicit fees/slippage, cash/asset checks and no-lookahead equity accounting. Research limitations are documented in [backtest engine](docs/backtest-engine.md).
+
+- Causal walk-forward evaluation harness: each strategy decision sees only the candle prefix available at that close, next-open execution is enforced, and data gaps are rejected. Each fold resets its balance; see [walk-forward evaluation](docs/walk-forward-evaluation.md).
+- Deterministic EMA crossover example for validating the strategy pipeline; illustrative only, not a profitable or live-ready strategy. See [EMA crossover strategy](docs/ema-crossover-strategy.md).
