@@ -1,6 +1,8 @@
 ---
 name: quant-research-validation
 description: Design and evaluate trading hypotheses with leakage-safe time-series validation, realistic costs and out-of-sample evidence.
+version: 1.0.0
+status: draft
 ---
 
 # Quant Research Validation
@@ -34,3 +36,15 @@ description: Design and evaluate trading hypotheses with leakage-safe time-serie
 
 ## Acceptance tests
 Include fixtures that prove the pipeline rejects future-data leakage, random time shuffling, zero-cost assumptions, and train/test contamination.
+
+
+## Purpose
+Evaluate quantitative hypotheses without look-ahead, leakage, unrealistic fills or selection bias.
+
+## Workflow
+Freeze data and experiment configuration; use chronological splits; compare to passive and no-trade baselines; preserve failed experiments; keep final holdout untouched.
+
+## Validation
+Tests must reject shuffled time series, future leakage, train/test contamination and zero-cost assumptions.
+
+This skill grants no order authority and cannot enable live trading.
