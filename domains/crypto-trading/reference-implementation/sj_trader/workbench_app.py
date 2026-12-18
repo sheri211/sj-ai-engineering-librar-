@@ -18,7 +18,8 @@ from sj_trader.live_feed import NobitexLiveTradeFeed
 from sj_trader.storage import NobitexMarketStore
 from sj_trader.historical_data import RESOLUTIONS
 from sj_trader.dataset_manager import HistoricalDatasetManager
-from sj_trader.research_runner import run_research
+from sj_trader.research_runner import run_research, load_candles
+from sj_trader.ai_paper import AIPaperOrchestrator, AIPaperError
 from sj_trader.paper import PaperTradingEngine, PaperTradingError
 from sj_trader.paper_controller import PaperExecutionController
 from sj_trader.risk import RiskGuard, RiskRejected
@@ -200,6 +201,7 @@ class Workbench(QMainWindow):
         self.tabs.addTab(self._dataset_tab(), "تاریخچه BTCIRT")
         self.tabs.addTab(self._research_tab(), "Backtest / Walk-Forward")
         self.tabs.addTab(self._paper_tab(), "Paper و ریسک")
+        self.tabs.addTab(self._ai_paper_tab(), "هوش استراتژی / Paper")
         self.tabs.addTab(self._security_tab(), "امنیت و API")
         self.tabs.addTab(self._skills_tab(), "کتابخانه مهارت‌ها")
         self.setCentralWidget(self.tabs)
@@ -404,6 +406,101 @@ class Workbench(QMainWindow):
         box.addWidget(QLabel("ریسک: محدودیت‌های سفارش، موقعیت، Spread و سن Order Book قبل از هر سفارش بررسی می‌شوند. Live همچنان غیرفعال است."))
         box.addStretch()
         return page
+
+
+    def _ai_paper_tab(self):
+        page = QWidget()
+        box = QVBoxLayout(page)
+        box.addWidget(QLabel("موتور تصمیم‌یار چنداستراتژی BTCIRT — تحلیل قطعی و Paper-only؛ بدون مدل زبانی یا سفارش واقعی."))
+        row = QHBoxLayout()
+        self.ai_resolution = QComboBox()
+        self.ai_resolution.addItems(list(RESOLUTIONS.keys()))
+        self.ai_resolution.setCurrentText("60")
+        self.ai_quantity = QLineEdit("0.0001")
+        row.addWidget(QLabel("بازه کندل"))
+        row.addWidget(self.ai_resolution)
+        row.addWidget(QLabel("حجم مجازی BTC"))
+        row.addWidget(self.ai_quantity)
+        box.addLayout(row)
+        self.ai_analyze_button = QPushButton("تحلیل بازار و رأی‌گیری استراتژی‌ها")
+        self.ai_analyze_button.clicked.connect(self.analyze_ai_paper)
+        self.ai_execute_button = QPushButton("تأیید انسانی و اجرای سیگنال در Paper")
+        self.ai_execute_button.setEnabled(False)
+        self.ai_execute_button.clicked.connect(self.execute_ai_paper)
+        box.addWidget(self.ai_analyze_button)
+        box.addWidget(self.ai_execute_button)
+        self.ai_state = QLabel("هنوز تحلیلی اجرا نشده است. Paper باید جداگانه در تب «Paper و ریسک» فعال شود.")
+        self.ai_state.setWordWrap(True)
+        box.addWidget(self.ai_state)
+        box.addWidget(QLabel("موتور پنج رأی مستقل EMA، RSI، MACD، Bollinger و Breakout را با رژیم بازار ترکیب می‌کند. کندل ناقص/دارای شکاف، داده کهنه، رژیم ناشناخته یا نوسان شدید باعث HOLD می‌شود. اعتماد نمایش‌داده‌شده نسبت رأی‌هاست، نه احتمال سود."))
+        box.addStretch()
+        self.ai_last_decision = None
+        return page
+
+    def _load_ai_candles(self):
+        store = NobitexMarketStore(market_db())
+        try:
+            return load_candles(store, interval_ms=RESOLUTIONS[self.ai_resolution.currentText()])
+        finally:
+            store.close()
+
+    def analyze_ai_paper(self):
+        self.ai_execute_button.setEnabled(False)
+        self.ai_last_decision = None
+        if self.last_book is None:
+            self.ai_state.setText("تحلیل متوقف شد: ابتدا در تب بازار Order Book تازه دریافت کن.")
+            return
+        try:
+            candles = self._load_ai_candles()
+            engine = AIPaperOrchestrator(self.paper_controller, quantity=self.ai_quantity.text())
+            now_ms = int(time.time() * 1000)
+            decision = engine.evaluate(candles, self.last_book,
+                interval_ms=RESOLUTIONS[self.ai_resolution.currentText()],
+                now_ms=now_ms, execute=False)
+            self.ai_last_decision = decision
+            self.ai_execute_button.setEnabled(decision.action in ("BUY", "SELL"))
+            vote_text = " | ".join(f"{v.strategy}:{v.side or '—'}" for v in decision.votes)
+            self.ai_state.setText(
+                f"تصمیم: {decision.action} | رژیم: {decision.regime} | دلیل: {decision.reason}\n"
+                f"نسبت رأی موافق: {decision.confidence:.0%} (احتمال سود نیست) | "
+                f"خرید: {decision.buy_votes} | فروش: {decision.sell_votes} | سکوت: {decision.abstain_votes}\n"
+                f"کندل بسته: {decision.candle_count} | رأی‌ها: {vote_text}\n"
+                "تحلیل فقط انجام شد؛ هنوز هیچ Paper fill ایجاد نشده است.")
+        except Exception as exc:
+            self.ai_state.setText("تحلیل رد شد؛ هیچ سفارشی اجرا نشد: " + str(exc))
+
+    def execute_ai_paper(self):
+        decision = self.ai_last_decision
+        if decision is None or decision.action not in ("BUY", "SELL"):
+            self.ai_state.setText("سیگنال معتبر و قابل اجرا وجود ندارد؛ ابتدا تحلیل تازه اجرا کن.")
+            return
+        answer = QMessageBox.question(self, "تأیید اجرای Paper",
+            f"تصمیم {decision.action} با حجم {self.ai_quantity.text()} BTC فقط در حساب مجازی اجرا شود؟\nهیچ سفارش واقعی به نوبیتکس ارسال نمی‌شود.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer != QMessageBox.Yes:
+            return
+        try:
+            if self.last_book is None:
+                raise AIPaperError("Order Book موجود نیست")
+            candles = self._load_ai_candles()
+            engine = AIPaperOrchestrator(self.paper_controller, quantity=self.ai_quantity.text())
+            result = engine.evaluate(candles, self.last_book,
+                interval_ms=RESOLUTIONS[self.ai_resolution.currentText()],
+                now_ms=int(time.time() * 1000), execute=True)
+            self.ai_last_decision = result
+            self.ai_execute_button.setEnabled(False)
+            if result.paper_fill is None:
+                self.ai_state.setText("سیگنال در ارزیابی مجدد تغییر کرد یا به HOLD رسید؛ هیچ fill انجام نشد.")
+                return
+            account = self.paper.account(self.last_book.last_trade_price)
+            self.paper_balance.setText("IRT %.0f | BTC %s | Equity %.0f" %
+                (account.quote_balance, account.base_balance, account.equity_quote))
+            self.ai_state.setText(
+                f"Paper fill ثبت شد: {result.paper_fill.side} {result.paper_fill.quantity} BTC "
+                f"@ {result.paper_fill.average_price} | کارمزد {result.paper_fill.fee_quote} IRT. Live خاموش است.")
+        except Exception as exc:
+            self.ai_execute_button.setEnabled(False)
+            self.ai_state.setText("اجرای Paper رد شد؛ سفارش واقعی وجود ندارد: " + str(exc))
 
     def enable_paper(self):
         book = self.last_book
