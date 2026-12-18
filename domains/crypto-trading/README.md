@@ -100,3 +100,15 @@ Current connected local workflows:
 These are not equivalent to a production exchange-connected trading bot. Private API signing/client, live Order Manager integration, remote balance/order reconciliation, clean Windows installer verification and trusted Authenticode signing remain release blockers. The Windows Credential Manager module is storage infrastructure only; no authenticated API client currently consumes it. Live trading remains disabled.
 
 See [updated implementation status](docs/implementation-status-2026-12-19-update.md), [Windows quick start](docs/windows-desktop-quickstart.md), [private API security review](docs/nobitex-private-api-security-review.md), and [Windows release instructions](docs/windows-release.md).
+
+
+## Nobitex private account connection (read-only)
+
+A first allow-listed private API client and a desktop credential form are now
+available. It reads profile, wallets, open BTC/IRT Spot orders and recent BTC/IRT
+trades only. Store credentials in Windows Credential Manager and grant the API
+key READ permission only. No live order placement or cancellation is implemented.
+See [read-only integration security notes](docs/nobitex-readonly-integration.md).
+The integration has mocked tests; it is not yet validated against a real account
+or the user's network. Skill documents remain reference guidance rather than
+executable AI agents.
