@@ -34,6 +34,8 @@ class ControllerTests(unittest.TestCase):
   loss_book = OrderBook("BTCIRT",100000,D("100"),
       (BookLevel(D("100"),D("3")),),(BookLevel(D("100.2"),D("3")),))
   self.controller.market_order("buy","0.1",loss_book,now_ms=100000)
+  daily_pnl = self.engine.daily_pnl_quote(D("100"),now_ms=100001)
+  self.assertLessEqual(daily_pnl,D("-0.02"))
   with self.assertRaises(RiskRejected):
    self.controller.market_order("buy","0.1",loss_book,now_ms=100001)
   self.assertTrue(self.controller.risk.halted)
