@@ -107,3 +107,36 @@ def find_skill(name: str, catalog: tuple[SkillDefinition, ...] | None = None) ->
         if skill.name == name:
             return skill
     raise KeyError(name)
+
+
+def read_skill(name: str, catalog: tuple[SkillDefinition, ...] | None = None) -> str:
+    """Read one skill as untrusted reference text; never execute its contents."""
+    skill = find_skill(name, catalog)
+    text = skill.path.read_text(encoding="utf-8")
+    if "## Safety boundary" not in text:
+        raise SkillCatalogError(f"{skill.path}: missing safety boundary")
+    return text
+
+
+def search_skills(
+    query: str,
+    *,
+    limit: int = 8,
+    catalog: tuple[SkillDefinition, ...] | None = None,
+) -> tuple[SkillDefinition, ...]:
+    """Deterministic lexical lookup over skill IDs/descriptions, not semantic AI search."""
+    if not query.strip():
+        raise ValueError("query must not be empty")
+    if limit < 1:
+        raise ValueError("limit must be positive")
+    entries = catalog if catalog is not None else load_skill_catalog()
+    terms = {part.casefold() for part in re.findall(r"[a-z0-9]+", query.casefold())}
+    ranked: list[tuple[int, str, SkillDefinition]] = []
+    for skill in entries:
+        haystack = f"{skill.name} {skill.description}".casefold()
+        tokens = set(re.findall(r"[a-z0-9]+", haystack))
+        score = len(terms & tokens)
+        if score:
+            ranked.append((score, skill.name, skill))
+    ranked.sort(key=lambda item: (-item[0], item[1]))
+    return tuple(item[2] for item in ranked[:limit])
