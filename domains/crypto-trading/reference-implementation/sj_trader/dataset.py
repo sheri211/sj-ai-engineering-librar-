@@ -57,8 +57,8 @@ def build_dataset_manifest(
     """
     if not symbol or symbol != "BTCIRT":
         raise DatasetError("this initial dataset builder is restricted to Nobitex BTCIRT")
-    if not source_endpoint.startswith("/v2/"):
-        raise DatasetError("source_endpoint must identify the Nobitex v2 endpoint")
+    if source_endpoint not in {"/v2/trades/BTCIRT", "/market/udf/history"}:
+        raise DatasetError("source_endpoint must be a supported Nobitex BTCIRT public market-data endpoint")
     for name, value in (
         ("interval_ms", interval_ms),
         ("requested_start_ms", requested_start_ms),
