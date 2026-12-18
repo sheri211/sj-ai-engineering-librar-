@@ -10,13 +10,15 @@ class PaperExecutionController:
         self.engine = engine
         self.risk = risk
 
-    def market_order(self, side, quantity, book, *, daily_pnl_quote=Decimal("0"),
+    def market_order(self, side, quantity, book, *, daily_pnl_quote=None,
                      client_id=None, now_ms=None):
         qty = Decimal(str(quantity))
         now = int(__import__("time").time()*1000) if now_ms is None else now_ms
         age = now - book.last_update_ms
         account = self.engine.account(book.last_trade_price)
         position_quote = account.base_balance * book.last_trade_price
+        if daily_pnl_quote is None:
+            daily_pnl_quote = self.engine.daily_pnl_quote(book.last_trade_price, now_ms=now)
         self.risk.validate(
             side=side, quantity=qty,
             price=book.best_ask if side == "buy" else book.best_bid,
