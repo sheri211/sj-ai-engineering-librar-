@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from .indicators import Candle
 from .backtest import BacktestConfig, BacktestResult, BacktestSignal, SignalSide, run_backtest
-from .walk_forward import evaluate_walk_forward, StrategyDecision, WalkForwardResult
+from .walk_forward import evaluate_walk_forward, StrategyDecision, WalkForwardResult, WalkForwardError
 from .strategies import (EmaCrossoverStrategy, RsiStrategy, MacdStrategy,
                          BollingerStrategy, BreakoutStrategy)
 
@@ -66,7 +66,7 @@ def run_research(store, *, interval_ms: int, strategy_name: str,
             wf = evaluate_walk_forward(
                 candles, wf_strategy, config,
                 training_bars=training_bars, test_bars=test_bars)
-        except Exception as exc:
+        except WalkForwardError as exc:
             wf_error = "{}: {}".format(type(exc).__name__, exc)
     manifest_rows = store._conn.execute(
         "SELECT manifest_json FROM dataset_manifests WHERE venue='nobitex' AND symbol='BTCIRT' AND interval_ms=? ORDER BY generated_at_ms DESC",
