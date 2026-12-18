@@ -15,7 +15,7 @@ def fill(side, qty, price, fee=0, ts=1000):
 class PerformanceTests(unittest.TestCase):
     def test_fifo_multiple_lots_partial_sell(self):
         fills=[fill(SignalSide.BUY,2,100),fill(SignalSide.BUY,2,120),fill(SignalSide.SELL,1,130)]
-        r=calculate_performance(result(fills,D("810"),D("3"),D("130")))
+        r=calculate_performance(result(fills,D("690"),D("3"),D("130")))
         self.assertEqual(r.closed_trades[0].cost_basis,D("100"))
         self.assertEqual(r.realized_pnl,D("30"))
         self.assertEqual(r.remaining_cost_basis,D("340"))
@@ -23,7 +23,7 @@ class PerformanceTests(unittest.TestCase):
         self.assertEqual(r.final_equity,D("1200"))
     def test_sell_spans_multiple_fifo_lots_as_one_event(self):
         fills=[fill(SignalSide.BUY,1,100),fill(SignalSide.BUY,1,120),fill(SignalSide.SELL,1.5,130)]
-        r=calculate_performance(result(fills,D("1005"),D("0.5"),D("130")))
+        r=calculate_performance(result(fills,D("975"),D("0.5"),D("130")))
         self.assertEqual(r.closed_sell_events,1)
         self.assertEqual(r.closed_trades[0].cost_basis,D("160"))
         self.assertEqual(r.realized_pnl,D("35"))
