@@ -12,6 +12,8 @@ permissions:
 jobs:
   windows-installer:
     runs-on: windows-latest
+    env:
+      HAS_SIGNING_CERT: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 != '' && secrets.WINDOWS_SIGNING_PFX_PASSWORD != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,8 +30,6 @@ jobs:
           & .\domains\crypto-trading\reference-implementation\scripts\build_windows_installer.ps1
       - name: Sign installer when protected certificate secrets are configured
         if: env.HAS_SIGNING_CERT == 'true'
-        env:
-          HAS_SIGNING_CERT: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 != '' && secrets.WINDOWS_SIGNING_PFX_PASSWORD != '' }}
         shell: pwsh
         env:
           PFX_B64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
@@ -51,8 +51,6 @@ jobs:
           Remove-Item -LiteralPath $pfx -Force
       - name: Report unsigned state when no certificate is configured
         if: env.HAS_SIGNING_CERT != 'true'
-        env:
-          HAS_SIGNING_CERT: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 != '' && secrets.WINDOWS_SIGNING_PFX_PASSWORD != '' }}
         run: echo "Installer is unsigned. Configure protected Windows signing secrets before distributing as trusted software."
       - name: Generate SHA-256 manifest
         shell: pwsh
