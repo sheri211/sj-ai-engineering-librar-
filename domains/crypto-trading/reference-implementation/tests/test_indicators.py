@@ -1,6 +1,6 @@
 import unittest
 from decimal import Decimal as D
-from sj_trader.indicators import (IndicatorError,Candle,sma,ema,rsi,true_range,atr,bollinger_bands,macd)
+from sj_trader.indicators import (IndicatorError,Candle,sma,ema,rsi,true_range,atr,bollinger_bands,macd,adx)
 
 class IndicatorTests(unittest.TestCase):
     def test_sma_warmup_and_values(self):
@@ -22,6 +22,25 @@ class IndicatorTests(unittest.TestCase):
     def test_atr_wilder_smoothing(self):
         cs=[Candle.from_values(i+1,10,12,9,11,1) for i in range(4)]
         self.assertEqual(atr(cs,3),(None,None,D(3),D(3)))
+    def test_adx_wilder_warmup_and_strong_uptrend(self):
+        cs=[Candle.from_values(i+1,10+i,12+i,9+i,11+i,1) for i in range(6)]
+        values=adx(cs,3)
+        self.assertEqual(values[:4],(None,None,None,None))
+        self.assertEqual(values[4],D(100))
+        self.assertEqual(values[5],D(100))
+    def test_adx_flat_market_is_zero_after_warmup(self):
+        cs=[Candle.from_values(i+1,10,12,9,11,1) for i in range(5)]
+        values=adx(cs,3)
+        self.assertIsNone(values[3])
+        self.assertEqual(values[4],D(0))
+    def test_adx_short_history_and_invalid_timestamps(self):
+        cs=[Candle.from_values(i+1,10,12,9,11,1) for i in range(4)]
+        self.assertEqual(adx(cs,3),(None,None,None,None))
+        duplicate=[cs[0],Candle.from_values(1,10,12,9,11,1)]
+        with self.assertRaises(IndicatorError): adx(duplicate,1)
+    def test_adx_rejects_invalid_period(self):
+        cs=[Candle.from_values(1,10,12,9,11,1)]
+        with self.assertRaises(IndicatorError): adx(cs,0)
     def test_bollinger_middle_matches_sma(self):
         lo,mid,hi=bollinger_bands([1,2,3],3)
         self.assertEqual(mid[2],D(2)); self.assertLess(lo[2],mid[2]); self.assertGreater(hi[2],mid[2])
