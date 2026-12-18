@@ -31,6 +31,12 @@ class PaperTests(unittest.TestCase):
         b=self.engine.market_order("buy","1",BOOK,client_id="same",now_ms=100000)
         self.assertEqual(a,b)
         self.assertEqual(self.engine.account("100").base_balance,D("1"))
+    def test_client_id_cannot_be_reused_for_different_order(self):
+        self.engine.market_order("buy","1",BOOK,client_id="same-id",now_ms=100000)
+        with self.assertRaises(PaperTradingError):
+            self.engine.market_order("buy","2",BOOK,client_id="same-id",now_ms=100000)
+        self.assertEqual(self.engine.account("100").base_balance,D("1"))
+
     def test_sell_cannot_short(self):
         with self.assertRaises(PaperTradingError):
             self.engine.market_order("sell","1",BOOK,now_ms=100000)
