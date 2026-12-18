@@ -25,3 +25,11 @@ When targeting Windows, provide PowerShell-compatible commands and verify path q
 ## Deliverables
 
 Maintainable source, tests, dependency lock/configuration, run instructions, and a verified result report.
+
+## Purpose
+
+Deliver reliable Python software with reproducible environments, explicit dependencies, and verifiable behavior.
+
+## Validation
+
+Run the project's configured formatter, linter, type checker, automated tests, and packaging checks. Record unavailable checks as not run, not passed.
