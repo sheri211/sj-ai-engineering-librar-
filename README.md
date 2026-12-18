@@ -20,7 +20,7 @@ Help ChatGPT and Codex perform repeatable, evidence-based engineering work acros
 - `AGENTS.md`: repository-wide agent operating contract.
 - `docs/`: architecture, routing, authoring, quality, evaluation, provenance and release policies.
 - `schemas/`: machine-readable metadata contracts.
-- `evals/`: evaluation suites and recorded behavioral results.
+- `docs/skill-evaluation-cases.json`: evaluation scenarios and expected behaviors.
 - `scripts/`: deterministic validation utilities.
 - `.github/workflows/`: automated validation.
 
@@ -39,7 +39,7 @@ python scripts/evaluate_skill_catalog.py
 GitHub Actions runs structural and evaluation-catalog checks on pushes and pull requests. These checks do not prove behavioral correctness; see [skill evaluation](docs/skill-evaluation.md).
 
 ## Current scope
-The catalog contains 25 skill packages: 18 initial skills plus 7 new orchestration, product, UI/UX, cross-platform, DevOps, research and evaluation skills. New packages remain draft until behaviorally evaluated.
+The catalog contains 29 skill packages: 18 initial skills, 7 orchestration/product-delivery skills, and 4 specialized React/Next.js, Node.js API, PostgreSQL and software supply-chain security skills. New packages remain draft until behaviorally evaluated.
 
 ## License
 No license has been selected. Unless and until one is added, all rights are reserved by the copyright holder. Do not assume the repository is open for reuse or redistribution.
