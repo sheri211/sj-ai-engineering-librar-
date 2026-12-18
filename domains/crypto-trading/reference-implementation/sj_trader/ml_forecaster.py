@@ -117,15 +117,19 @@ class ChronologicalSoftmaxModel:
         self.test_samples = int(test_samples)
         self.dataset_sha256 = str(dataset_sha256)
 
-    def probabilities(self, candles: Sequence[Candle]):
-        if len(candles) < 21:
-            raise ForecastError("at least 21 candles are required for prediction")
-        x = _features(candles, len(candles) - 1)
-        z = [(x[i] - self.means[i]) / self.scales[i] for i in range(len(x))]
+    def probabilities_for_features(self, features):
+        if len(features) != len(FEATURE_NAMES) or not all(math.isfinite(float(x)) for x in features):
+            raise ForecastError("invalid feature vector")
+        z = [(float(features[i]) - self.means[i]) / self.scales[i] for i in range(len(features))]
         return tuple(_softmax([
             self.bias[k] + sum(self.weights[k][j] * z[j] for j in range(len(z)))
             for k in range(3)
         ]))
+
+    def probabilities(self, candles: Sequence[Candle]):
+        if len(candles) < 21:
+            raise ForecastError("at least 21 candles are required for prediction")
+        return self.probabilities_for_features(_features(candles, len(candles) - 1))
 
     def predict(self, candles: Sequence[Candle], *, min_confidence=0.55):
         if not 0.34 <= min_confidence <= 0.95:
@@ -141,7 +145,7 @@ def train_chronological_model(candles: Sequence[Candle], *, interval_ms: int,
                               horizon: int = 3, edge_bps: float = 12.0,
                               train_fraction: float = 0.70,
                               epochs: int = 500, learning_rate: float = 0.08,
-                              l2: float = 0.01) -> ModelReport:
+                              l2: float = 0.01, max_training_samples: int = 10000) -> ModelReport:
     """Fit on the earlier segment and evaluate once on a later untouched segment.
 
     Labels use the close at i+horizon; training rows whose target crosses the
@@ -156,6 +160,8 @@ def train_chronological_model(candles: Sequence[Candle], *, interval_ms: int,
         raise ForecastError("train_fraction must be between 0.60 and 0.85")
     if not 1 <= epochs <= 5000 or not 0 < learning_rate <= 1 or not 0 <= l2 <= 1:
         raise ForecastError("invalid optimizer configuration")
+    if isinstance(max_training_samples, bool) or max_training_samples < 100:
+        raise ForecastError("max_training_samples must be at least 100")
     if not math.isfinite(edge_bps) or not 0 < edge_bps <= 500:
         raise ForecastError("edge_bps must be finite and in (0, 500]")
     if any(not isinstance(c, Candle) for c in data):
@@ -184,6 +190,12 @@ def train_chronological_model(candles: Sequence[Candle], *, interval_ms: int,
             test_times.append(data[i].timestamp_ms)
     if len(train_x) < 100 or len(test_x) < 30:
         raise ForecastError("insufficient purged train/test samples")
+    if len(train_x) > max_training_samples:
+        # Deterministic evenly spaced chronological sample; never shuffle time.
+        selected = [round(i * (len(train_x) - 1) / (max_training_samples - 1))
+                    for i in range(max_training_samples)]
+        train_x = [train_x[i] for i in selected]
+        train_y = [train_y[i] for i in selected]
     counts = tuple(train_y.count(k) for k in range(3))
     if min(counts) < 10:
         raise ForecastError("each training class must contain at least 10 samples")
@@ -218,7 +230,8 @@ def train_chronological_model(candles: Sequence[Candle], *, interval_ms: int,
 
     model = ChronologicalSoftmaxModel(means, scales, weights, bias, horizon,
         edge_bps, len(train_x), len(test_x), digest)
-    probabilities = [model.probabilities(data[:i + 1]) for i in range(split, len(data)-horizon)]
+    probabilities = [model.probabilities_for_features(_features(data, i))
+                     for i in range(split, len(data)-horizon)]
     # Keep metrics aligned with actual test rows (first 20 test indices are not used).
     if len(probabilities) != len(test_y):
         raise ForecastError("internal chronological test alignment failure")
