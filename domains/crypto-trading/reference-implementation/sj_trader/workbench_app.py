@@ -384,11 +384,30 @@ class Workbench(QMainWindow):
         return page
 
     def enable_paper(self):
+        book = self.last_book
+        if book is None:
+            self.paper_state.setText("فعال‌سازی مسدود شد: ابتدا Order Book دریافت کنید.")
+            return
+        age_ms = int(time.time()*1000) - book.last_update_ms
+        try:
+            quote, base = self.paper.balances()
+            self.paper.db.execute("SELECT 1").fetchone()
+            healthy = (
+                book.symbol == "BTCIRT" and 0 <= age_ms <= self.risk.limits.max_book_age_ms
+                and book.spread_bps <= self.risk.limits.max_spread_bps
+                and quote >= 0 and base >= 0
+            )
+        except Exception as exc:
+            self.paper_state.setText("بررسی سلامت Paper ناموفق: " + str(exc))
+            return
+        if not healthy:
+            self.paper_state.setText("فعال‌سازی مسدود شد: داده بازار کهنه/نامعتبر یا کنترل ریسک ناموفق است.")
+            return
         answer = QMessageBox.question(self, "فعال‌سازی Paper",
-            "حساب مجازی با موجودی مجازی فعال شود؟ این کار هیچ دسترسی معاملاتی واقعی ایجاد نمی‌کند.",
+            "بررسی‌های سلامت موفق بود. فقط حساب مجازی فعال می‌شود؛ هیچ سفارش واقعی ارسال نمی‌شود. ادامه؟",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer == QMessageBox.Yes:
-            self.risk.reset(operator_confirmed=True, health_checks_passed=True)
+            self.risk.reset(operator_confirmed=True, health_checks_passed=healthy)
             self.paper_state.setText("Paper فعال است؛ Live غیرفعال است.")
 
     def execute_paper(self):
