@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Callable
 from .indicators import Candle, IndicatorError
+from .candles import AggregatedCandle
+from .dataset import HistoricalDatasetManifest
 
 BASE_URL="https://apiv2.nobitex.ir"
 RESOLUTIONS={
@@ -31,6 +33,7 @@ class HistoricalFetchResult:
     pages_requested:int
     terminated_by_short_page:bool
     raw_pages:tuple[bytes,...]
+    page_candles:tuple[tuple[Candle,...],...]
 
 Transport=Callable[[str,float],bytes]
 
@@ -109,11 +112,11 @@ class NobitexHistoricalCandleClient:
     def fetch_range(self,*,symbol="BTCIRT",resolution="1",from_seconds,to_seconds,max_pages=100):
         if isinstance(max_pages,bool) or not isinstance(max_pages,int) or not 1<=max_pages<=10000:
             raise ValueError("max_pages must be between 1 and 10000")
-        raw_pages=[];all_rows={};short=False
+        raw_pages=[];page_rows=[];all_rows={};short=False
         for page in range(1,max_pages+1):
             raw,rows=self.fetch_page(symbol=symbol,resolution=resolution,from_seconds=from_seconds,
                                      to_seconds=to_seconds,page=page)
-            raw_pages.append(raw)
+            raw_pages.append(raw);page_rows.append(rows)
             for candle in rows:
                 prior=all_rows.get(candle.timestamp_ms)
                 if prior is not None and prior!=candle:
@@ -123,4 +126,30 @@ class NobitexHistoricalCandleClient:
                 short=True;break
         ordered=tuple(all_rows[k] for k in sorted(all_rows))
         return HistoricalFetchResult(symbol,resolution,RESOLUTIONS[resolution],ordered,
-                                     len(raw_pages),short,tuple(raw_pages))
+                                     len(raw_pages),short,tuple(raw_pages),tuple(page_rows))
+
+
+def backfill_to_store(client:NobitexHistoricalCandleClient,store,*,resolution="1",
+                      from_seconds,to_seconds,generated_at_ms,as_of_ms,max_pages=100):
+    """Fetch official OHLC pages, persist raw responses + bars, then save a manifest.
+
+    The manifest intentionally remains observed_partial_stream: a successful
+    API response and gap-free returned bars do not independently certify that
+    every exchange candle/activity was present.
+    """
+    result=client.fetch_range(resolution=resolution,from_seconds=from_seconds,
+                              to_seconds=to_seconds,max_pages=max_pages)
+    endpoint="/market/udf/history"
+    for raw,rows in zip(result.raw_pages,result.page_candles):
+        batch=store.store_raw_market_payload(endpoint=endpoint,symbol="BTCIRT",
+                                               raw_payload=raw,received_at_ms=generated_at_ms)
+        bars=tuple(AggregatedCandle(c,result.interval_ms,0,
+                    c.timestamp_ms+result.interval_ms<=as_of_ms) for c in rows)
+        store.store_candles("BTCIRT",bars,source_batch_id=batch.batch_id)
+    start_ms=from_seconds*1000;end_ms=to_seconds*1000
+    manifest=store.build_dataset_manifest_from_store(
+        symbol="BTCIRT",interval_ms=result.interval_ms,
+        requested_start_ms=start_ms,requested_end_ms=end_ms,
+        generated_at_ms=generated_at_ms,source_endpoint=endpoint)
+    manifest_id=store.save_dataset_manifest(manifest)
+    return result,manifest_id,manifest
