@@ -25,10 +25,10 @@ Reusable engineering, research and operational knowledge for **SJ Autonomous Cry
 - Open-source framework benchmark.
 - Nobitex API integration notes.
 - Engineering requirements and test matrix.
-- 39 authored skills currently exist under `skills/` (all draft): API contract, quant research, bot taxonomy, order execution safety, portfolio risk, market-data quality, strategy validation, credential security, professional strategy research, microstructure, order-book analysis, event-driven backtesting, anti-overfitting, execution-cost modeling, position sizing, spot ledger, order reconciliation, paper operations, Nobitex rate-limit resilience, news governance, ML governance, Windows release, observability/incident response, supply-chain security configuration validation, Nobitex WebSocket streaming, market metadata, private API permission boundaries, daily-loss circuit breakers, tail-risk stress testing, regime-conditioned evaluation, point-in-time provenance, dataset audit, Persian RTL desktop UX, backup/recovery, clock synchronization, network hardening, paper-soak release gates and performance attribution. See [audited skill coverage](docs/skill-coverage.md).
+- 100 authored skills currently exist under `skills/` (all draft): API contract, quant research, bot taxonomy, order execution safety, portfolio risk, market-data quality, strategy validation, credential security, professional strategy research, microstructure, order-book analysis, event-driven backtesting, anti-overfitting, execution-cost modeling, position sizing, spot ledger, order reconciliation, paper operations, Nobitex rate-limit resilience, news governance, ML governance, Windows release, observability/incident response, supply-chain security configuration validation, Nobitex WebSocket streaming, market metadata, private API permission boundaries, daily-loss circuit breakers, tail-risk stress testing, regime-conditioned evaluation, point-in-time provenance, dataset audit, Persian RTL desktop UX, backup/recovery, clock synchronization, network hardening, paper-soak release gates and performance attribution. See [audited skill coverage](docs/skill-coverage.md).
 
 ## Important status distinction
-This is an engineering knowledge base, **not yet a runnable trading bot**. The skill catalog is not 100% complete: 39 of the planned 100 skill slots have authored files, and all 25 remain draft pending source review and behavioral validation. A dedicated CI validator now checks this domain's skill metadata and structure. No live order capability is implemented or enabled by these documents.
+This is an engineering knowledge base, **not yet a runnable trading bot**. The skill catalog is not 100% complete: all 100 skill slots have authored files, and all 100 remain draft pending source review and behavioral validation. A dedicated CI validator now checks this domain's skill metadata and structure. No live order capability is implemented or enabled by these documents.
 
 ## Recommended implementation sequence
 1. Freeze official Nobitex endpoint/auth/permission contracts.
@@ -74,3 +74,8 @@ The reference implementation includes a provenance-aware BTCIRT dataset manifest
 
 - Causal walk-forward evaluation harness: each strategy decision sees only the candle prefix available at that close, next-open execution is enforced, and data gaps are rejected. Each fold resets its balance; see [walk-forward evaluation](docs/walk-forward-evaluation.md).
 - Deterministic EMA crossover example for validating the strategy pipeline; illustrative only, not a profitable or live-ready strategy. See [EMA crossover strategy](docs/ema-crossover-strategy.md).
+
+
+## Skill catalog runtime
+
+The reference implementation includes a read-only skill metadata loader at `reference-implementation/sj_trader/skill_registry.py`. It discovers the 100 skill documents and exposes their metadata to application services. It does not execute arbitrary Markdown, grant permissions or authorize orders. The Windows distributable must still bundle and integrity-check the skill assets; the desktop product shell and its end-to-end UI integration are not yet complete.
