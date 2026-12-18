@@ -21,7 +21,7 @@ class RiskGateTests(unittest.TestCase):
     def setUp(self):
         self.rules = MarketRules("BTCIRT", "BTC", "IRT", Decimal("1"), Decimal("0.000001"), Decimal("0.00001"), Decimal("100000"), Decimal("0.001"))
         self.limits = RiskLimits(frozenset({"BTCIRT"}), Decimal("500000"), Decimal("800000"), Decimal("100000"), 3, Decimal("50000"), Decimal("30"), 5)
-        self.intent = OrderIntent("intent-001", "BTCIRT", "buy", Decimal("0.001"), Decimal("1000000000"))
+        self.intent = OrderIntent("intent-001", "BTCIRT", "buy", Decimal("0.0004"), Decimal("1000000000"))
         self.ctx = RiskContext("PAPER", False, False, 1, Decimal("5"), Decimal("2000000"), Decimal("0"), Decimal("0"), 0, "active")
 
     def test_valid_paper_order_approved(self):
