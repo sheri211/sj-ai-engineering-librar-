@@ -32,7 +32,8 @@ The launcher creates a local `.venv`, installs the package and optional PySide6 
 - The application title should be `SJ Trader`.
 - The sidebar should show Persian navigation and the skill library.
 - The skill library should display 100 entries with `DRAFT` status.
-- Market and account pages should say unavailable/disconnected until a real adapter is connected.
+- The Market page has a manual public BTCIRT order-book refresh; it requires no API key and must show data age/stale warnings.
+- Private account and order pages remain unavailable until their separate adapters are implemented.
 - Orders page must not expose a live order button in this build.
 
 ## Security
