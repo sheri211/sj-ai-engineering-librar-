@@ -20,6 +20,7 @@ from sj_trader.historical_data import RESOLUTIONS
 from sj_trader.dataset_manager import HistoricalDatasetManager
 from sj_trader.research_runner import run_research, load_candles
 from sj_trader.ai_paper import AIPaperOrchestrator, AIPaperError
+from sj_trader.ml_forecaster import train_chronological_model
 from sj_trader.paper import PaperTradingEngine, PaperTradingError
 from sj_trader.paper_controller import PaperExecutionController
 from sj_trader.risk import RiskGuard, RiskRejected
@@ -165,6 +166,30 @@ class AccountWorker(QThread):
             self.failed.emit(str(exc))
 
 
+class MLResearchWorker(QThread):
+    succeeded = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, resolution):
+        super().__init__()
+        self.resolution = resolution
+
+    def run(self):
+        store = None
+        try:
+            store = NobitexMarketStore(market_db())
+            candles = load_candles(store, interval_ms=RESOLUTIONS[self.resolution])
+            report = train_chronological_model(
+                candles, interval_ms=RESOLUTIONS[self.resolution],
+                horizon=3, edge_bps=12.0, train_fraction=0.70, epochs=300)
+            self.succeeded.emit(report)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+        finally:
+            if store is not None:
+                store.close()
+
+
 class Workbench(QMainWindow):
     def __init__(self, *, auto_start_market=True):
         super().__init__()
@@ -190,6 +215,7 @@ class Workbench(QMainWindow):
         self.dataset_worker = None
         self.research_worker = None
         self.account_worker = None
+        self.ml_worker = None
         self.order_manager = OrderManager(app_dir() / "observed-orders.sqlite3")
         self.prices = []
         self.risk = RiskGuard()
@@ -204,6 +230,7 @@ class Workbench(QMainWindow):
         self.tabs.addTab(self._ai_paper_tab(), "هوش استراتژی / Paper")
         self.tabs.addTab(self._security_tab(), "امنیت و API")
         self.tabs.addTab(self._skills_tab(), "کتابخانه مهارت‌ها")
+        self.tabs.addTab(self._ml_tab(), "آزمایشگاه یادگیری ماشین")
         self.setCentralWidget(self.tabs)
         self.timer = QTimer(self)
         self.timer.setInterval(5000)
@@ -407,6 +434,53 @@ class Workbench(QMainWindow):
         box.addStretch()
         return page
 
+
+    def _ml_tab(self):
+        page = QWidget()
+        box = QVBoxLayout(page)
+        box.addWidget(QLabel("مدل پژوهشی سه‌کلاسه BTCIRT — پیش‌بینی Down / Flat / Up؛ بدون اتصال به سفارش‌گذاری."))
+        row = QHBoxLayout()
+        self.ml_resolution = QComboBox()
+        self.ml_resolution.addItems(list(RESOLUTIONS.keys()))
+        self.ml_resolution.setCurrentText("60")
+        self.ml_train_button = QPushButton("آموزش و ارزیابی زمانی مدل")
+        self.ml_train_button.clicked.connect(self.train_ml_model)
+        row.addWidget(QLabel("بازه کندل"))
+        row.addWidget(self.ml_resolution)
+        row.addWidget(self.ml_train_button)
+        box.addLayout(row)
+        self.ml_state = QLabel("مدل هنوز آموزش ندیده است. حداقل ۲۵۰ کندل بسته و پیوسته لازم است.")
+        self.ml_state.setWordWrap(True)
+        box.addWidget(self.ml_state)
+        box.addWidget(QLabel("تقسیم داده به ترتیب زمان انجام می‌شود؛ افق برچسب از مرز آموزش عبور نمی‌کند و مقیاس‌سازی فقط روی داده آموزش است. معیارها روی بخش زمانی دست‌نخورده محاسبه می‌شوند."))
+        box.addWidget(QLabel("این نسخه مدل پایه پژوهشی است؛ احتمال‌ها کالیبره‌شده نیستند و هیچ سیگنالی به Paper یا Live ارسال نمی‌شود."))
+        box.addStretch()
+        return page
+
+    def train_ml_model(self):
+        if self.ml_worker is not None and self.ml_worker.isRunning():
+            self.ml_state.setText("آموزش قبلی هنوز در حال اجراست.")
+            return
+        self.ml_train_button.setEnabled(False)
+        self.ml_state.setText("در حال خواندن کندل‌های بسته و آموزش مدل در پس‌زمینه…")
+        self.ml_worker = MLResearchWorker(self.ml_resolution.currentText())
+        self.ml_worker.succeeded.connect(self.ml_training_succeeded)
+        self.ml_worker.failed.connect(self.ml_training_failed)
+        self.ml_worker.start()
+
+    def ml_training_succeeded(self, report):
+        self.ml_train_button.setEnabled(True)
+        self.ml_state.setText(
+            f"آموزش و ارزیابی تمام شد — Train: {report.train_samples} | Test: {report.test_samples}\n"
+            f"Accuracy: {report.accuracy:.3f} | Balanced Accuracy: {report.balanced_accuracy:.3f}\n"
+            f"Multiclass Brier: {report.multiclass_brier:.4f} | Log-loss: {report.log_loss:.4f}\n"
+            f"بازه آزمون: {report.test_start_ms} تا {report.test_end_ms}\n"
+            f"SHA-256 دیتاست: {report.dataset_sha256}\n"
+            "نتیجه فقط پژوهشی است؛ مدل به موتور تصمیم یا Paper متصل نشده است.")
+
+    def ml_training_failed(self, message):
+        self.ml_train_button.setEnabled(True)
+        self.ml_state.setText("آموزش رد شد؛ هیچ سفارشی اجرا نشد: " + message)
 
     def _ai_paper_tab(self):
         page = QWidget()
@@ -722,7 +796,7 @@ class Workbench(QMainWindow):
 
     def closeEvent(self, event):
         self.timer.stop()
-        for worker in (self.market_worker, self.dataset_worker, self.research_worker, self.account_worker):
+        for worker in (self.market_worker, self.dataset_worker, self.research_worker, self.account_worker, self.ml_worker):
             if worker is not None and worker.isRunning():
                 worker.wait(30000)
                 if worker.isRunning():
