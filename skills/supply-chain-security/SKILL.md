@@ -7,7 +7,7 @@ status: draft
 
 # Software Supply-Chain Security
 
-## Scope
+## Purpose
 Reduce dependency, build-system and release pipeline risk without making unsupported claims that a project is vulnerability-free.
 
 ## Workflow
