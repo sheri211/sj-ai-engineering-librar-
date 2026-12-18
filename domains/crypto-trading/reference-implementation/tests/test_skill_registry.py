@@ -24,11 +24,17 @@ class SkillRegistryTests(unittest.TestCase):
 
     def test_invalid_frontmatter_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "broken"
-            root.mkdir()
-            (root / "SKILL.md").write_text("not frontmatter", encoding="utf-8")
+            root = Path(tmp) / "skills"
+            broken = root / "broken"
+            broken.mkdir(parents=True)
+            (broken / "SKILL.md").write_text("not frontmatter", encoding="utf-8")
             with self.assertRaises(SkillCatalogError):
                 load_skill_catalog(root)
+
+    def test_empty_catalog_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SkillCatalogError):
+                load_skill_catalog(tmp)
 
     def test_wrong_expected_count_fails(self):
         with self.assertRaises(SkillCatalogError):
