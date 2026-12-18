@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QLabel, QPushButton, QLineEdit, QComboBox, QMessageBox, QFrame,
 )
 
-from sj_trader.market_data import NobitexPublicMarketData, OrderBook
+from sj_trader.market_data import NobitexPublicMarketData, OrderBook, parse_order_book
 from sj_trader.live_feed import NobitexLiveTradeFeed
 from sj_trader.storage import NobitexMarketStore
 from sj_trader.historical_data import RESOLUTIONS
@@ -79,13 +79,9 @@ class MarketWorker(QThread):
         try:
             store = NobitexMarketStore(market_db())
             feed_result = NobitexLiveTradeFeed(store, min_interval_seconds=2.0).poll_once()
-            book = NobitexPublicMarketData(timeout=8).order_book("BTCIRT")
-            raw_book = (
-                '{"status":"ok","lastUpdate":%d,"lastTradePrice":"%s","bids":%s,"asks":%s}'
-                % (book.last_update_ms, str(book.last_trade_price),
-                   str([[str(x.price), str(x.quantity)] for x in book.bids]).replace("'", '"'),
-                   str([[str(x.price), str(x.quantity)] for x in book.asks]).replace("'", '"'))
-            ).encode()
+            client = NobitexPublicMarketData(timeout=8)
+            raw_book = client.order_book_payload("BTCIRT")
+            book = parse_order_book("BTCIRT", raw_book)
             store.store_raw_market_payload(endpoint="/v3/orderbook/BTCIRT",
                 symbol="BTCIRT", raw_payload=raw_book,
                 received_at_ms=int(time.time()*1000))
