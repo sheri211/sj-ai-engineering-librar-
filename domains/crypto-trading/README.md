@@ -112,3 +112,8 @@ See [read-only integration security notes](docs/nobitex-readonly-integration.md)
 The integration has mocked tests; it is not yet validated against a real account
 or the user's network. Skill documents remain reference guidance rather than
 executable AI agents.
+
+
+## Governed AI-to-Paper decision engine
+
+A deterministic five-strategy decision council is now implemented in `reference-implementation/sj_trader/ai_paper.py` and exposed in the Persian workbench as `هوش استراتژی / Paper`. It evaluates EMA, RSI, MACD, Bollinger and Breakout votes with a causal regime gate, requires contiguous fresh BTCIRT candles and a fresh order book, and abstains under unknown/high-volatility regimes. A proposed action can reach only the existing PaperExecutionController after a second evaluation and explicit human confirmation. The strategy confidence display is a vote ratio, not a calibrated probability. The engine is not an LLM and does not execute Skill Markdown; all 100 skills remain draft reference material. See [AI-to-Paper governance](../crypto-trading/docs/ai-to-paper-governance.md).
