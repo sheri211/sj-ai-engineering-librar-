@@ -1,6 +1,8 @@
 ---
 name: order-execution-safety
 description: Design and verify safe exchange order lifecycle handling, retries, partial fills, cancellation and reconciliation.
+version: 1.0.0
+status: draft
 ---
 
 # Order Execution Safety
@@ -22,3 +24,15 @@ Persist immutable order intent before submission. Track client intent ID, exchan
 
 ## Acceptance tests
 Simulate lost response after accepted order, duplicate WebSocket fill, partial fill then cancel, stale status response, process crash after submit and restart. In every case, prove there is no duplicate order and the ledger converges to exchange truth.
+
+
+## Purpose
+Prevent duplicate, untracked or incorrectly accounted spot orders during failures and recovery.
+
+## Workflow
+Persist intent before submission; treat timeout as unknown; reconcile order status and fills before retry; apply fills idempotently; block new activity on ledger divergence.
+
+## Validation
+Test lost responses, duplicate fills, partial fills, cancel races, stale status and restart recovery. Prove no duplicate order can result.
+
+This skill grants no order authority and cannot enable live trading.
