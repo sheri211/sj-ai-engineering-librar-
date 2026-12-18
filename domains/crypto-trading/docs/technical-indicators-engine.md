@@ -11,6 +11,7 @@ The reference implementation in `reference-implementation/sj_trader/indicators.p
 - RSI: Wilder-style smoothed gain/loss, with explicit flat-series handling.
 - True Range: includes gaps relative to the previous close.
 - ATR: Wilder smoothing, seeded by the first-period arithmetic mean of true range.
+- ADX: directional movement (+DM/-DM), +DI/-DI and DX with Wilder smoothing; values are bounded to 0..100.
 - Bollinger Bands: population standard deviation over the rolling window.
 - MACD: fast EMA minus slow EMA, with signal EMA calculated over valid MACD values.
 
@@ -28,6 +29,7 @@ The reference implementation in `reference-implementation/sj_trader/indicators.p
 - EMA initialization affects early values; this implementation uses an SMA seed.
 - RSI uses Wilder smoothing. A fully flat window returns 50; no-loss positive movement returns 100; no-gain negative movement returns 0.
 - ATR's first output appears at index period-1 and uses the arithmetic mean of the first period true ranges.
+- ADX's first output appears at index 2 × period - 2, using the arithmetic mean of the first period DX values; later values use Wilder recursive smoothing. Insufficient history remains `None`.
 - Bollinger standard deviation uses population variance (divide by period), not sample variance (period-1).
 - MACD signal warm-up starts only after the first valid MACD value.
 - Indicators are descriptive transforms, not standalone buy/sell instructions. Thresholds must be tested by market, timeframe and regime.
