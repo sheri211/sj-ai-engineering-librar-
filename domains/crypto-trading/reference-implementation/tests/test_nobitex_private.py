@@ -25,7 +25,7 @@ class ReadOnlyClientTests(unittest.TestCase):
         self.assertEqual(len(self.calls),4)
         self.assertTrue(all(c.method=="GET" for c in self.calls))
         self.assertTrue(all(c.full_url.startswith("https://apiv2.nobitex.ir/") for c in self.calls))
-        self.assertTrue(all("Nobitex-Key" in c.headers and "Nobitex-Signature" in c.headers for c in self.calls))
+        self.assertTrue(all({k.lower() for k in c.headers} >= {"nobitex-key", "nobitex-signature", "nobitex-timestamp"} for c in self.calls))
     def test_rejects_non_spot_and_non_btcirt_orders(self):
         self.client.transport=lambda req, timeout:(200,json.dumps({"status":"ok","orders":[
             {"id":1,"srcCurrency":"btc","dstCurrency":"rls","tradeType":"Margin"},
