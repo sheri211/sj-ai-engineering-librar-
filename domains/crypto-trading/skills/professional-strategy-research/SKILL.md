@@ -1,6 +1,8 @@
 ---
 name: professional-strategy-research
 description: Select, specify, compare and validate systematic trading strategies by market regime without overfitting or bypassing risk controls.
+version: 1.0.0
+status: draft
 ---
 
 # Professional Strategy Research
@@ -78,3 +80,12 @@ Return a structured research report with:
 - promotion decision and reasons.
 
 This skill grants no exchange access and no order authority.
+
+
+## Purpose
+Create falsifiable, regime-aware research candidates with realistic costs and explicit abstention rules.
+
+## Validation
+Require chronological out-of-sample evidence, robust costs, sample adequacy, risk limits and human review. Research success never authorizes live orders.
+
+This skill grants no order authority and cannot enable live trading.
