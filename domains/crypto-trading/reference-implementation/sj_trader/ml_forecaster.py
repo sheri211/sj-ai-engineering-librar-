@@ -126,10 +126,14 @@ class ChronologicalSoftmaxModel:
             for k in range(3)
         ]))
 
-    def probabilities(self, candles: Sequence[Candle]):
+    def features(self, candles: Sequence[Candle]):
+        """Return the causal feature vector for the latest supplied candle."""
         if len(candles) < 21:
             raise ForecastError("at least 21 candles are required for prediction")
-        return self.probabilities_for_features(_features(candles, len(candles) - 1))
+        return _features(candles, len(candles) - 1)
+
+    def probabilities(self, candles: Sequence[Candle]):
+        return self.probabilities_for_features(self.features(candles))
 
     def predict(self, candles: Sequence[Candle], *, min_confidence=0.55):
         if not 0.34 <= min_confidence <= 0.95:
