@@ -25,3 +25,6 @@ Protect SJ Trader research from overfitting and data leakage, especially when co
 - The report records experiment count and selection procedure.
 - A single best-performing variant is not accepted without robustness evidence.
 - Insufficient trades or folds must result in research-only/ineligible status.
+
+
+This skill grants no order authority and cannot enable live trading.
