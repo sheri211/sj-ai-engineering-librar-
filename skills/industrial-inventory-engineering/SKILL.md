@@ -26,3 +26,11 @@ Warehouse process map, data model, transaction rules, role matrix, reports, inte
 ## Controls
 
 Never silently overwrite stock balances. Corrections must be traceable adjustments. Inventory valuation and accounting rules must be confirmed with the business owner rather than inferred.
+
+## Purpose
+
+Design auditable, concurrency-safe inventory processes that preserve stock traceability across multiple warehouses and material states.
+
+## Validation
+
+Reconcile transaction totals against stock balances and test transfers, partial quantities, duplicate requests, unit conversions, authorization failures, and concurrent reservations.
