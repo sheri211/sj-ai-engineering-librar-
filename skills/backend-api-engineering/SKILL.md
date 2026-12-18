@@ -30,3 +30,7 @@ Run migrations against a disposable test database, execute automated tests, insp
 ## Failure modes
 
 Avoid trusting client-supplied roles, silent data loss, unbounded retries, leaking stack traces, and breaking schema changes without a migration plan.
+
+## Purpose
+
+Design backend interfaces and data operations that are secure, predictable, observable, and maintainable.
