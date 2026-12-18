@@ -95,8 +95,8 @@ check gaps/coverage, and reserve the latest chronological segment as a final hol
 
 - The live news-provider integration and licensed feed are not implemented.
 - Order-flow features are not yet integrated into the Meta-Agent UI or Paper flow.
-- Drift monitoring needs a persistent labelled prediction ledger and delayed-label
-  scheduler before it can operate continuously.
+- The persistent prediction ledger and drift reconstruction service are implemented;
+  a production scheduler and live forecast-to-ledger integration remain outstanding.
 - The Meta-Agent has unit-level contracts but no independent real-market calibration.
 - Paper promotion is deliberately not wired to an execution controller yet.
 - A long BTCIRT experiment cannot be claimed until the user runs backfill locally;
