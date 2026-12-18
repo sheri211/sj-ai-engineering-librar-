@@ -1,9 +1,13 @@
 import json
+import io
 import unittest
+import urllib.error
 from decimal import Decimal
+from unittest.mock import patch
 
 from sj_trader.market_data import (
-    MarketDataError, NobitexPublicMarketData, parse_order_book, parse_trades,
+    MarketDataError, MarketDataRateLimitError, NobitexPublicMarketData,
+    _http_get, parse_order_book, parse_trades,
 )
 
 
@@ -66,6 +70,46 @@ class TradesParsingTests(unittest.TestCase):
         with self.assertRaises(MarketDataError):
             parse_trades({"status": "ok", "trades": [
                 {"time": 1766000000000, "price": "100", "volume": "-1", "type": "buy"}]})
+
+
+class HttpRateLimitTests(unittest.TestCase):
+    def test_http_429_extracts_documented_backoff(self):
+        error = urllib.error.HTTPError(
+            "https://apiv2.nobitex.ir/v2/trades/BTCIRT", 429,
+            "Too Many Requests", {}, io.BytesIO(
+                b'{"status":"failed","code":"TooManyRequests","backOff":12,"limit":60}'
+            )
+        )
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaises(MarketDataRateLimitError) as caught:
+                _http_get("https://apiv2.nobitex.ir/v2/trades/BTCIRT", 8.0)
+        self.assertEqual(caught.exception.http_status, 429)
+        self.assertEqual(caught.exception.backoff_seconds, 12.0)
+        self.assertIn(b'"backOff":12', caught.exception.response_body)
+
+    def test_http_429_malformed_body_keeps_error_and_no_backoff(self):
+        error = urllib.error.HTTPError(
+            "https://apiv2.nobitex.ir/v2/trades/BTCIRT", 429,
+            "Too Many Requests", {}, io.BytesIO(b"not-json")
+        )
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaises(MarketDataRateLimitError) as caught:
+                _http_get("https://apiv2.nobitex.ir/v2/trades/BTCIRT", 8.0)
+        self.assertIsNone(caught.exception.backoff_seconds)
+        self.assertEqual(caught.exception.response_body, b"not-json")
+
+    def test_invalid_backoff_values_are_not_trusted(self):
+        for value in (0, -1, True, "12", None):
+            error = urllib.error.HTTPError(
+                "https://apiv2.nobitex.ir/v2/trades/BTCIRT", 429,
+                "Too Many Requests", {}, io.BytesIO(
+                    json.dumps({"backOff": value}).encode()
+                )
+            )
+            with patch("urllib.request.urlopen", side_effect=error):
+                with self.assertRaises(MarketDataRateLimitError) as caught:
+                    _http_get("https://apiv2.nobitex.ir/v2/trades/BTCIRT", 8.0)
+            self.assertIsNone(caught.exception.backoff_seconds)
 
 
 class ReadOnlyClientTests(unittest.TestCase):
