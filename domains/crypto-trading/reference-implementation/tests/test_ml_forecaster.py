@@ -16,7 +16,7 @@ def synthetic(count=900, interval=60000):
         op=close * (1 - 0.0004 * math.cos(i))
         hi=max(op,close)*1.002
         lo=min(op,close)*0.998
-        rows.append(Candle.from_values((i+1)*interval,op,hi,lo,close,100+20*abs(math.sin(i))))
+        rows.append(Candle.from_values((i+1)*interval,*(format(x, '.12f') for x in (op,hi,lo,close,100+20*abs(math.sin(i))))))
     return tuple(rows)
 
 
