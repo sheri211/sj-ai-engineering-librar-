@@ -9,6 +9,9 @@ class IndicatorTests(unittest.TestCase):
         got=ema([1,2,3,4,5],3)
         self.assertEqual(got[:3],(None,None,D(2)))
         self.assertEqual(got[3],D(3))
+    def test_ema_short_input_preserves_input_length(self):
+        self.assertEqual(ema([1,2],3),(None,None))
+        self.assertEqual(ema([1],3),(None,))
     def test_rsi_constant_is_neutral(self):
         self.assertEqual(rsi([5,5,5,5],3)[3],D(50))
     def test_rsi_monotonic_up(self):
