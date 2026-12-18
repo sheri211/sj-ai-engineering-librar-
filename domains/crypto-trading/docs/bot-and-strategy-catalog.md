@@ -79,3 +79,7 @@ All such signals require timestamped provenance, licensing review, manipulation 
 
 ## Nobitex initial applicability
 Start with spot-only BTCIRT. Grid, market-making, arbitrage and high-frequency approaches are not assumed suitable: validate actual fee schedule, spread, depth, rate limits, minimum order size, latency and available inventory first. Cross-exchange, leverage, futures, margin and withdrawals are explicitly excluded from the first release.
+
+
+## Professional research playbook
+See [Professional Strategy Playbook](professional-strategy-playbook.md) for regime-aware selection, failure modes, evaluation requirements and the initial BTCIRT spot research priority. Use the [professional-strategy-research skill](../skills/professional-strategy-research/SKILL.md) before proposing or validating a strategy. Popularity or backtest ranking is not evidence of a deployable edge.
