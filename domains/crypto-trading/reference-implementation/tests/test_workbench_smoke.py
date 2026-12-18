@@ -22,6 +22,7 @@ class WorkbenchSmokeTests(unittest.TestCase):
         try:
             self.assertEqual(window.tabs.count(), 8)
             self.assertTrue(hasattr(window, "ml_train_button"))
+            self.assertTrue(hasattr(window, "ml_state"))
             self.assertTrue(window.ml_train_button.isEnabled())
             self.assertTrue(hasattr(window, "ai_analyze_button"))
             self.assertFalse(window.ai_execute_button.isEnabled())
