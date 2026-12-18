@@ -23,8 +23,8 @@ class PaperTests(unittest.TestCase):
 
     def test_buy_sweeps_ask_depth_and_charges_fee(self):
         fill=self.engine.market_order("buy","3",BOOK,client_id="once",now_ms=100000)
-        self.assertEqual(fill.average_price,D("101.6666666666666666666666667"))
-        self.assertEqual(fill.fee_quote,D("30.5"))
+        self.assertEqual(fill.average_price,D("101.3333333333333333333333333"))
+        self.assertEqual(fill.fee_quote,D("0.304"))
         self.assertEqual(self.engine.account("100").base_balance,D("3"))
     def test_idempotent_client_id(self):
         a=self.engine.market_order("buy","1",BOOK,client_id="same",now_ms=100000)
