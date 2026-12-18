@@ -1,6 +1,8 @@
 ---
 name: strategy-validation
 description: Evaluate trading strategy robustness, prevent overfitting and produce reproducible research reports.
+version: 1.0.0
+status: draft
 ---
 
 # Strategy Validation
@@ -19,3 +21,15 @@ description: Evaluate trading strategy robustness, prevent overfitting and produ
 
 ## Acceptance
 Test suite detects random time shuffling, future leakage, zero-cost assumptions, test-set tuning and insufficient sample size.
+
+
+## Purpose
+Determine whether a strategy is robust enough for continued research or paper evaluation, without automatic promotion to live.
+
+## Workflow
+Use frozen hypotheses, realistic costs, chronological walk-forward and untouched holdout evidence; retain all trials and report uncertainty.
+
+## Validation
+Detect look-ahead, test-set tuning, insufficient trades, excessive parameter sensitivity and regime fragility.
+
+This skill grants no order authority and cannot enable live trading.
