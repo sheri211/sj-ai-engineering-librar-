@@ -36,6 +36,10 @@ class SkillRegistryTests(unittest.TestCase):
         self.assertLessEqual(len(first), 5)
         self.assertTrue(any(item.name == "nobitex-order-placement" for item in first))
 
+    def test_persian_search_alias_finds_order_placement(self):
+        results = search_skills("سفارش گذاری", limit=10)
+        self.assertTrue(any(item.name == "nobitex-order-placement" for item in results))
+
     def test_search_rejects_empty_query(self):
         with self.assertRaises(ValueError):
             search_skills("   ")
