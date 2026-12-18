@@ -196,6 +196,30 @@ class NobitexMarketStore:
             self._conn.execute("ROLLBACK")
             raise
 
+    def store_raw_market_payload(self, *, endpoint: str, symbol: str, raw_payload: bytes,
+                                 received_at_ms: int) -> IngestResult:
+        """Persist an auditable public market-data response without inventing trade rows."""
+        if not endpoint.startswith("/") or not raw_payload or received_at_ms <= 0:
+            raise StoreError("endpoint, raw payload and positive receive timestamp are required")
+        digest=hashlib.sha256(raw_payload).hexdigest()
+        self._conn.execute("BEGIN IMMEDIATE")
+        try:
+            existing=self._conn.execute(
+                "SELECT id FROM raw_batches WHERE venue='nobitex' AND endpoint=? AND symbol=? AND payload_sha256=?",
+                (endpoint,symbol,digest)).fetchone()
+            if existing:
+                self._conn.execute("COMMIT")
+                return IngestResult(int(existing["id"]),False,0,digest)
+            cur=self._conn.execute(
+                "INSERT INTO raw_batches(venue,endpoint,symbol,received_at_ms,exchange_watermark_ms,payload_sha256,raw_payload) VALUES('nobitex',?,?,?,?,?,?)",
+                (endpoint,symbol,received_at_ms,None,digest,sqlite3.Binary(raw_payload)))
+            batch_id=int(cur.lastrowid)
+            self._conn.execute("COMMIT")
+            return IngestResult(batch_id,True,0,digest)
+        except Exception:
+            self._conn.execute("ROLLBACK")
+            raise
+
     def store_candles(self, symbol: str, candles: Iterable[AggregatedCandle],
                       source_batch_id: int | None=None):
         rows=tuple(candles)
