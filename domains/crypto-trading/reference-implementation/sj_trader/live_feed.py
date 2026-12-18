@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
-from .market_data import NobitexPublicMarketData, PublicTrade
+from .market_data import NobitexPublicMarketData, PublicTrade, parse_trades
 from .storage import NobitexMarketStore, IngestResult
 
 
@@ -46,7 +46,7 @@ class NobitexLiveTradeFeed:
         # Record the attempt time before network I/O, including failed attempts.
         self._last_poll_monotonic = now_mono
         raw = self.client.recent_trades_payload("BTCIRT")
-        trades = self.client.recent_trades("BTCIRT")
+        trades = parse_trades(raw)
         received = self.clock_ms()
         if received <= 0:
             raise RuntimeError("local receive clock is invalid")
