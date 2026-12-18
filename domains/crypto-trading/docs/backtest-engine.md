@@ -11,7 +11,7 @@
 - Fees are charged on executed quote notional.
 - Buys require sufficient quote balance; sells require sufficient base quantity. Short positions and borrowing are not supported.
 - Equity is marked at each observed candle close. The curve timestamp is the candle's exclusive end boundary.
-- The result reports fills, rejections, equity curve, total return and maximum drawdown.
+- The result reports fills, rejections, equity curve, total return and maximum drawdown measured on observed candle closes (not intrabar extremes).
 
 ## Important limitations
 
