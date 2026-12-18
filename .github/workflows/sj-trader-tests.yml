@@ -46,3 +46,24 @@ jobs:
         run: |
           python -m pip install --force-reinstall dist/*.whl
           python -c "import os, subprocess, sys; code = 'from sj_trader.skill_registry import load_skill_catalog; print(len(load_skill_catalog(expected_count=100)))'; subprocess.run([sys.executable, '-c', code], cwd=os.environ['RUNNER_TEMP'], check=True)"
+
+  desktop-smoke:
+    name: Persian desktop UI smoke test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: domains/crypto-trading/reference-implementation
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install desktop application
+        run: python -m pip install -e ".[desktop]"
+      - name: Launch UI offscreen and verify complete skill library
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -c "from PySide6.QtWidgets import QApplication; from sj_trader.desktop_app import create_window; app = QApplication([]); window = create_window(); assert window.skill_list.count() == 100; assert window.windowTitle() == 'SJ Trader'; print('Desktop shell loaded 100 skills'); window.close()"
