@@ -13,7 +13,7 @@ Design and implement reliable Node.js services using the repository's existing r
 ## Required inspection
 Read package.json and lockfile; establish Node.js version, ESM/CommonJS mode, framework, deployment model, database, authentication and test tooling. Do not introduce a new framework without a documented reason.
 
-## Procedure
+## Workflow
 1. Define API contracts, resource ownership, status codes, pagination, idempotency and error shapes.
 2. Validate all untrusted input at the boundary with schemas; reject unknown or malformed fields where appropriate.
 3. Keep handlers thin; place business rules in testable services and persistence behind explicit interfaces.
