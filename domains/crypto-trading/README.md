@@ -40,3 +40,6 @@ This is an engineering knowledge base, **not yet a runnable trading bot**. The s
 7. Only after independent acceptance gates, consider live spot order support.
 
 See [engineering requirements](docs/engineering-requirements.md), [bot catalog](docs/bot-and-strategy-catalog.md), [open-source benchmark](docs/open-source-bot-benchmark.md), [Nobitex integration notes](docs/nobitex-integration-notes.md), and [testing matrix](docs/testing-matrix.md).
+
+- Professional strategy playbook covering trend, breakout, pullback, mean reversion, volatility, order-flow, grid, market-making and arbitrage research.
+- Professional strategy research skill with regime-aware selection and anti-overfitting acceptance checks.
