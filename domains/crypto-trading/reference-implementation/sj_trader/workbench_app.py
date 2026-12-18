@@ -192,6 +192,7 @@ class MLResearchWorker(QThread):
                 candles, interval_ms=interval_ms,
                 horizon=3, edge_bps=12.0, train_fraction=0.70, epochs=300)
             ledger = PredictionLedger(prediction_ledger_db())
+            ledger_model_version = f"{report.model.VERSION}-r{interval_ms}"
             now_ms = candles[-1].timestamp_ms + interval_ms
             resolved, waiting = resolve_matured_forecasts(
                 ledger, candles, interval_ms=interval_ms, now_ms=now_ms,
@@ -501,22 +502,16 @@ class Workbench(QMainWindow):
         self.ml_train_button.setEnabled(True)
         report = result["report"]
         ledger = result["ledger"]
-        record_state = "پیش‌بینی جدید در دفتر دائمی ثبت شد." if result["recorded"] else "این کندل و نسخه مدل قبلاً ثبت شده بود."
+        record_state = ("پیش‌بینی جدید در دفتر دائمی ثبت شد." if result["recorded"]
+                        else "این کندل و نسخه مدل قبلاً ثبت شده بود.")
         self.ml_state.setText(
-            f"آموزش و ارزیابی تمام شد — Train: {report.train_samples} | Test: {report.test_samples}
-"
-            f"Accuracy: {report.accuracy:.3f} | Balanced Accuracy: {report.balanced_accuracy:.3f}
-"
-            f"Multiclass Brier: {report.multiclass_brier:.4f} | Log-loss: {report.log_loss:.4f}
-"
-            f"بازه آزمون: {report.test_start_ms} تا {report.test_end_ms}
-"
-            f"SHA-256 دیتاست: {report.dataset_sha256}
-"
-            f"{record_state} برچسب‌های تازه ارزیابی‌شده: {result['resolved']} | در انتظار کندل: {result['waiting']}
-"
-            f"دفتر پیش‌بینی — کل: {ledger['total']} | برچسب‌خورده: {ledger['labelled']} | در انتظار: {ledger['pending']}
-"
+            f"آموزش و ارزیابی تمام شد — Train: {report.train_samples} | Test: {report.test_samples}\n"
+            f"Accuracy: {report.accuracy:.3f} | Balanced Accuracy: {report.balanced_accuracy:.3f}\n"
+            f"Multiclass Brier: {report.multiclass_brier:.4f} | Log-loss: {report.log_loss:.4f}\n"
+            f"بازه آزمون: {report.test_start_ms} تا {report.test_end_ms}\n"
+            f"SHA-256 دیتاست: {report.dataset_sha256}\n"
+            f"{record_state} برچسب‌های تازه ارزیابی‌شده: {result['resolved']} | در انتظار کندل: {result['waiting']}\n"
+            f"دفتر پیش‌بینی — کل: {ledger['total']} | برچسب‌خورده: {ledger['labelled']} | در انتظار: {ledger['pending']}\n"
             "نتیجه فقط پژوهشی است؛ مدل به موتور تصمیم یا Paper متصل نشده است.")
 
     def ml_training_failed(self, message):
