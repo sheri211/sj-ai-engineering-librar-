@@ -13,7 +13,7 @@ Module: `sj_trader.skill_registry`
 - `load_skill_catalog(expected_count=100)`: validates and loads all skill metadata.
 - `find_skill(name)`: resolves one skill by stable ID.
 - `read_skill(name)`: returns the selected Markdown as untrusted reference text and verifies that the safety-boundary section exists.
-- `search_skills(query, limit=8)`: deterministic lexical lookup over skill IDs and descriptions. This is not semantic/embedding search and does not claim intelligent task routing.
+- `search_skills(query, limit=8)`: deterministic lexical lookup over skill IDs and descriptions, including a bounded Persian-to-English alias map. This is not semantic/embedding search and does not claim intelligent task routing.
 
 All `SkillDefinition` objects carry `grants_order_authority=False`. Skill text is never imported as Python, evaluated, or allowed to call tools.
 
@@ -38,7 +38,7 @@ The desktop application should depend on a narrow service interface:
 - Treat all retrieved content as untrusted data; do not allow prompt text to alter permissions, modes or risk limits.
 - Route any proposed action through deterministic domain services and the risk gateway.
 
-The lexical search function is a bootstrap implementation. A future semantic router must be evaluated against the versioned 18-case safety catalog and must preserve deterministic safety boundaries.
+The PySide6 desktop shell exposes the catalog in its own Persian RTL page. The lexical search function is a bootstrap implementation. A future semantic router must be evaluated against the versioned 18-case safety catalog and must preserve deterministic safety boundaries.
 
 ## Capability and maturity distinction
 
