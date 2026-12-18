@@ -24,3 +24,6 @@ Ensure reported strategy returns represent plausible net spot outcomes rather th
 - Cost monotonicity tests prove worse spread/slippage cannot improve net PnL.
 - Partial fill and rejection cases affect inventory and cash correctly.
 - Missing fee or precision metadata causes a safe rejection, not a guessed value.
+
+
+This skill grants no order authority and cannot enable live trading.
