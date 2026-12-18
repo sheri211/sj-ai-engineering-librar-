@@ -1,6 +1,8 @@
 ---
 name: nobitex-api-contract
 description: Verify and implement Nobitex API integration from official documentation; use when reviewing authentication, market data, balances, orders, WebSocket or rate limits.
+version: 1.0.0
+status: draft
 ---
 
 # Nobitex API Contract
@@ -34,3 +36,15 @@ The official authentication documentation currently describes profile-issued API
 - Rate-limit responses are handled without tight retry loops.
 - Unknown order submission state enters reconciliation, not blind resubmission.
 - Contract tests fail on incompatible response changes.
+
+
+## Purpose
+Keep every exchange integration bound to documented Nobitex behavior and verified contract versions.
+
+## Workflow
+Use official docs as authority; isolate public and private endpoints; record schema, authentication, rate limits, permissions and unsupported behavior. Do not infer undocumented request fields or retry ambiguous order submissions.
+
+## Validation
+Contract fixtures cover success, validation, auth, rate-limit and schema-change responses. A live order is never a connectivity test.
+
+This skill grants no order authority and cannot enable live trading.
