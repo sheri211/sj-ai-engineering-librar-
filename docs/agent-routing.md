@@ -1,38 +1,20 @@
 # Agent Skill Routing
 
-This document defines how an assistant or engineering agent should select skills for a task. Routing selects guidance; it does not grant tool permissions or authorize actions.
+The routing script is a conservative deterministic helper, not an LLM classifier or permission system.
 
-## Routing procedure
+## Run locally
+```powershell
+python scripts/route_skills.py --task "Design a PostgreSQL schema for SJ Building tenant billing" --json
+```
+Exit code 0 means a candidate set was returned. Exit code 2 means clarification is required.
 
-1. Parse the requested outcome, platform, language/framework, domain, and risk level.
-2. Select one primary skill matching the implementation surface.
-3. Add only the supporting skills needed for data, security, testing, UI, release, or domain constraints.
-4. Read the selected `SKILL.md` files before planning or editing.
-5. Resolve conflicts in this order: repository-specific constraints, explicit user requirements, security/safety requirements, platform documentation, then general conventions.
-6. If required context is missing, ask one focused question or state a clearly bounded assumption.
-7. Validate the final work against each selected skill and report unverified items.
+## Policy
+1. Parse requested outcome, platform, framework, and business domain.
+2. Run the router and inspect primary, supporting, excluded skills, and matched terms.
+3. Read the primary skill and only supporting skills that materially affect the task.
+4. Check the actual repository, versions, architecture, and user constraints before applying instructions.
+5. If the task is vague or contains conflicting SJ business domains, ask one focused clarification question.
+6. Skills do not authorize tools, external actions, production writes, payments, vehicle actuation, or destructive operations.
 
-## Routing map
-
-| Task signal | Primary skill | Common supporting skills |
-|---|---|---|
-| Architecture, module boundaries | software-architecture | testing-strategy, application-security |
-| TypeScript or JavaScript | typescript-engineering | testing-strategy, application-security |
-| React Native, Expo, mobile build | react-native-expo | typescript-engineering, release-engineering |
-| Vue, Vite, PWA | vue-vite-engineering | ui-design-systems, database-engineering |
-| UI/UX, tokens, accessibility, RTL | ui-design-systems | frontend-ui-engineering, testing-strategy |
-| API contract or integration | api-contract-engineering | backend-api-engineering, application-security |
-| SQL, schema, migration, sync | database-engineering | backend-api-engineering, testing-strategy |
-| AI agents, RAG, tools | ai-agent-rag-engineering | application-security, testing-strategy |
-| Windows setup and scripts | windows-powershell-engineering | release-engineering |
-| Build, signing, distribution | release-engineering | application-security, testing-strategy |
-| Vehicle diagnostics and technical data | automotive-engineering | application-security, database-engineering |
-| Warehouse and inventory workflows | industrial-inventory-engineering | database-engineering, testing-strategy |
-
-## Risk escalation
-
-- Low: reversible documentation or isolated UI change.
-- Medium: data model, authentication, deployment configuration, or broad refactor.
-- High: destructive data operation, financial transaction, production release, vehicle actuation/coding, safety-related procedure, or sensitive personal data.
-
-For high-risk work, require explicit scope, backup or recovery plan, independent verification, and human confirmation before consequential actions. A skill is not a substitute for tool authorization.
+## Limitation
+Keyword routing can miss synonyms or select an incomplete candidate. Use it as a shortlist with human/agent review. Scores are not calibrated probabilities.
