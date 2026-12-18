@@ -10,4 +10,5 @@ class RouterTests(unittest.TestCase):
  def test_factory(self): self.assertEqual(MODULE.route("Transfer raw material between warehouse locations with stock ledger")["primary"],"sj-factory-inventory-domain")
  def test_vague(self): self.assertEqual(MODULE.route("Make it better")["status"],"clarification_required")
  def test_conflicting_domains(self): self.assertEqual(MODULE.route("Transfer warehouse inventory and calculate building resident service charges")["status"],"clarification_required")
+ def test_database_task_with_building_context(self): self.assertEqual(MODULE.route("Tune PostgreSQL indexes for a building invoice report")["primary"],"postgresql-engineering")
 if __name__=="__main__": unittest.main()
