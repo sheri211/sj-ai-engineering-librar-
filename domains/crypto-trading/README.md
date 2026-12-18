@@ -122,3 +122,8 @@ A deterministic five-strategy decision council is now implemented in `reference-
 ## Research-only ML forecaster
 
 A pure-Python three-class softmax baseline for BTCIRT is available at `reference-implementation/sj_trader/ml_forecaster.py`. It uses a chronological train/test split, purges training labels whose forward horizon crosses the split, fits scaling on training data only, fingerprints the input dataset, and reports balanced accuracy, multiclass Brier score and log loss. It has no exchange/order interface and is not connected to Paper execution. See [ML research model and promotion gates](docs/ml-research-model.md).
+
+
+## Multi-agent ML research (2026-12-19)
+
+Added an expanding-window outer Walk-Forward evaluator, labelled model-drift diagnostics (accuracy/Brier/feature PSI), BTCIRT order-flow analytics, timestamp/provenance-gated news baseline, evidence-weighted Meta-Agent, fail-closed Paper promotion checklist, and a local real-data experiment runner. These modules are research/advisory components; Paper promotion is not wired to an execution controller and Live remains disabled. News currently uses an operator-maintained exact-domain allowlist and transparent keyword sentiment, not a licensed live news feed or semantic AI. Run `scripts/run_ml_btcirt_experiment.py` only after a local Nobitex BTCIRT backfill; see [multi-agent ML research and promotion controls](docs/multi-agent-ml-research-roadmap.md).
