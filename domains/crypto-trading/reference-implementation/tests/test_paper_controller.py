@@ -29,7 +29,7 @@ class ControllerTests(unittest.TestCase):
   self.assertEqual(self.engine.account("100").base_balance,D("0.1"))
  def test_daily_mark_to_market_loss_trips_paper_kill_switch(self):
   from sj_trader.risk import RiskLimits
-  self.controller.risk = RiskGuard(RiskLimits(max_daily_loss_quote=D("0.05")))
+  self.controller.risk = RiskGuard(RiskLimits(max_daily_loss_quote=D("0.02")))
   self.controller.risk.reset(operator_confirmed=True,health_checks_passed=True)
   loss_book = OrderBook("BTCIRT",100000,D("100"),
       (BookLevel(D("100"),D("3")),),(BookLevel(D("100.2"),D("3")),))
