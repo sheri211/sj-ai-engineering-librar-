@@ -58,3 +58,5 @@ This code has been committed and read-back verified. Read-back verification is n
 
 - SQLite local market store for Nobitex raw public payloads, normalized trades, OHLCV candles, ingestion runs and data-gap records. See [Nobitex local market store](docs/nobitex-local-market-store.md).
 - Exact response replay is idempotent; overlapping recent-trade windows are not falsely deduplicated because the current parsed contract has no stable trade ID.
+
+- Read-only BTCIRT recent-trades collector with conservative local polling interval, raw-payload retention and ingestion-run tracking. See [Nobitex collector contract and limits](docs/nobitex-collector.md).
