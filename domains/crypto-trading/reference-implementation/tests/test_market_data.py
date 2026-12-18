@@ -128,6 +128,16 @@ class ReadOnlyClientTests(unittest.TestCase):
         self.assertEqual(calls[0][0], "https://apiv2.nobitex.ir/v3/orderbook/BTCIRT")
         self.assertEqual(calls[0][1], 8.0)
 
+    def test_order_book_payload_returns_exact_response_bytes(self):
+        raw = json.dumps(BOOK, separators=(",", ":")).encode()
+        calls = []
+        def transport(url, timeout):
+            calls.append(url)
+            return raw
+        client = NobitexPublicMarketData(transport=transport)
+        self.assertEqual(client.order_book_payload("BTCIRT"), raw)
+        self.assertEqual(calls, ["https://apiv2.nobitex.ir/v3/orderbook/BTCIRT"])
+
     def test_requires_https(self):
         with self.assertRaises(ValueError):
             NobitexPublicMarketData(base_url="http://localhost")
