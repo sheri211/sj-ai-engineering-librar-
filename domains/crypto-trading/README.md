@@ -48,13 +48,13 @@ See [engineering requirements](docs/engineering-requirements.md), [bot catalog](
 
 The reference implementation is scoped to **Nobitex BTCIRT spot**:
 - Public Nobitex order-book and recent-trades read adapter.
-- Decimal-safe technical indicators (SMA, EMA, RSI, MACD, ATR, Bollinger Bands).
+- Decimal-safe technical indicators (SMA, EMA, RSI, MACD, ATR, ADX, Bollinger Bands).
 - Trade-to-OHLCV aggregation with UTC boundaries and incomplete-candle marking.
 - No authenticated private API, order placement, withdrawal or transfer functionality in this research stage.
 
 See [Nobitex candle pipeline](docs/nobitex-candle-data-pipeline.md), [technical indicators contract](docs/technical-indicators-engine.md), and [market intelligence requirements](docs/market-intelligence-and-forecasting.md).
 
-This code has been committed and read-back verified. Read-back verification is not the same as executing the test suite. Do not treat the indicator or candle modules as production-ready until tests are executed in a clean Windows/Python environment and data continuity, gaps, rate limits and exchange payload behavior are validated.
+The reference test suite has been executed through GitHub Actions on Windows and Ubuntu with Python 3.11 and 3.12. The suite passed at the ADX implementation checkpoint (74 tests in each matrix job). This validates the tested code paths, not live Nobitex data completeness or production trading readiness; exchange payload behavior, rate limits and real-world data continuity still require monitored validation.
 
 - SQLite local market store for Nobitex raw public payloads, normalized trades, OHLCV candles, ingestion runs and data-gap records. See [Nobitex local market store](docs/nobitex-local-market-store.md).
 - Exact response replay is idempotent; overlapping recent-trade windows are not falsely deduplicated because the current parsed contract has no stable trade ID.
@@ -67,3 +67,5 @@ This code has been committed and read-back verified. Read-back verification is n
 ## Historical dataset manifests
 
 The reference implementation includes a provenance-aware BTCIRT dataset manifest with observed candle coverage, missing-slot ranges and a deterministic SHA-256 dataset hash. It explicitly labels polled recent-trade data as an observed partial stream: [Historical dataset design](docs/nobitex-historical-dataset.md).
+
+- Deterministic market regime classifier using Wilder ADX and ATR percentage. High-volatility labeling requires an explicit timeframe-specific threshold; it does not infer trend direction, news shocks or liquidity. See [market regime detection](docs/market-regime-detection.md).
