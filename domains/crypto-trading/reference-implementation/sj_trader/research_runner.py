@@ -27,6 +27,7 @@ class ResearchOutput:
     walk_forward: WalkForwardResult | None
     manifest_completeness: str
     gaps: tuple
+    walk_forward_error: str | None = None
 
 
 def load_candles(store, *, interval_ms: int):
@@ -57,12 +58,16 @@ def run_research(store, *, interval_ms: int, strategy_name: str,
                 decision.side, decision.quantity))
     backtest = run_backtest(candles, signals, config)
     wf = None
+    wf_error = None
     if len(candles) >= training_bars + test_bars + 2:
         def wf_strategy(history):
             return strategy(history)
-        wf = evaluate_walk_forward(
-            candles, wf_strategy, config,
-            training_bars=training_bars, test_bars=test_bars)
+        try:
+            wf = evaluate_walk_forward(
+                candles, wf_strategy, config,
+                training_bars=training_bars, test_bars=test_bars)
+        except Exception as exc:
+            wf_error = "{}: {}".format(type(exc).__name__, exc)
     manifest_rows = store._conn.execute(
         "SELECT manifest_json FROM dataset_manifests WHERE venue='nobitex' AND symbol='BTCIRT' AND interval_ms=? ORDER BY generated_at_ms DESC",
         (interval_ms,)).fetchall()
@@ -74,4 +79,4 @@ def run_research(store, *, interval_ms: int, strategy_name: str,
         completeness = latest.get("completeness", "unknown")
         gaps = tuple(latest.get("gaps", ()))
     return ResearchOutput(len(candles), strategy_name, backtest, wf,
-                          completeness, gaps)
+                          completeness, gaps, wf_error)
