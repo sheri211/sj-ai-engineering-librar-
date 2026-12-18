@@ -10,8 +10,10 @@ from sj_trader.walk_forward import (
 
 def make_candles(count, starts=None):
     starts=starts or [1000*(i+1) for i in range(count)]
-    return [Candle.from_values(ts,D("100"),D("102"),D("98"),D("100")+D(i),D("1"))
-            for i,ts in enumerate(starts)]
+    return [Candle.from_values(
+                ts,D("100"),max(D("102"),D("100")+D(i)),
+                min(D("98"),D("100")+D(i)),D("100")+D(i),D("1")
+            ) for i,ts in enumerate(starts)]
 
 
 class WalkForwardTests(unittest.TestCase):
