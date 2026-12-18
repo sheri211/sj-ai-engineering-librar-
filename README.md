@@ -19,8 +19,9 @@ Provide reliable, auditable, reusable instructions for engineering work. This re
 ## Repository map
 
 - `skills/`: reusable agent skill packages.
-- `docs/`: architecture, authoring, quality, security, and contribution policies.
+- `docs/`: architecture, routing, authoring, quality, evaluation, provenance, security, and contribution policies.
 - `schemas/`: machine-readable metadata contracts.
+- `scripts/`: local validation utilities.
 - `.github/workflows/`: automated validation.
 
 ## Skill package convention
@@ -36,28 +37,27 @@ status: draft
 ---
 ```
 
-A skill must state purpose, when to use it, required context, workflow, deliverables, validation, failure modes, and safety boundaries. See [the authoring guide](docs/skill-authoring.md).
+A skill must state purpose, workflow, deliverables, validation, failure modes, and safety boundaries. See [the authoring guide](docs/skill-authoring.md).
 
-## Initial skill domains
+## Current catalog
 
-- Software architecture and engineering
-- TypeScript and frontend engineering
-- UI/UX design systems
-- Backend APIs and data engineering
-- Python engineering
-- Testing and code review
-- Application security
-- Git and GitHub automation
-- Automotive diagnostics and technical data
-- Industrial inventory and operations
+The library currently contains 18 initial skills across software architecture, frontend/mobile, UI systems, backend/API, databases, Python, Windows automation, testing, security, AI agents/RAG, release engineering, automotive engineering, and industrial inventory.
 
-## Quality status
+See [the full skill catalog](skills/README.md) and [agent routing rules](docs/agent-routing.md).
 
-Initial skills are marked **draft** until reviewed and tested against real tasks. A passing format check does not prove technical correctness or production readiness.
+## Quality and evaluation
+
+Run the local validator:
+
+```powershell
+python scripts/validate_skills.py
+```
+
+The GitHub Actions workflow runs the same structural and local-link checks on pushes and pull requests. Passing CI does not prove technical correctness, current source validity, or production readiness. See [quality gates](docs/quality-gates.md) and [skill evaluation](docs/skill-evaluation.md).
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md), [quality gates](docs/quality-gates.md), and [security policy](SECURITY.md) before proposing changes.
+Read [CONTRIBUTING.md](CONTRIBUTING.md), [quality gates](docs/quality-gates.md), [source provenance](docs/source-provenance.md), and [security policy](SECURITY.md) before proposing changes.
 
 ## License
 
