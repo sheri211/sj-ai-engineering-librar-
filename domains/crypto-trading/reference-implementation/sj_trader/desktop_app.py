@@ -1,0 +1,294 @@
+"""Persian-first Windows desktop shell for SJ Trader.
+
+The current shell is deliberately read-only. It displays verified implementation
+status and the 100-skill knowledge catalog; it does not fabricate market data or
+expose live order actions.
+"""
+from __future__ import annotations
+
+import sys
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (
+    QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QMainWindow, QPushButton, QStackedWidget, QTextBrowser, QVBoxLayout,
+    QWidget,
+)
+
+from sj_trader.skill_registry import SkillCatalogError, load_skill_catalog, read_skill
+
+
+DARK_STYLE = """
+QWidget { background: #111315; color: #E8E9E7; font-family: "Segoe UI"; font-size: 10pt; }
+QFrame#Sidebar { background: #171A1D; border-right: 1px solid #2B3034; }
+QLabel#Brand { color: #F1F0EA; font-size: 19pt; font-weight: 700; letter-spacing: 2px; }
+QLabel#Muted { color: #929A9D; }
+QLabel#PageTitle { color: #F2F1EC; font-size: 20pt; font-weight: 650; }
+QLabel#ModeBadge { color: #D7C79C; background: #302B20; border: 1px solid #64583A; border-radius: 8px; padding: 7px 12px; font-weight: 700; }
+QPushButton { background: transparent; color: #B8BEC0; border: 0; border-radius: 7px; padding: 11px 12px; text-align: right; }
+QPushButton:hover { background: #252A2E; color: #FFFFFF; }
+QPushButton:checked { background: #30363A; color: #FFFFFF; border-right: 3px solid #C6B783; }
+QFrame#Card { background: #1A1E21; border: 1px solid #30373B; border-radius: 12px; }
+QLabel#CardTitle { color: #929A9D; font-size: 9pt; }
+QLabel#CardValue { color: #F1F0EA; font-size: 17pt; font-weight: 650; }
+QLineEdit, QListWidget, QTextBrowser { background: #171A1D; border: 1px solid #343B3F; border-radius: 8px; padding: 9px; selection-background-color: #5D5846; }
+QListWidget::item { padding: 8px; border-radius: 5px; }
+QListWidget::item:selected { background: #30363A; color: #FFFFFF; }
+QTextBrowser { color: #D5D9D8; }
+"""
+
+
+def _label(text: str, object_name: str | None = None) -> QLabel:
+    widget = QLabel(text)
+    if object_name:
+        widget.setObjectName(object_name)
+    widget.setWordWrap(True)
+    return widget
+
+
+def _card(title: str, value: str, detail: str) -> QFrame:
+    frame = QFrame()
+    frame.setObjectName("Card")
+    layout = QVBoxLayout(frame)
+    layout.setContentsMargins(17, 15, 17, 15)
+    layout.addWidget(_label(title, "CardTitle"))
+    layout.addWidget(_label(value, "CardValue"))
+    layout.addWidget(_label(detail, "Muted"))
+    layout.addStretch(1)
+    return frame
+
+
+def _notice(title: str, detail: str) -> QFrame:
+    frame = QFrame()
+    frame.setObjectName("Card")
+    layout = QVBoxLayout(frame)
+    layout.setContentsMargins(18, 15, 18, 15)
+    layout.addWidget(_label(title))
+    layout.addWidget(_label(detail, "Muted"))
+    return frame
+
+
+class MainWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("SJ Trader")
+        self.resize(1440, 900)
+        self.setMinimumSize(1100, 720)
+        self.pages: dict[str, QWidget] = {}
+        self.page_titles: dict[str, str] = {}
+        self._build_shell()
+        self._navigate("overview")
+
+    def _build_shell(self) -> None:
+        root = QWidget()
+        outer = QHBoxLayout(root)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        sidebar = QFrame()
+        sidebar.setObjectName("Sidebar")
+        sidebar.setFixedWidth(238)
+        side = QVBoxLayout(sidebar)
+        side.setContentsMargins(18, 24, 18, 20)
+        side.setSpacing(8)
+        side.addWidget(_label("SJ TRADER", "Brand"))
+        side.addWidget(_label("AUTONOMOUS CRYPTO RESEARCH", "Muted"))
+        side.addSpacing(22)
+
+        self.stack = QStackedWidget()
+        self.nav_buttons: dict[str, QPushButton] = {}
+        navigation = [
+            ("overview", "نمای کلی"),
+            ("market", "بازار"),
+            ("strategies", "استراتژی‌ها"),
+            ("backtest", "بک‌تست و تحقیق"),
+            ("skills", "کتابخانه ۱۰۰ مهارت"),
+            ("risk", "مدیریت ریسک"),
+            ("orders", "سفارش‌ها"),
+            ("logs", "گزارش رویدادها"),
+            ("settings", "تنظیمات"),
+        ]
+        for key, title in navigation:
+            button = QPushButton(title)
+            button.setCheckable(True)
+            button.clicked.connect(lambda checked=False, page=key: self._navigate(page))
+            side.addWidget(button)
+            self.nav_buttons[key] = button
+        side.addStretch(1)
+        side.addWidget(_notice("وضعیت ایمنی", "معاملات واقعی غیرفعال است. این نسخه فقط قابلیت‌های پیاده‌سازی‌شده و وضعیت واقعی اتصال را نمایش می‌دهد."))
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(28, 22, 28, 20)
+        content_layout.setSpacing(18)
+
+        top = QHBoxLayout()
+        self.title_label = _label("نمای کلی", "PageTitle")
+        top.addWidget(self.title_label)
+        top.addStretch(1)
+        top.addWidget(_label("RESEARCH MODE  •  LIVE DISABLED", "ModeBadge"))
+        content_layout.addLayout(top)
+
+        for key, page in self._create_pages().items():
+            self.pages[key] = page
+            self.stack.addWidget(page)
+        content_layout.addWidget(self.stack, 1)
+        content_layout.addWidget(_label("SJ Trader  |  Nobitex BTCIRT Spot  |  داده و وضعیت فقط بر اساس شواهد تأییدشده", "Muted"))
+
+        outer.addWidget(sidebar)
+        outer.addWidget(content, 1)
+        self.setCentralWidget(root)
+
+    def _create_pages(self) -> dict[str, QWidget]:
+        return {
+            "overview": self._overview_page(),
+            "market": self._status_page("وضعیت بازار", "اتصال عمومی نوبیتکس در این پوسته دسکتاپ هنوز راه‌اندازی نشده است.", [
+                ("قیمت BTCIRT", "داده موجود نیست", "تا دریافت داده معتبر، قیمت نمایش داده نمی‌شود."),
+                ("Order Book", "متصل نیست", "عمق بازار و زمان آخرین به‌روزرسانی در دسترس نیست."),
+                ("داده تاریخی", "نیازمند دریافت", "برای تحقیق باید دیتاست محلی و manifest بررسی شود."),
+            ]),
+            "strategies": self._status_page("استراتژی‌ها", "موتور مرجع تحقیق شامل اندیکاتورها و استراتژی‌های قابل آزمون است؛ هیچ سیگنالی به‌تنهایی سفارش ایجاد نمی‌کند.", [
+                ("اندیکاتورها", "SMA • EMA • RSI • MACD", "محاسبات مرجع؛ نیازمند داده معتبر و کافی."),
+                ("ابزارهای تحقیق", "Bollinger • Breakout", "ارزیابی فقط با هزینه و داده خارج از نمونه."),
+                ("انتخاب استراتژی", "غیرفعال تا ارزیابی", "بدون رتبه‌بندی معتبر، انتخاب خودکار انجام نمی‌شود."),
+            ]),
+            "backtest": self._status_page("بک‌تست و تحقیق", "نتیجه واقعی فقط پس از اجرای تحقیق روی دیتاست محلی معتبر قابل نمایش است.", [
+                ("دیتاست BTCIRT", "تأیید نشده", "manifest ناقص یا دارای gap برای رتبه‌بندی کافی نیست."),
+                ("Walk-Forward", "موتور مرجع موجود", "تعداد fold و معاملات باید از معیارهای پذیرش عبور کند."),
+                ("Buy & Hold", "Baseline موجود", "هزینه و زمان ورود باید با استراتژی هم‌تراز باشد."),
+            ]),
+            "skills": self._skills_page(),
+            "risk": self._status_page("مدیریت ریسک", "قواعد سیاستی در این نسخه سخت‌گیرانه هستند؛ رابط کاربری اجازه تغییر خودکار محدودیت‌ها را نمی‌دهد.", [
+                ("نوع بازار", "Spot Only", "بدون مارجین، اهرم، Futures یا Short."),
+                ("حد ضرر و توقف", "نیازمند اتصال موتور ریسک", "تا تکمیل کنترل‌های اجرایی، Live مسدود می‌ماند."),
+                ("Kill Switch", "سیاست تعریف شده", "اتصال کامل به مسیر سفارش هنوز در حال توسعه است."),
+            ]),
+            "orders": self._status_page("سفارش‌ها", "اتصال خصوصی و موتور ارسال سفارش در این نسخه پیاده‌سازی نشده است؛ هیچ سفارش واقعی ارسال نمی‌شود.", [
+                ("وضعیت API خصوصی", "پیاده‌سازی نشده", "کلید API را در این نسخه وارد نکنید."),
+                ("سفارش‌های باز", "در دسترس نیست", "هیچ وضعیت حسابی جعل یا شبیه‌سازی نمی‌شود."),
+                ("حالت Paper", "در حال توسعه", "Paper باید از نظر فنی از endpoint سفارش واقعی جدا باشد."),
+            ]),
+            "logs": self._status_page("گزارش رویدادها", "ثبت رویدادهای مرجع موجود است؛ اتصال گزارش‌گیری کامل محصول در دست توسعه است.", [
+                ("رویدادهای تحقیق", "محلی", "هر اجرا باید شناسه داده و تنظیمات داشته باشد."),
+                ("رخدادهای امنیتی", "نیازمند تکمیل", "کلیدها و اطلاعات محرمانه نباید وارد گزارش شوند."),
+                ("گزارش معاملات", "در دسترس نیست", "تا اتصال واقعی، سابقه معامله‌ای نمایش داده نمی‌شود."),
+            ]),
+            "settings": self._status_page("تنظیمات", "پیکربندی حساب و کلید API هنوز فعال نیست. اطلاعات محرمانه را در چت یا فایل پروژه قرار ندهید.", [
+                ("صرافی", "Nobitex", "قرارداد رسمی و دسترسی حساب باید جداگانه بررسی شود."),
+                ("ذخیره امن کلید", "پیاده‌سازی نشده", "هدف نهایی: Windows Credential Manager / DPAPI."),
+                ("زبان", "فارسی • RTL", "زیرساخت چندزبانه بعداً اضافه می‌شود."),
+            ]),
+        }
+
+    def _overview_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(18)
+        cards = QHBoxLayout()
+        cards.addWidget(_card("حالت اجرا", "RESEARCH", "هیچ سفارش واقعی مجاز نیست."))
+        cards.addWidget(_card("اتصال صرافی", "قطع", "اتصال حساب یا API فعال نیست."))
+        cards.addWidget(_card("داده بازار", "ناموجود", "قیمت زنده یا ساختگی نمایش داده نمی‌شود."))
+        cards.addWidget(_card("کتابخانه مهارت", "۱۰۰ مهارت", "درجه بلوغ همه موارد: Draft"))
+        layout.addLayout(cards)
+        layout.addWidget(_notice("وضعیت توسعه", "موتور مرجع داده عمومی، ذخیره‌سازی، اندیکاتورها، بک‌تست و Walk-Forward در مخزن موجود است. پوسته دسکتاپ به‌تازگی اضافه شده؛ اتصال API خصوصی، Paper execution، مدیریت سفارش و انتشار نهایی هنوز کامل نیست."))
+        layout.addWidget(_notice("دروازه ایمنی", "Live Trading به‌صورت پیش‌فرض خاموش است. هیچ مهارت، مدل هوش مصنوعی یا استراتژی اجازه دور زدن کنترل ریسک و تأیید انسانی را ندارد."))
+        layout.addStretch(1)
+        return page
+
+    def _status_page(self, title: str, intro: str, cards: list[tuple[str, str, str]]) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(16)
+        layout.addWidget(_label(title, "PageTitle"))
+        layout.addWidget(_label(intro, "Muted"))
+        for item in cards:
+            layout.addWidget(_card(*item))
+        layout.addStretch(1)
+        return page
+
+    def _skills_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(_label("کتابخانه مهارت‌های SJ Trader", "PageTitle"))
+        layout.addWidget(_label("۱۰۰ مهارت به‌صورت دارایی متنی در بسته Python قرار می‌گیرند. متن مهارت‌ها راهنمای غیرقابل‌اعتماد است و هیچ مجوز اجرایی ایجاد نمی‌کند.", "Muted"))
+        self.skill_search = QLineEdit()
+        self.skill_search.setPlaceholderText("جست‌وجوی مهارت بر اساس نام یا توضیح انگلیسی...")
+        layout.addWidget(self.skill_search)
+        row = QHBoxLayout()
+        self.skill_list = QListWidget()
+        self.skill_detail = QTextBrowser()
+        self.skill_detail.setLayoutDirection(Qt.LeftToRight)
+        row.addWidget(self.skill_list, 1)
+        row.addWidget(self.skill_detail, 2)
+        layout.addLayout(row, 1)
+        try:
+            self.skill_catalog = load_skill_catalog(expected_count=100)
+            self._populate_skills(self.skill_catalog)
+        except SkillCatalogError as exc:
+            self.skill_catalog = ()
+            self.skill_detail.setPlainText(f"خطای بارگذاری کتابخانه مهارت‌ها:\n{exc}")
+        self.skill_search.textChanged.connect(self._filter_skills)
+        self.skill_list.currentTextChanged.connect(self._show_skill)
+        if self.skill_list.count():
+            self.skill_list.setCurrentRow(0)
+        return page
+
+    def _populate_skills(self, skills) -> None:
+        self.skill_list.clear()
+        for skill in skills:
+            self.skill_list.addItem(f"{skill.name}   [{skill.status.upper()}]")
+
+    def _filter_skills(self, query: str) -> None:
+        from sj_trader.skill_registry import search_skills
+        if not query.strip():
+            selected = self.skill_catalog
+        else:
+            try:
+                selected = search_skills(query, limit=100, catalog=self.skill_catalog)
+            except ValueError:
+                selected = self.skill_catalog
+        self._populate_skills(selected)
+        if self.skill_list.count():
+            self.skill_list.setCurrentRow(0)
+        else:
+            self.skill_detail.setPlainText("مهارتی با این عبارت پیدا نشد.")
+
+    def _show_skill(self, item: str) -> None:
+        if not item:
+            return
+        skill_id = item.split("   [", 1)[0]
+        try:
+            self.skill_detail.setPlainText(read_skill(skill_id, self.skill_catalog))
+        except (KeyError, SkillCatalogError, OSError) as exc:
+            self.skill_detail.setPlainText(f"بارگذاری مهارت ناموفق بود:\n{exc}")
+
+    def _navigate(self, key: str) -> None:
+        titles = {
+            "overview": "نمای کلی", "market": "بازار", "strategies": "استراتژی‌ها",
+            "backtest": "بک‌تست و تحقیق", "skills": "کتابخانه مهارت‌ها",
+            "risk": "مدیریت ریسک", "orders": "سفارش‌ها", "logs": "گزارش رویدادها",
+            "settings": "تنظیمات",
+        }
+        for button_key, button in self.nav_buttons.items():
+            button.setChecked(button_key == key)
+        self.title_label.setText(titles[key])
+        self.stack.setCurrentWidget(self.pages[key])
+
+
+def create_window() -> MainWindow:
+    return MainWindow()
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setApplicationName("SJ Trader")
+    app.setFont(QFont("Segoe UI", 10))
+    app.setLayoutDirection(Qt.RightToLeft)
+    app.setStyleSheet(DARK_STYLE)
+    window = create_window()
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
