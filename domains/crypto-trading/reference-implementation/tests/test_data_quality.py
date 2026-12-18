@@ -3,7 +3,7 @@ from decimal import Decimal as D
 
 from sj_trader.candles import AggregatedCandle
 from sj_trader.data_quality import inspect_candles, inspect_trades
-from sj_trader.indicators import Candle
+from sj_trader.indicators import Candle, IndicatorError
 from sj_trader.market_data import PublicTrade
 
 
@@ -68,14 +68,9 @@ class CandleQualityTests(unittest.TestCase):
         self.assertIn("non_increasing_candle_time",
                       [x.code for x in report.issues])
 
-    def test_rejects_non_finite_candle_values(self):
-        bad = AggregatedCandle(
-            Candle(1000, D("NaN"), D("11"), D("9"), D("10"), D("1")),
-            1000, 1, True
-        )
-        report = inspect_candles([bad], interval_ms=1000)
-        self.assertFalse(report.is_acceptable)
-        self.assertIn("invalid_candle_numeric", [x.code for x in report.issues])
+    def test_candle_model_rejects_non_finite_values_before_quality_checks(self):
+        with self.assertRaises(IndicatorError):
+            Candle(1000, D("NaN"), D("11"), D("9"), D("10"), D("1"))
 
     def test_rejects_wrong_interval(self):
         report = inspect_candles([self.candle(1000)], interval_ms=2000)
