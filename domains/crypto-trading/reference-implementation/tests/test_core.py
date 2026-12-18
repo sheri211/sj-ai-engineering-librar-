@@ -42,7 +42,7 @@ class RiskGateTests(unittest.TestCase):
         self.assertIn("market_data_stale_or_invalid", evaluate_order(self.intent, self.rules, self.limits, ctx).reasons)
 
     def test_exposure_limit_blocks_order(self):
-        ctx = RiskContext("PAPER", False, False, 1, Decimal("5"), Decimal("2000000"), Decimal("400000"), Decimal("0"), 0, "active")
+        ctx = RiskContext("PAPER", False, False, 1, Decimal("5"), Decimal("2000000"), Decimal("450000"), Decimal("0"), 0, "active")
         self.assertIn("total_exposure_limit", evaluate_order(self.intent, self.rules, self.limits, ctx).reasons)
 
     def test_daily_loss_limit_blocks_order(self):
