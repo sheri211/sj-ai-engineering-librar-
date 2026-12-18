@@ -20,7 +20,7 @@ class PerformanceTests(unittest.TestCase):
         self.assertEqual(r.realized_pnl,D("30"))
         self.assertEqual(r.remaining_cost_basis,D("340"))
         self.assertEqual(r.unrealized_pnl,D("50"))
-        self.assertEqual(r.final_equity,D("1200"))
+        self.assertEqual(r.final_equity,D("1080"))
     def test_sell_spans_multiple_fifo_lots_as_one_event(self):
         fills=[fill(SignalSide.BUY,1,100),fill(SignalSide.BUY,1,120),fill(SignalSide.SELL,1.5,130)]
         r=calculate_performance(result(fills,D("975"),D("0.5"),D("130")))
