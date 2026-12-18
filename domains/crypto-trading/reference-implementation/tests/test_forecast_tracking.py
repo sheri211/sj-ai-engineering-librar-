@@ -19,17 +19,18 @@ def make_candles(count=900, interval=60000):
 
 class ForecastTrackingTests(unittest.TestCase):
     def test_records_and_resolves_only_after_exact_target_close(self):
-        rows=make_candles()
-        report=train_chronological_model(rows[:-1],interval_ms=60000,epochs=20)
+        rows=make_candles(910)
+        training=rows[:900]
+        report=train_chronological_model(training,interval_ms=60000,epochs=20)
         model=report.model
         with PredictionLedger(":memory:") as ledger:
-            pid=record_latest_forecast(ledger,model,rows[:-1],interval_ms=60000)
-            due=rows[-2].timestamp_ms+(model.horizon+1)*60000
+            pid=record_latest_forecast(ledger,model,training,interval_ms=60000)
+            due=training[-1].timestamp_ms+(model.horizon+1)*60000
             self.assertEqual(len(ledger.pending_due(now_ms=due)),1)
-            result=resolve_matured_forecasts(ledger,rows[:-1],interval_ms=60000,
+            result=resolve_matured_forecasts(ledger,rows[:902],interval_ms=60000,
                 now_ms=due,edge_bps=model.edge_bps)
             self.assertEqual(result,(0,1))
-            result=resolve_matured_forecasts(ledger,rows,interval_ms=60000,
+            result=resolve_matured_forecasts(ledger,rows[:903],interval_ms=60000,
                 now_ms=due,edge_bps=model.edge_bps)
             self.assertEqual(result,(1,0))
             labelled=ledger.labelled_observations(model_version=model.VERSION)
@@ -43,7 +44,7 @@ class ForecastTrackingTests(unittest.TestCase):
         model=train_chronological_model(rows,interval_ms=60000,epochs=20).model
         with PredictionLedger(":memory:") as ledger:
             with self.assertRaises(ForecastTrackingError):
-                record_latest_forecast(ledger,model,rows[1:],interval_ms=60000)
+                record_latest_forecast(ledger,model,rows[:100]+rows[101:],interval_ms=60000)
             with self.assertRaises(ForecastTrackingError):
                 resolve_matured_forecasts(ledger,rows,interval_ms=60000,
                     now_ms=rows[-1].timestamp_ms+60000,edge_bps=float("nan"))
