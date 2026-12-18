@@ -11,6 +11,7 @@ from .market_data import (
     MarketDataError, MarketDataRateLimitError,
     NobitexPublicMarketData, parse_trades,
 )
+from .data_quality import TradeQualityReport, inspect_trades
 from .storage import NobitexMarketStore, IngestResult
 
 MIN_POLL_INTERVAL_SECONDS = 2.0  # 30/min, below the documented 60/min ceiling.
@@ -26,6 +27,7 @@ class CollectionOutcome:
     received_at_ms: int
     trade_count: int
     ingestion: IngestResult
+    quality: TradeQualityReport
 
 
 class NobitexTradeCollector:
@@ -45,15 +47,21 @@ class NobitexTradeCollector:
         clock: Callable[[], float] = time.time,
         monotonic: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        max_trade_age_ms: int = 120_000,
+        future_tolerance_ms: int = 5_000,
     ) -> None:
         if symbol != "BTCIRT":
             raise ValueError("initial SJ Trader collector scope is BTCIRT only")
         if poll_interval_seconds < MIN_POLL_INTERVAL_SECONDS:
             raise ValueError("poll interval must be at least 2 seconds")
+        if max_trade_age_ms < 0 or future_tolerance_ms < 0:
+            raise ValueError("trade freshness thresholds must be non-negative")
         self.client=client
         self.store=store
         self.symbol=symbol
         self.poll_interval_seconds=poll_interval_seconds
+        self.max_trade_age_ms=max_trade_age_ms
+        self.future_tolerance_ms=future_tolerance_ms
         self._clock=clock
         self._monotonic=monotonic
         self._sleep=sleep
@@ -79,6 +87,18 @@ class NobitexTradeCollector:
             raw=self.client.recent_trades_payload(self.symbol)
             trades=parse_trades(raw)
             received_ms=int(self._clock()*1000)
+            quality=inspect_trades(
+                trades,
+                received_at_ms=received_ms,
+                max_age_ms=self.max_trade_age_ms,
+                future_tolerance_ms=self.future_tolerance_ms,
+            )
+            if not quality.is_acceptable:
+                codes=", ".join(issue.code for issue in quality.issues
+                                if issue.severity == "error")
+                raise CollectorError(
+                    f"trade batch rejected by data-quality gate: {codes}"
+                )
             result=self.store.store_trade_batch(
                 endpoint="/v2/trades/BTCIRT",
                 symbol=self.symbol,
@@ -89,7 +109,9 @@ class NobitexTradeCollector:
             self.store.finish_ingestion(
                 run_id,success=True,completed_at_ms=received_ms
             )
-            return CollectionOutcome(self.symbol,received_ms,len(trades),result)
+            return CollectionOutcome(
+                self.symbol,received_ms,len(trades),result,quality
+            )
         except Exception as exc:
             self.store.finish_ingestion(
                 run_id,success=False,error_code=type(exc).__name__,
