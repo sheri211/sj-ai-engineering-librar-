@@ -40,6 +40,15 @@ class PredictionLedgerTests(unittest.TestCase):
             self.assertEqual(ledger.counts(model_version="v2"),
                 {"total":1,"labelled":0,"pending":1})
 
+    def test_pending_queries_can_be_scoped_by_model_and_symbol(self):
+        with PredictionLedger(":memory:") as ledger:
+            for symbol, version, ts in (("BTCIRT","v1",1000),("BTCIRT","v2",2000),("ETHIRT","v1",3000)):
+                ledger.record(symbol=symbol,predicted_at_ms=ts,horizon_ms=100,
+                    probabilities=(0.2,0.3,0.5),model_version=version,dataset_sha256="f"*64)
+            self.assertEqual(len(ledger.pending_due(now_ms=5000,model_version="v1",symbol="BTCIRT")),1)
+            self.assertEqual(len(ledger.pending_due(now_ms=5000,model_version="v2",symbol="BTCIRT")),1)
+            self.assertEqual(len(ledger.pending_due(now_ms=5000,symbol="ETHIRT")),1)
+
     def test_duplicate_forecast_and_invalid_probabilities_rejected(self):
         with PredictionLedger(":memory:") as ledger:
             args=dict(symbol="BTCIRT",predicted_at_ms=1000,horizon_ms=1000,probabilities=(0.2,0.3,0.5),
