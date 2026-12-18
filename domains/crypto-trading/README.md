@@ -78,4 +78,4 @@ The reference implementation includes a provenance-aware BTCIRT dataset manifest
 
 ## Skill catalog runtime
 
-The reference implementation includes a read-only skill metadata loader at `reference-implementation/sj_trader/skill_registry.py`. It discovers the 100 skill documents and exposes their metadata to application services. It does not execute arbitrary Markdown, grant permissions or authorize orders. The Windows distributable must still bundle and integrity-check the skill assets; the desktop product shell and its end-to-end UI integration are not yet complete.
+The reference implementation includes a read-only skill loader at `reference-implementation/sj_trader/skill_registry.py` with metadata discovery, safe content retrieval and deterministic lexical lookup. The build process bundles all 100 Markdown assets into the Python wheel, and CI verifies the installed package outside the source checkout. It does not execute arbitrary Markdown, grant permissions or authorize orders. Full desktop UI integration and production product shell remain incomplete; see [skill runtime integration](docs/skill-runtime-integration.md).
