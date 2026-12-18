@@ -68,4 +68,4 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          python -c "from PySide6.QtWidgets import QApplication; from sj_trader.desktop_app import create_window; app = QApplication([]); window = create_window(); assert window.skill_list.count() == 100; assert window.windowTitle() == 'SJ Trader'; print('Desktop shell loaded 100 skills'); window.close()"
+          python -c "from PySide6.QtWidgets import QApplication; from sj_trader.desktop_app import create_window; app = QApplication([]); window = create_window(); assert window.skill_list.count() == 100; assert window.market_refresh_button.text() == 'دریافت آخرین Order Book'; assert window.windowTitle() == 'SJ Trader'; print('Desktop shell loaded 100 skills and read-only market page'); window.close()"
