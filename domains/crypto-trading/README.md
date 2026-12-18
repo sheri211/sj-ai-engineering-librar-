@@ -84,3 +84,19 @@ The reference implementation includes a read-only skill loader at `reference-imp
 ## Windows desktop shell
 
 A Persian RTL PySide6 desktop shell is now available in `reference-implementation/sj_trader/desktop_app.py`. It includes a real 100-skill browser, explicit status pages and a manual read-only BTCIRT order-book refresh from Nobitex public REST with a two-second request guard and stale-data warning; it deliberately does not fabricate balances or orders. See [Windows quick start](docs/windows-desktop-quickstart.md). Private account access, paper execution, order management, secure credential integration and signed production installer are not yet complete.
+
+
+## Functional desktop workbench (2026-12-19)
+
+The runnable Windows workbench entry point is sj_trader.workbench_app and the PowerShell launcher is reference-implementation/scripts/run_sj_trader.ps1.
+
+Current connected local workflows:
+- Sampled public BTCIRT trade feed, Order Book display, raw-payload provenance and SQLite storage.
+- Resumable paginated historical OHLC downloads with manifest coverage and gap reporting.
+- GUI Backtest and Walk-Forward against local closed candles.
+- Independent Paper ledger connected to RiskGuard, persisted daily PnL checks and manual emergency stop.
+- Read-only order-state journal and reconciliation comparison core.
+
+These are not equivalent to a production exchange-connected trading bot. Private API signing/client, live Order Manager integration, remote balance/order reconciliation, clean Windows installer verification and trusted Authenticode signing remain release blockers. The Windows Credential Manager module is storage infrastructure only; no authenticated API client currently consumes it. Live trading remains disabled.
+
+See [updated implementation status](docs/implementation-status-2026-12-19-update.md), [Windows quick start](docs/windows-desktop-quickstart.md), [private API security review](docs/nobitex-private-api-security-review.md), and [Windows release instructions](docs/windows-release.md).
