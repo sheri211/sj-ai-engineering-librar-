@@ -65,6 +65,6 @@ class MetaAgent:
         if confidence<self.min_confidence: reasons.append("weighted_confidence_below_threshold")
         if agreement<self.min_agreement: reasons.append("agent_disagreement")
         if not active: reasons.append("all_agents_neutral")
-        action="ABSTAIN" if reasons else "BUY" if score>0 else "SELL"
+        action="ABSTAIN" if reasons else "BULLISH_BIAS" if score>0 else "BEARISH_BIAS"
         return MetaDecision(action,score,confidence,agreement,
             tuple((name, (s*w)/total) for name,s,w in accepted),tuple(abstentions),tuple(reasons))
