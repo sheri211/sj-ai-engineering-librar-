@@ -1,6 +1,8 @@
 ---
 name: trading-bot-taxonomy
 description: Classify trading bot and strategy designs, determine required market evidence, risks, and suitability before implementation.
+version: 1.0.0
+status: draft
 ---
 
 # Trading Bot Taxonomy
@@ -25,3 +27,12 @@ description: Classify trading bot and strategy designs, determine required marke
 
 ## Acceptance
 Every catalogued strategy has a strategy card with hypothesis, data contract, costs, risks, test plan and explicit deployment status.
+
+
+## Purpose
+Classify strategy and automation families by their required data, execution assumptions, economic hypothesis and failure modes.
+
+## Validation
+Every strategy card states spot-only compatibility, data requirements, costs, risks, test plan and deployment status. Leverage, futures, borrowing and withdrawal capabilities are out of scope.
+
+This skill grants no order authority and cannot enable live trading.
