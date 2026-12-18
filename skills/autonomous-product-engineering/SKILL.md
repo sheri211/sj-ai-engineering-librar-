@@ -30,7 +30,7 @@ Extract product goal, users and roles, platforms, core workflows, data sources, 
 
 ## Autonomy policy
 - Proceed without asking about routine reversible implementation choices.
-- Ask before destructive changes, paid services, production data changes, public releases, permission changes, or actions with legal/safety consequences.
+- Ask before destructive changes, paid services, production data changes, public releases, permission changes, or actions with legal/safety consequences. These actions require explicit human approval.
 - If credentials or hardware are unavailable, continue all independent work and report the blocker precisely.
 - A GitHub commit is not a release. A successful CI job is not proof of device-level behavior.
 
