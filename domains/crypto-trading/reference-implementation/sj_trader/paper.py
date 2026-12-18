@@ -74,14 +74,26 @@ class PaperTradingEngine:
         self.db = sqlite3.connect(str(database), isolation_level=None, timeout=10)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("""CREATE TABLE IF NOT EXISTS paper_meta(
-            id INTEGER PRIMARY KEY CHECK(id=1), quote TEXT NOT NULL, base TEXT NOT NULL)""")
+            id INTEGER PRIMARY KEY CHECK(id=1), quote TEXT NOT NULL, base TEXT NOT NULL,
+            initial_quote TEXT, initial_base TEXT)""")
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(paper_meta)")}
+        if "initial_quote" not in columns:
+            self.db.execute("ALTER TABLE paper_meta ADD COLUMN initial_quote TEXT")
+        if "initial_base" not in columns:
+            self.db.execute("ALTER TABLE paper_meta ADD COLUMN initial_base TEXT")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS paper_daily_baselines(
+            day_utc TEXT PRIMARY KEY, equity TEXT NOT NULL)""")
         self.db.execute("""CREATE TABLE IF NOT EXISTS paper_fills(
             client_id TEXT PRIMARY KEY, order_id TEXT NOT NULL, side TEXT NOT NULL,
             quantity TEXT NOT NULL, average_price TEXT NOT NULL, fee_quote TEXT NOT NULL,
             quote_delta TEXT NOT NULL, base_delta TEXT NOT NULL, timestamp_ms INTEGER NOT NULL,
             snapshot_sha256 TEXT NOT NULL)""")
-        self.db.execute("INSERT OR IGNORE INTO paper_meta VALUES(1,?,?)",
-                        (str(self.quote), str(self.base)))
+        self.db.execute("""INSERT OR IGNORE INTO paper_meta
+            (id,quote,base,initial_quote,initial_base) VALUES(1,?,?,?,?)""",
+            (str(self.quote), str(self.base), str(self.quote), str(self.base)))
+        self.db.execute("""UPDATE paper_meta SET
+            initial_quote=COALESCE(initial_quote,quote),
+            initial_base=COALESCE(initial_base,base) WHERE id=1""")
         row = self.db.execute("SELECT quote,base FROM paper_meta WHERE id=1").fetchone()
         self.quote, self.base = Decimal(row[0]), Decimal(row[1])
 
@@ -154,6 +166,24 @@ class PaperTradingEngine:
             self.db.execute("ROLLBACK")
             raise
         return PaperFill(oid, side, qty, avg, fee, qdelta, bdelta, ts)
+
+
+    def daily_pnl_quote(self, mark_price: Decimal | str, *, now_ms: int | None = None) -> Decimal:
+        """Return UTC-day mark-to-market PnL against the first observed equity that day."""
+        mark = _d(mark_price, "mark_price")
+        if mark <= 0:
+            raise PaperTradingError("mark price must be positive")
+        import datetime
+        timestamp = int(time.time() * 1000) if now_ms is None else now_ms
+        day = datetime.datetime.fromtimestamp(timestamp / 1000, datetime.timezone.utc).date().isoformat()
+        quote, base = self._balances()
+        equity = quote + base * mark
+        self.db.execute("INSERT OR IGNORE INTO paper_daily_baselines(day_utc,equity) VALUES(?,?)",
+                        (day, str(equity)))
+        baseline = self.db.execute(
+            "SELECT equity FROM paper_daily_baselines WHERE day_utc=?", (day,)
+        ).fetchone()
+        return equity - Decimal(baseline[0])
 
     def account(self, mark_price: Decimal | str) -> PaperAccount:
         mark = _d(mark_price, "mark_price")
