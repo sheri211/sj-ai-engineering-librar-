@@ -39,3 +39,10 @@ jobs:
         run: python -m pip install --upgrade pip && python -m pip install -e .
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Build distributable wheel with all skill assets
+        run: python -m pip wheel . --no-deps --wheel-dir dist
+      - name: Verify installed wheel exposes the complete skill catalog
+        shell: bash
+        run: |
+          python -m pip install --force-reinstall dist/*.whl
+          python -c 'from sj_trader.skill_registry import load_skill_catalog; skills = load_skill_catalog(expected_count=100); print("Bundled skills:", len(skills))'
