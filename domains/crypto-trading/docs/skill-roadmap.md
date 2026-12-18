@@ -1,6 +1,6 @@
 # 0–100 Skill Roadmap
 
-The number is a coverage index, not a claim that 100 skills are already implemented. Skills remain draft until tests exist.
+The number is a coverage index, not a claim that 100 skills are already implemented. Audit on 2026-12-18: 25 skill files are authored; all are draft, none are yet independently reviewed/validated/stable. See [skill coverage audit](skill-coverage.md).
 
 | Range | Domain | Planned skills |
 |---|---|---|
@@ -17,3 +17,18 @@ The number is a coverage index, not a claim that 100 skills are already implemen
 
 ## Priority order
 Build and test 01–10, 21–30, 31–40, 41–50 and 51–60 before any autonomous live trading. ML/AI is not a substitute for market data quality, a measurable edge, execution correctness or risk controls.
+
+## Implemented skill IDs (authored, draft only)
+
+The current 25 authored skills are:
+`nobitex-api-contract`, `quant-research-validation`, `trading-bot-taxonomy`,
+`order-execution-safety`, `portfolio-risk-controls`, `market-data-quality`,
+`strategy-validation`, `secure-exchange-credentials`, `professional-strategy-research`,
+`market-microstructure`, `order-book-analysis`, `event-driven-backtesting`,
+`anti-overfitting-validation`, `execution-cost-modeling`, `position-sizing`,
+`spot-ledger-accounting`, `order-state-reconciliation`, `paper-trading-operations`,
+`nobitex-rate-limit-resilience`, `news-sentiment-governance`, `ml-model-governance`,
+`windows-desktop-release`, `observability-incident-response`, `supply-chain-security`,
+`configuration-validation`.
+
+Authored does not mean implemented in the application or approved for production. The dedicated workflow `.github/workflows/validate-crypto-skills.yml` validates metadata and required sections only.
