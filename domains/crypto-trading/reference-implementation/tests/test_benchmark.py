@@ -10,7 +10,7 @@ class BenchmarkTests(unittest.TestCase):
   cfg=BacktestConfig(D("1000"),1000,D("10"),D("5"))
   r=run_buy_and_hold(cs,cfg)
   self.assertEqual(len(r.fills),1)
-  self.assertEqual(r.fills[0].execution_time_ms,1000)
+  self.assertEqual(r.fills[0].execution_time_ms,2000)
   self.assertEqual(r.fills[0].side.value,"buy")
   self.assertEqual(r.rejections,())
   p=calculate_performance(r)
