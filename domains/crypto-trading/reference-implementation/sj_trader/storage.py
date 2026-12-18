@@ -10,8 +10,10 @@ from pathlib import Path
 from typing import Iterable
 from .market_data import PublicTrade
 from .candles import AggregatedCandle
+from .indicators import Candle
+from .dataset import HistoricalDatasetManifest, DatasetGap, build_dataset_manifest
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 class StoreError(RuntimeError):
     pass
@@ -127,6 +129,26 @@ class NobitexMarketStore:
             UPDATE schema_meta SET version=1 WHERE id=1;
             COMMIT;
             """)
+        if version < 2:
+            self._conn.executescript("""
+            BEGIN IMMEDIATE;
+            CREATE TABLE dataset_manifests (
+                id INTEGER PRIMARY KEY,
+                venue TEXT NOT NULL CHECK(venue='nobitex'),
+                symbol TEXT NOT NULL,
+                interval_ms INTEGER NOT NULL CHECK(interval_ms > 0),
+                requested_start_ms INTEGER NOT NULL,
+                requested_end_ms INTEGER NOT NULL,
+                generated_at_ms INTEGER NOT NULL,
+                dataset_sha256 TEXT NOT NULL,
+                manifest_json TEXT NOT NULL,
+                UNIQUE(venue,symbol,interval_ms,requested_start_ms,requested_end_ms,dataset_sha256)
+            );
+            CREATE INDEX dataset_manifest_range_idx
+                ON dataset_manifests(symbol,interval_ms,requested_start_ms,requested_end_ms);
+            UPDATE schema_meta SET version=2 WHERE id=1;
+            COMMIT;
+            """)
 
     def schema_version(self) -> int:
         return int(self._conn.execute("SELECT version FROM schema_meta WHERE id=1").fetchone()[0])
@@ -210,6 +232,112 @@ class NobitexMarketStore:
         ON CONFLICT(venue,symbol,interval_ms,gap_start_ms,gap_end_ms)
         DO UPDATE SET detected_at_ms=excluded.detected_at_ms,status=excluded.status
         """,(symbol,interval_ms,start_ms,end_ms,detected_at_ms,status))
+
+    def build_dataset_manifest_from_store(
+        self, *, symbol: str, interval_ms: int, requested_start_ms: int,
+        requested_end_ms: int, generated_at_ms: int, source_endpoint: str,
+    ) -> HistoricalDatasetManifest:
+        """Build a reproducible manifest from stored, closed Nobitex candles."""
+        rows = self._conn.execute(
+            """SELECT start_ms,open,high,low,close,volume,trade_count,is_closed
+               FROM candles WHERE venue='nobitex' AND symbol=? AND interval_ms=?
+               AND start_ms>=? AND start_ms<? ORDER BY start_ms""",
+            (symbol, interval_ms, requested_start_ms, requested_end_ms),
+        ).fetchall()
+        aggregated = tuple(
+            AggregatedCandle(
+                Candle.from_values(
+                    int(row["start_ms"]), row["open"], row["high"], row["low"],
+                    row["close"], row["volume"],
+                ),
+                interval_ms,
+                int(row["trade_count"]),
+                bool(row["is_closed"]),
+            )
+            for row in rows
+        )
+        batch_count = int(self._conn.execute(
+            "SELECT COUNT(*) FROM raw_batches WHERE venue='nobitex' AND symbol=? AND endpoint=?",
+            (symbol, source_endpoint),
+        ).fetchone()[0])
+        return build_dataset_manifest(
+            aggregated, symbol=symbol, interval_ms=interval_ms,
+            requested_start_ms=requested_start_ms, requested_end_ms=requested_end_ms,
+            generated_at_ms=generated_at_ms, source_endpoint=source_endpoint,
+            collection_batch_count=batch_count,
+        )
+
+    def save_dataset_manifest(self, manifest: HistoricalDatasetManifest) -> int:
+        """Persist a manifest atomically; identical dataset fingerprints are idempotent."""
+        if not isinstance(manifest, HistoricalDatasetManifest) or manifest.venue != "nobitex":
+            raise StoreError("a Nobitex HistoricalDatasetManifest is required")
+        payload = {
+            "venue": manifest.venue, "symbol": manifest.symbol,
+            "interval_ms": manifest.interval_ms,
+            "requested_start_ms": manifest.requested_start_ms,
+            "requested_end_ms": manifest.requested_end_ms,
+            "generated_at_ms": manifest.generated_at_ms,
+            "source_endpoint": manifest.source_endpoint,
+            "collection_batch_count": manifest.collection_batch_count,
+            "observed_closed_candles": manifest.observed_closed_candles,
+            "expected_slots": manifest.expected_slots,
+            "coverage_ratio": str(manifest.coverage_ratio),
+            "gaps": [{"start_ms": g.start_ms, "end_ms": g.end_ms} for g in manifest.gaps],
+            "dataset_sha256": manifest.dataset_sha256,
+            "completeness": manifest.completeness,
+        }
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        self._conn.execute("BEGIN IMMEDIATE")
+        try:
+            self._conn.execute(
+                """INSERT OR IGNORE INTO dataset_manifests
+                   (venue,symbol,interval_ms,requested_start_ms,requested_end_ms,
+                    generated_at_ms,dataset_sha256,manifest_json)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (manifest.venue, manifest.symbol, manifest.interval_ms,
+                 manifest.requested_start_ms, manifest.requested_end_ms,
+                 manifest.generated_at_ms, manifest.dataset_sha256, encoded),
+            )
+            row = self._conn.execute(
+                """SELECT id FROM dataset_manifests WHERE venue=? AND symbol=?
+                   AND interval_ms=? AND requested_start_ms=? AND requested_end_ms=?
+                   AND dataset_sha256=?""",
+                (manifest.venue, manifest.symbol, manifest.interval_ms,
+                 manifest.requested_start_ms, manifest.requested_end_ms,
+                 manifest.dataset_sha256),
+            ).fetchone()
+            if row is None:
+                raise StoreError("manifest persistence failed")
+            self._conn.execute("COMMIT")
+            return int(row["id"])
+        except Exception:
+            self._conn.execute("ROLLBACK")
+            raise
+
+    def load_dataset_manifest(self, manifest_id: int) -> HistoricalDatasetManifest:
+        if isinstance(manifest_id, bool) or not isinstance(manifest_id, int) or manifest_id <= 0:
+            raise StoreError("manifest_id must be a positive integer")
+        row = self._conn.execute(
+            "SELECT manifest_json FROM dataset_manifests WHERE id=?", (manifest_id,)
+        ).fetchone()
+        if row is None:
+            raise StoreError("dataset manifest does not exist")
+        value = json.loads(row["manifest_json"])
+        return HistoricalDatasetManifest(
+            venue=value["venue"], symbol=value["symbol"],
+            interval_ms=value["interval_ms"],
+            requested_start_ms=value["requested_start_ms"],
+            requested_end_ms=value["requested_end_ms"],
+            generated_at_ms=value["generated_at_ms"],
+            source_endpoint=value["source_endpoint"],
+            collection_batch_count=value["collection_batch_count"],
+            observed_closed_candles=value["observed_closed_candles"],
+            expected_slots=value["expected_slots"],
+            coverage_ratio=Decimal(value["coverage_ratio"]),
+            gaps=tuple(DatasetGap(g["start_ms"], g["end_ms"]) for g in value["gaps"]),
+            dataset_sha256=value["dataset_sha256"],
+            completeness=value["completeness"],
+        )
 
     def raw_batch_count(self) -> int:
         return int(self._conn.execute("SELECT COUNT(*) FROM raw_batches").fetchone()[0])
