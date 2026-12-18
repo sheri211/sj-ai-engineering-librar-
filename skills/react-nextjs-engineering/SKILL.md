@@ -7,7 +7,7 @@ status: draft
 
 # React and Next.js Engineering
 
-## Scope
+## Purpose
 Build maintainable React interfaces and Next.js applications using supported framework capabilities. Confirm the repository's installed versions before choosing APIs.
 
 ## Required inspection
