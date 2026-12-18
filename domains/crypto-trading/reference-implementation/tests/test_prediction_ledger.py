@@ -28,6 +28,18 @@ class PredictionLedgerTests(unittest.TestCase):
             self.assertEqual(report.status,"drift_detected")
             self.assertIn("out_of_sample_accuracy_drop",report.alerts)
 
+    def test_counts_report_only_requested_model(self):
+        with PredictionLedger(":memory:") as ledger:
+            pid=ledger.record(symbol="BTCIRT",predicted_at_ms=1000,horizon_ms=100,
+                probabilities=(0.2,0.3,0.5),model_version="v1",dataset_sha256="d"*64)
+            ledger.record(symbol="BTCIRT",predicted_at_ms=2000,horizon_ms=100,
+                probabilities=(0.2,0.3,0.5),model_version="v2",dataset_sha256="e"*64)
+            ledger.resolve(pid,actual_class=2,observed_at_ms=1100)
+            self.assertEqual(ledger.counts(model_version="v1"),
+                {"total":1,"labelled":1,"pending":0})
+            self.assertEqual(ledger.counts(model_version="v2"),
+                {"total":1,"labelled":0,"pending":1})
+
     def test_duplicate_forecast_and_invalid_probabilities_rejected(self):
         with PredictionLedger(":memory:") as ledger:
             args=dict(symbol="BTCIRT",predicted_at_ms=1000,horizon_ms=1000,probabilities=(0.2,0.3,0.5),
