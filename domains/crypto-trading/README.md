@@ -25,10 +25,10 @@ Reusable engineering, research and operational knowledge for **SJ Autonomous Cry
 - Open-source framework benchmark.
 - Nobitex API integration notes.
 - Engineering requirements and test matrix.
-- Skills: Nobitex API contract, quant research validation, trading bot taxonomy, order execution safety, portfolio risk controls, market data quality, strategy validation, secure exchange credentials.
+- 25 authored skills currently exist under `skills/` (all draft): API contract, quant research, bot taxonomy, order execution safety, portfolio risk, market-data quality, strategy validation, credential security, professional strategy research, microstructure, order-book analysis, event-driven backtesting, anti-overfitting, execution-cost modeling, position sizing, spot ledger, order reconciliation, paper operations, Nobitex rate-limit resilience, news governance, ML governance, Windows release, observability/incident response, supply-chain security and configuration validation. See [audited skill coverage](docs/skill-coverage.md).
 
 ## Important status distinction
-This is an engineering knowledge base, **not yet a runnable trading bot**. The skill catalog is not 100% complete. Each skill must pass its own tests and source/license review. No live order capability is implemented or enabled by these documents.
+This is an engineering knowledge base, **not yet a runnable trading bot**. The skill catalog is not 100% complete: 25 of the planned 100 skill slots have authored files, and all 25 remain draft pending source review and behavioral validation. A dedicated CI validator now checks this domain's skill metadata and structure. No live order capability is implemented or enabled by these documents.
 
 ## Recommended implementation sequence
 1. Freeze official Nobitex endpoint/auth/permission contracts.
