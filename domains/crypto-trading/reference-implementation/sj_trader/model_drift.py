@@ -53,14 +53,23 @@ class ModelDriftMonitor:
         self._reference=[]; self._current=[]
 
     def add_reference(self, observation: DriftObservation) -> None:
-        self._validate(observation); self._reference.append(observation)
+        self._validate(observation)
+        if self._current: raise ValueError("reference window is frozen after monitoring starts")
+        if self._reference and observation.timestamp_ms <= self._reference[-1].timestamp_ms:
+            raise ValueError("reference observations must be strictly chronological")
+        if self._reference and len(observation.features) != len(self._reference[0].features):
+            raise ValueError("reference feature dimensions must be consistent")
+        self._reference.append(observation)
 
     def add_observation(self, observation: DriftObservation) -> DriftReport:
         self._validate(observation)
         if len(self._reference) < self.min_window:
             raise ValueError("reference window is not mature")
-        if self._current and observation.timestamp_ms <= self._current[-1].timestamp_ms:
-            raise ValueError("observations must be strictly chronological")
+        previous=self._current[-1].timestamp_ms if self._current else self._reference[-1].timestamp_ms
+        if observation.timestamp_ms <= previous:
+            raise ValueError("monitor observations must follow the frozen reference chronologically")
+        if len(observation.features) != len(self._reference[0].features):
+            raise ValueError("monitor feature dimensions must match reference")
         self._current.append(observation)
         return self.report()
 
