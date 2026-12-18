@@ -80,6 +80,17 @@ class PredictionLedger:
         return DriftObservation(int(row["predicted_at_ms"]),tuple(json.loads(row["probabilities_json"])),
             actual_class,tuple(json.loads(row["features_json"])))
 
+    def counts(self, *, model_version: str) -> dict[str, int]:
+        if not model_version:
+            raise ValueError("model_version is required")
+        row=self._db.execute(
+            "SELECT COUNT(*) AS total, "
+            "SUM(CASE WHEN actual_class IS NOT NULL THEN 1 ELSE 0 END) AS labelled "
+            "FROM forecasts WHERE model_version=?", (model_version,)).fetchone()
+        total=int(row["total"] or 0)
+        labelled=int(row["labelled"] or 0)
+        return {"total": total, "labelled": labelled, "pending": total-labelled}
+
     def labelled_observations(self, *, model_version: str, limit: int=10000) -> tuple[DriftObservation,...]:
         if not 1<=limit<=100000: raise ValueError("invalid limit")
         rows=self._db.execute("SELECT * FROM forecasts WHERE model_version=? AND actual_class IS NOT NULL ORDER BY predicted_at_ms LIMIT ?",
