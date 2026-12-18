@@ -66,10 +66,22 @@ def inspect_trades(
             issues.append(QualityIssue("invalid_record", "error",
                                        "Row is not a PublicTrade instance", index))
             continue
-        if trade.timestamp_ms <= 0 or trade.price <= 0 or trade.volume < 0:
+        numeric_values = (trade.price, trade.volume)
+        numeric_valid = all(
+            isinstance(value, Decimal) and value.is_finite()
+            for value in numeric_values
+        )
+        timestamp_valid = (
+            isinstance(trade.timestamp_ms, int)
+            and not isinstance(trade.timestamp_ms, bool)
+            and trade.timestamp_ms > 0
+        )
+        if (not timestamp_valid or not numeric_valid
+                or trade.price <= 0 or trade.volume < 0):
             issues.append(QualityIssue("invalid_numeric", "error",
                                        "Timestamp, price or volume is outside the accepted domain",
-                                       index, trade.timestamp_ms))
+                                       index,
+                                       trade.timestamp_ms if timestamp_valid else None))
             continue
         if trade.side not in {"buy", "sell"}:
             issues.append(QualityIssue("invalid_side", "error",
@@ -124,6 +136,19 @@ def inspect_candles(
                                        "Row is not an AggregatedCandle", index))
             continue
         c = item.candle
+        decimal_fields = (c.open, c.high, c.low, c.close, c.volume)
+        if not all(isinstance(value, Decimal) and value.is_finite()
+                   for value in decimal_fields):
+            issues.append(QualityIssue("invalid_candle_numeric", "error",
+                                       "Candle values must be finite Decimal numbers",
+                                       index, c.timestamp_ms))
+            continue
+        if (not isinstance(c.timestamp_ms, int)
+                or isinstance(c.timestamp_ms, bool) or c.timestamp_ms < 0):
+            issues.append(QualityIssue("invalid_candle_time", "error",
+                                       "Candle timestamp must be a non-negative integer",
+                                       index))
+            continue
         if item.interval_ms != interval_ms:
             issues.append(QualityIssue("interval_mismatch", "error",
                                        "Candle interval differs from requested interval",
