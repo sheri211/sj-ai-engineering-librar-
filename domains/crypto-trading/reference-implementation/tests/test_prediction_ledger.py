@@ -1,5 +1,6 @@
 import unittest
 from sj_trader.prediction_ledger import PredictionLedger
+from sj_trader.drift_service import evaluate_persisted_drift
 
 class PredictionLedgerTests(unittest.TestCase):
     def test_delayed_label_cannot_be_attached_before_horizon(self):
@@ -14,6 +15,18 @@ class PredictionLedgerTests(unittest.TestCase):
             self.assertEqual(obs.actual_class,2)
             self.assertEqual(len(ledger.labelled_observations(model_version="v1")),1)
             with self.assertRaises(ValueError): ledger.resolve(pid,actual_class=2,observed_at_ms=302000)
+
+    def test_persisted_drift_uses_only_delayed_labelled_rows(self):
+        with PredictionLedger(":memory:") as ledger:
+            for i in range(40):
+                ts=1000+i*1000
+                pid=ledger.record(symbol="BTCIRT",predicted_at_ms=ts,horizon_ms=100,
+                    probabilities=(0.9,0.05,0.05),features=(float(i if i<20 else i+100),),
+                    model_version="v1",dataset_sha256="c"*64)
+                ledger.resolve(pid,actual_class=0 if i<20 else 1,observed_at_ms=ts+100)
+            report=evaluate_persisted_drift(ledger,model_version="v1",baseline_size=20,current_size=20)
+            self.assertEqual(report.status,"drift_detected")
+            self.assertIn("out_of_sample_accuracy_drop",report.alerts)
 
     def test_duplicate_forecast_and_invalid_probabilities_rejected(self):
         with PredictionLedger(":memory:") as ledger:
