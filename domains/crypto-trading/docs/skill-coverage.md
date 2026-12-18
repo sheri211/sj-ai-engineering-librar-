@@ -5,11 +5,11 @@ Scope: `domains/crypto-trading/skills/` in this repository.
 
 ## Honest status
 
-The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit found **39 authored skill files** after the current expansion. They are all marked `draft`: presence is not the same as source review, behavioral evaluation, implementation, or production readiness.
+The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit found **100 authored skill files** after the current expansion. They are all marked `draft`: presence is not the same as source review, behavioral evaluation, implementation, or production readiness.
 
-- Authored skill files: 39
+- Authored skill files: 100
 - Reviewed/validated/stable skills: 0
-- Remaining roadmap slots: 61
+- Remaining roadmap slots: 0
 - Live trading authorization: disabled; no skill grants order authority.
 
 ## Current skill inventory
@@ -94,3 +94,115 @@ The dedicated workflow validates skill metadata/sections and the 18-case routing
 - `docs/nobitex-contract-verification.md` defines the endpoint-by-endpoint verification record required before any private API integration.
 - The evaluation catalog now contains 18 scenarios, including WebSocket sequence gaps, over-privileged API keys, persistent daily-loss lockouts, look-ahead leakage, partial-fill/cancel ambiguity and unknown market regimes.
 - These documents and scenarios do not promote any skill automatically. All 39 remain `draft` until evidence and independent review are recorded.
+
+
+## Complete 100-skill catalog
+
+All 100 roadmap slots now have a corresponding `SKILL.md` file. They remain `draft`; this is catalog completeness, not independent review or application feature completeness.
+
+1. `adversarial-model-evaluation`
+2. `ai-agent-boundaries`
+3. `anti-overfitting-validation`
+4. `audit-reporting`
+5. `backup-recovery-operations`
+6. `benchmark-design`
+7. `cancel-replace-races`
+8. `ci-quality-gates`
+9. `clock-synchronization`
+10. `configuration-validation`
+11. `daily-loss-circuit-breakers`
+12. `data-retention`
+13. `database-migrations`
+14. `dataset-audit-reproducibility`
+15. `desktop-app-architecture`
+16. `drawdown-controls`
+17. `event-driven-backtesting`
+18. `execution-cost-modeling`
+19. `execution-quality-analysis`
+20. `experiment-tracking`
+21. `exposure-limits`
+22. `factor-research`
+23. `feature-engineering`
+24. `fee-schedule-modeling`
+25. `fill-modeling`
+26. `human-approval-governance`
+27. `integration-testing`
+28. `kill-switch-operations`
+29. `limit-market-order-semantics`
+30. `liquidity-modeling`
+31. `liquidity-risk`
+32. `market-data-ingestion`
+33. `market-data-quality`
+34. `market-microstructure`
+35. `ml-model-governance`
+36. `model-calibration`
+37. `model-drift-detection`
+38. `model-explainability`
+39. `model-registry`
+40. `network-hardening`
+41. `news-sentiment-governance`
+42. `nobitex-account-balances`
+43. `nobitex-api-contract`
+44. `nobitex-contract-conformance`
+45. `nobitex-market-metadata`
+46. `nobitex-order-placement`
+47. `nobitex-order-status`
+48. `nobitex-private-rest`
+49. `nobitex-public-rest`
+50. `nobitex-rate-limit-resilience`
+51. `nobitex-trade-history`
+52. `nobitex-websocket-streaming`
+53. `observability-incident-response`
+54. `ohlcv-data-contracts`
+55. `order-book-analysis`
+56. `order-execution-safety`
+57. `order-idempotency`
+58. `order-state-reconciliation`
+59. `overfit-diagnostics`
+60. `paper-soak-live-release-gate`
+61. `paper-trading-operations`
+62. `partial-fill-management`
+63. `performance-attribution`
+64. `persian-rtl-desktop-ux`
+65. `point-in-time-data-provenance`
+66. `portfolio-concentration`
+67. `portfolio-risk-controls`
+68. `position-sizing`
+69. `private-api-permission-boundaries`
+70. `professional-strategy-research`
+71. `purged-cross-validation`
+72. `quant-research-validation`
+73. `regime-conditioned-evaluation`
+74. `research-hypothesis-design`
+75. `research-reproducibility`
+76. `robustness-analysis`
+77. `secure-exchange-credentials`
+78. `secure-update-verification`
+79. `spot-ledger-accounting`
+80. `sqlite-schema-design`
+81. `stationarity-testing`
+82. `strategy-validation`
+83. `stress-testing-tail-risk`
+84. `supply-chain-security`
+85. `symbol-precision-validation`
+86. `technical-indicator-engineering`
+87. `time-series-statistics`
+88. `timeout-recovery`
+89. `tool-contract-design`
+90. `trade-tick-data`
+91. `trading-bot-taxonomy`
+92. `uncertainty-estimation`
+93. `var-cvar-risk`
+94. `vectorized-backtesting`
+95. `volatility-estimation`
+96. `volatility-targeting`
+97. `walk-forward-splitting`
+98. `windows-desktop-release`
+99. `windows-packaging-signing`
+100. `windows-threat-modeling`
+
+## Runtime integration status
+
+A read-only Python catalog loader is available at `reference-implementation/sj_trader/skill_registry.py`. It discovers the repository skill files, validates metadata and exposes entries to application services. It never executes skill instructions and every entry has `grants_order_authority=False`. Automated tests assert exactly 100 entries and reject malformed metadata.
+
+The loader currently depends on the repository skill directory being present. A distributable Windows installer must bundle these skill assets and test their integrity; that packaging step and a production desktop UI are not yet complete.
