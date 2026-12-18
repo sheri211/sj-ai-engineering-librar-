@@ -61,8 +61,10 @@ class NewsIntelligenceAgent:
                 host=(parsed.hostname or "").lower()
                 if parsed.scheme!="https" or host not in self.registry: raise ValueError("unapproved_source_domain")
                 if parsed.username or parsed.password: raise ValueError("URL_credentials_forbidden")
+                if parsed.port not in (None,443) or parsed.fragment: raise ValueError("noncanonical_url_port_or_fragment")
+                if not item.source_id or len(item.source_id)>100: raise ValueError("missing_or_invalid_source_id")
                 published=_time_ms(item.published_at); fetched=_time_ms(item.fetched_at)
-                if fetched>now_ms+self.future_ms or published>fetched+self.future_ms: raise ValueError("future_or_inconsistent_publication_time")
+                if fetched>now_ms+self.future_ms or fetched<0 or published>fetched+self.future_ms: raise ValueError("future_or_inconsistent_publication_time")
                 age=now_ms-published
                 if age< -self.future_ms or age>self.max_age_ms: raise ValueError("news_outside_freshness_window")
                 if not item.title.strip() or len(item.title)>500 or len(item.text)>50000: raise ValueError("invalid_content_length")
