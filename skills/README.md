@@ -12,6 +12,15 @@ All skills remain **draft** until their behavior is evaluated in a named environ
 - [Frontend UI engineering](frontend-ui-engineering/SKILL.md)
 - [Cross-platform architecture](cross-platform-architecture/SKILL.md)
 
+### Specialized UI/UX design skills
+- [Frontend art direction](frontend-art-direction/SKILL.md)
+- [UX pattern research](ux-pattern-research/SKILL.md)
+- [Accessibility and WCAG engineering](accessibility-wcag-engineering/SKILL.md)
+- [Responsive and RTL engineering](responsive-rtl-engineering/SKILL.md)
+- [Interaction and motion design](interaction-motion-design/SKILL.md)
+- [Visual regression and UI QA](visual-regression-qa/SKILL.md)
+- [Platform design-system adaptation](platform-design-system-adaptation/SKILL.md)
+
 ## Software engineering
 - [Software architecture](software-architecture/SKILL.md)
 - [TypeScript engineering](typescript-engineering/SKILL.md)
@@ -36,6 +45,8 @@ All skills remain **draft** until their behavior is evaluated in a named environ
 - [AI agent and RAG engineering](ai-agent-rag-engineering/SKILL.md)
 - [Automotive technical engineering](automotive-engineering/SKILL.md)
 - [Industrial inventory engineering](industrial-inventory-engineering/SKILL.md)
+
+- [UI design skill source register](../docs/ui-design-skill-sources.md)
 
 ## Operating documents
 - [Agent routing](../docs/agent-routing.md)

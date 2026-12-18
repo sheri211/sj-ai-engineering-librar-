@@ -17,7 +17,14 @@ Routing selects relevant guidance; it does not grant tool permissions or authori
 |---|---|---|
 | Complete app/product delivery | autonomous-product-engineering | product-discovery-specification, software-architecture, visual-ui-ux-engineering, testing-strategy, application-security, supply-chain-security, devops-ci-cd-engineering, release-engineering |
 | Requirements, roles, workflows | product-discovery-specification | software-architecture, database-engineering |
-| UI/UX, design tokens, accessibility, RTL | visual-ui-ux-engineering | ui-design-systems, frontend-ui-engineering, react-nextjs-engineering, testing-strategy |
+| UI/UX, design tokens, accessibility, RTL | visual-ui-ux-engineering | frontend-art-direction, ux-pattern-research, ui-design-systems, platform-design-system-adaptation, accessibility-wcag-engineering, responsive-rtl-engineering, interaction-motion-design, visual-regression-qa, frontend-ui-engineering, testing-strategy |
+| Visual direction, brand styling, typography, composition | frontend-art-direction | ui-design-systems, visual-ui-ux-engineering, ux-pattern-research |
+| UX patterns, information architecture, workflow research | ux-pattern-research | product-discovery-specification, visual-ui-ux-engineering, accessibility-wcag-engineering |
+| WCAG, keyboard, screen readers, inclusive UI | accessibility-wcag-engineering | ui-design-systems, frontend-ui-engineering, testing-strategy |
+| Responsive layouts, RTL, localization, bidi | responsive-rtl-engineering | cross-platform-architecture, ui-design-systems, accessibility-wcag-engineering |
+| Motion, gestures, micro-interactions | interaction-motion-design | ui-design-systems, accessibility-wcag-engineering, frontend-ui-engineering |
+| Screenshot review, visual defects, UI regression | visual-regression-qa | testing-strategy, frontend-ui-engineering, accessibility-wcag-engineering |
+| Apple/Android/Material/Fluent/Carbon/Ant adaptation | platform-design-system-adaptation | ui-design-systems, cross-platform-architecture, responsive-rtl-engineering |
 | Multi-platform strategy | cross-platform-architecture | software-architecture, react-native-expo, release-engineering |
 | React web / Next.js App Router | react-nextjs-engineering | typescript-engineering, visual-ui-ux-engineering, testing-strategy, application-security |
 | React Native, Expo, mobile | react-native-expo | typescript-engineering, cross-platform-architecture, release-engineering |
