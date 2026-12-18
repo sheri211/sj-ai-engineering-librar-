@@ -13,6 +13,7 @@ from sj_trader.historical_data import RESOLUTIONS
 from sj_trader.storage import NobitexMarketStore
 from sj_trader.research_runner import load_candles
 from sj_trader.ml_walk_forward import evaluate_expanding_walk_forward
+from sj_trader.regimes import classify_regimes
 
 def main():
     parser=argparse.ArgumentParser(description="BTCIRT ML expanding-window walk-forward experiment")
@@ -37,12 +38,17 @@ def main():
         manifests=store._conn.execute("SELECT manifest_json FROM dataset_manifests WHERE venue=? AND symbol=? AND interval_ms=? ORDER BY generated_at_ms DESC LIMIT 1",
             ("nobitex","BTCIRT",interval)).fetchone()
     manifest=json.loads(manifests["manifest_json"]) if manifests else None
+    regime_points=classify_regimes(candles)
+    oos_start=result.folds[0].test_start_ms
+    oos_end=result.folds[-1].test_end_ms
+    oos_regimes=sorted({p.regime.value for p in regime_points if oos_start <= p.timestamp_ms <= oos_end})
+    oos_days=(oos_end-oos_start)/86400000
     payload={
         "venue":"nobitex","symbol":"BTCIRT","resolution":args.resolution,
         "generated_at":datetime.now(timezone.utc).isoformat(),
         "database":str(Path(args.database).resolve()),"candles":len(candles),
         "first_candle_ms":candles[0].timestamp_ms,"last_candle_ms":candles[-1].timestamp_ms,
-        "dataset_sha256":result.dataset_sha256,
+        "dataset_sha256":result.dataset_sha256,\n        "out_of_sample_start_ms":oos_start,"out_of_sample_end_ms":oos_end,\n        "out_of_sample_days":oos_days,"out_of_sample_regimes":oos_regimes,
         "manifest_completeness":manifest.get("completeness","manifest_missing") if manifest else "manifest_missing",
         "manifest_coverage_ratio":manifest.get("coverage_ratio") if manifest else None,
         "folds":[f.__dict__ for f in result.folds],
