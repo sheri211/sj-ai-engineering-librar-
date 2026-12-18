@@ -8,7 +8,7 @@ import hashlib
 import math
 from typing import Sequence
 from .indicators import Candle
-from .ml_forecaster import ForecastError, train_chronological_model
+from .ml_forecaster import ForecastError, train_chronological_model, _dataset_digest
 
 @dataclass(frozen=True)
 class WalkForwardFold:
@@ -96,6 +96,6 @@ def evaluate_expanding_walk_forward(candles: Sequence[Candle], *, interval_ms: i
     if len(all_labels) < 300: blockers.append("fewer_than_300_out_of_sample_predictions")
     if balanced <= 1 / 3: blockers.append("balanced_accuracy_not_above_chance")
     if accuracy <= flat: blockers.append("does_not_beat_always_flat_accuracy")
-    digest = hashlib.sha256("|".join(str(x.timestamp_ms) for x in data).encode()).hexdigest()
+    digest = _dataset_digest(data)
     return WalkForwardReport(tuple(folds), len(all_labels), accuracy, balanced, flat,
         brier, loss, digest, not blockers, tuple(blockers))
