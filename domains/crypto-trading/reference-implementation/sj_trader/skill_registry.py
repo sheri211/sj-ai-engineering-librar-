@@ -51,10 +51,12 @@ def load_skill_catalog(
     expected_count: int | None = None,
 ) -> tuple[SkillDefinition, ...]:
     """Load and validate skill metadata without executing skill instructions."""
+    packaged_root = Path(__file__).resolve().parent / "skill_assets"
+    repository_root = Path(__file__).resolve().parents[2] / "skills"
     root = (
         Path(skill_root)
         if skill_root is not None
-        else Path(__file__).resolve().parents[2] / "skills"
+        else packaged_root if packaged_root.is_dir() else repository_root
     )
     if not root.is_dir():
         raise SkillCatalogError(f"Skill directory does not exist: {root}")
