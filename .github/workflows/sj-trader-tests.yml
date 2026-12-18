@@ -1,0 +1,39 @@
+name: SJ Trader reference tests
+
+on:
+  push:
+    paths:
+      - "domains/crypto-trading/reference-implementation/**"
+      - ".github/workflows/sj-trader-tests.yml"
+  pull_request:
+    paths:
+      - "domains/crypto-trading/reference-implementation/**"
+      - ".github/workflows/sj-trader-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Python unit tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python-version: ["3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: domains/crypto-trading/reference-implementation
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package
+        run: python -m pip install --upgrade pip && python -m pip install -e .
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
