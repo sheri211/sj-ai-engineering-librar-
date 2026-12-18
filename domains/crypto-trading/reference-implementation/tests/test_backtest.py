@@ -96,6 +96,20 @@ class BacktestTests(unittest.TestCase):
         with self.assertRaises(BacktestError):
             run_backtest(candles,signals,self.config())
 
+    def test_drawdown_is_marked_from_peak_equity(self):
+        candles=bars([D("100"),D("100")],[D("100"),D("80")])
+        signal=BacktestSignal(2000,SignalSide.BUY,D("5"))
+        result=run_backtest(candles,[signal],self.config())
+        self.assertEqual(result.max_drawdown,D("0.1"))
+
+    def test_signal_input_order_does_not_change_results(self):
+        candles=bars([D("100"),D("100"),D("120"),D("110")],
+                     [D("100"),D("110"),D("120"),D("110")])
+        buy=BacktestSignal(2000,SignalSide.BUY,D("2"))
+        sell=BacktestSignal(3000,SignalSide.SELL,D("1"))
+        a=run_backtest(candles,[buy,sell],self.config())
+        b=run_backtest(candles,[sell,buy],self.config())
+        self.assertEqual(a,b)
     def test_invalid_config_and_signal_are_rejected(self):
         with self.assertRaises(BacktestError):
             self.config(fee_bps=D("-1"))
