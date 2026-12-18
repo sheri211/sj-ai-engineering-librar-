@@ -195,11 +195,13 @@ class MLResearchWorker(QThread):
             now_ms = candles[-1].timestamp_ms + interval_ms
             resolved, waiting = resolve_matured_forecasts(
                 ledger, candles, interval_ms=interval_ms, now_ms=now_ms,
-                edge_bps=report.model.edge_bps, symbol="BTCIRT",\n                model_version=ledger_model_version)
+                edge_bps=report.model.edge_bps, symbol="BTCIRT",
+                model_version=ledger_model_version)
             recorded = True
             try:
                 record_latest_forecast(ledger, report.model, candles,
-                    interval_ms=interval_ms, symbol="BTCIRT",\n                    model_version=ledger_model_version)
+                    interval_ms=interval_ms, symbol="BTCIRT",
+                    model_version=ledger_model_version)
             except sqlite3.IntegrityError:
                 # The same model version and candle were already recorded.
                 recorded = False
@@ -501,13 +503,20 @@ class Workbench(QMainWindow):
         ledger = result["ledger"]
         record_state = "پیش‌بینی جدید در دفتر دائمی ثبت شد." if result["recorded"] else "این کندل و نسخه مدل قبلاً ثبت شده بود."
         self.ml_state.setText(
-            f"آموزش و ارزیابی تمام شد — Train: {report.train_samples} | Test: {report.test_samples}\n"
-            f"Accuracy: {report.accuracy:.3f} | Balanced Accuracy: {report.balanced_accuracy:.3f}\n"
-            f"Multiclass Brier: {report.multiclass_brier:.4f} | Log-loss: {report.log_loss:.4f}\n"
-            f"بازه آزمون: {report.test_start_ms} تا {report.test_end_ms}\n"
-            f"SHA-256 دیتاست: {report.dataset_sha256}\n"
-            f"{record_state} برچسب‌های تازه ارزیابی‌شده: {result['resolved']} | در انتظار کندل: {result['waiting']}\n"
-            f"دفتر پیش‌بینی — کل: {ledger['total']} | برچسب‌خورده: {ledger['labelled']} | در انتظار: {ledger['pending']}\n"
+            f"آموزش و ارزیابی تمام شد — Train: {report.train_samples} | Test: {report.test_samples}
+"
+            f"Accuracy: {report.accuracy:.3f} | Balanced Accuracy: {report.balanced_accuracy:.3f}
+"
+            f"Multiclass Brier: {report.multiclass_brier:.4f} | Log-loss: {report.log_loss:.4f}
+"
+            f"بازه آزمون: {report.test_start_ms} تا {report.test_end_ms}
+"
+            f"SHA-256 دیتاست: {report.dataset_sha256}
+"
+            f"{record_state} برچسب‌های تازه ارزیابی‌شده: {result['resolved']} | در انتظار کندل: {result['waiting']}
+"
+            f"دفتر پیش‌بینی — کل: {ledger['total']} | برچسب‌خورده: {ledger['labelled']} | در انتظار: {ledger['pending']}
+"
             "نتیجه فقط پژوهشی است؛ مدل به موتور تصمیم یا Paper متصل نشده است.")
 
     def ml_training_failed(self, message):
@@ -567,10 +576,13 @@ class Workbench(QMainWindow):
             self.ai_execute_button.setEnabled(decision.action in ("BUY", "SELL"))
             vote_text = " | ".join(f"{v.strategy}:{v.side or '—'}" for v in decision.votes)
             self.ai_state.setText(
-                f"تصمیم: {decision.action} | رژیم: {decision.regime} | دلیل: {decision.reason}\n"
+                f"تصمیم: {decision.action} | رژیم: {decision.regime} | دلیل: {decision.reason}
+"
                 f"نسبت رأی موافق: {decision.confidence:.0%} (احتمال سود نیست) | "
-                f"خرید: {decision.buy_votes} | فروش: {decision.sell_votes} | سکوت: {decision.abstain_votes}\n"
-                f"کندل بسته: {decision.candle_count} | رأی‌ها: {vote_text}\n"
+                f"خرید: {decision.buy_votes} | فروش: {decision.sell_votes} | سکوت: {decision.abstain_votes}
+"
+                f"کندل بسته: {decision.candle_count} | رأی‌ها: {vote_text}
+"
                 "تحلیل فقط انجام شد؛ هنوز هیچ Paper fill ایجاد نشده است.")
         except Exception as exc:
             self.ai_state.setText("تحلیل رد شد؛ هیچ سفارشی اجرا نشد: " + str(exc))
@@ -581,7 +593,8 @@ class Workbench(QMainWindow):
             self.ai_state.setText("سیگنال معتبر و قابل اجرا وجود ندارد؛ ابتدا تحلیل تازه اجرا کن.")
             return
         answer = QMessageBox.question(self, "تأیید اجرای Paper",
-            f"تصمیم {decision.action} با حجم {self.ai_quantity.text()} BTC فقط در حساب مجازی اجرا شود؟\nهیچ سفارش واقعی به نوبیتکس ارسال نمی‌شود.",
+            f"تصمیم {decision.action} با حجم {self.ai_quantity.text()} BTC فقط در حساب مجازی اجرا شود؟
+هیچ سفارش واقعی به نوبیتکس ارسال نمی‌شود.",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer != QMessageBox.Yes:
             return
@@ -811,8 +824,12 @@ class Workbench(QMainWindow):
         username = str(snapshot.profile.get("username", "—"))
         self.api_state.setText("اتصال موفق؛ چهار endpoint فقط‌خواندنی پاسخ معتبر دادند. هیچ سفارشی ارسال نشده است.")
         self.api_summary.setText(
-            f"حساب: {username}\n" + "\n".join(wallet_lines) +
-            f"\nسفارش باز BTC/IRT: {observed}\nمعاملات اخیر BTC/IRT: {len(snapshot.recent_trades)}")
+            f"حساب: {username}
+" + "
+".join(wallet_lines) +
+            f"
+سفارش باز BTC/IRT: {observed}
+معاملات اخیر BTC/IRT: {len(snapshot.recent_trades)}")
 
     def account_failed(self, message):
         self.api_state.setText("اتصال ناموفق؛ سفارش‌گذاری همچنان غیرفعال است. خطا: " + message)
