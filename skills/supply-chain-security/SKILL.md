@@ -10,7 +10,7 @@ status: draft
 ## Scope
 Reduce dependency, build-system and release pipeline risk without making unsupported claims that a project is vulnerability-free.
 
-## Procedure
+## Workflow
 1. Inventory package manifests, lockfiles, direct/transitive dependencies, build actions, containers and release artifacts.
 2. Preserve reproducible lockfiles; do not upgrade broad dependency ranges blindly.
 3. Check package advisories, maintenance status, provenance, license compatibility and known compromise signals using authoritative sources.
