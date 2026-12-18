@@ -18,6 +18,36 @@ class MarketDataError(RuntimeError):
     """Raised when transport or exchange payload validation fails."""
 
 
+class MarketDataRateLimitError(MarketDataError):
+    """HTTP 429 from Nobitex, including its documented backOff when valid."""
+
+    def __init__(self, message: str, *, backoff_seconds: float | None,
+                 response_body: bytes, http_status: int = 429) -> None:
+        super().__init__(message)
+        self.http_status = http_status
+        self.backoff_seconds = backoff_seconds
+        self.response_body = response_body
+
+
+def _parse_backoff(body: bytes) -> float | None:
+    try:
+        data = json.loads(body)
+    except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    value = data.get("backOff")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if seconds <= 0 or seconds != seconds or seconds == float("inf"):
+        return None
+    return seconds
+
+
 def _decimal(value: Any, field: str) -> Decimal:
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         raise MarketDataError(f"{field} must be a decimal string or integer")
@@ -80,6 +110,16 @@ def _http_get(url: str, timeout: float) -> bytes:
             if response.status != 200:
                 raise MarketDataError(f"unexpected HTTP status: {response.status}")
             return response.read()
+    except urllib.error.HTTPError as exc:
+        body = exc.read()
+        if exc.code == 429:
+            raise MarketDataRateLimitError(
+                "Nobitex rate limit reached (HTTP 429)",
+                backoff_seconds=_parse_backoff(body),
+                response_body=body,
+                http_status=exc.code,
+            ) from exc
+        raise MarketDataError(f"Nobitex returned HTTP {exc.code}") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise MarketDataError("Nobitex public market-data request failed") from exc
 
