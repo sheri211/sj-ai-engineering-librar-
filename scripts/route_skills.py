@@ -32,7 +32,7 @@ def has_term(text: str, term: str) -> bool:
     return re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", text) is not None
 
 def route(task: str, max_skills: int = 4) -> dict:
-    normalized = re.sub(r"\\s+", " ", task.lower()).strip()
+    normalized = re.sub(r"\s+", " ", task.lower()).strip()
     if len(normalized) < 12 or normalized in {"make it better", "fix it", "build the app"}:
         return {
             "status": "clarification_required", "primary": None, "supporting": [],
