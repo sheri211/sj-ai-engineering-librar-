@@ -82,7 +82,8 @@ def build_plan(task: str, project_id: str | None = None, repository: str | None 
         "constraints": constraints or [],
         "permissions": {
             "requested": requested,
-            "granted": ["read"] if "read" in requested else [],
+            "baseline": ["read"] if "read" in requested else [],
+            "granted": [],
             "approval_required": approval_required,
             "separate_destructive_confirmation": "destructive" in requested,
             "approval_scope": "This task only; approval is not persisted.",
