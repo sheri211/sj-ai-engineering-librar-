@@ -25,7 +25,8 @@ from sj_trader.risk import RiskGuard, RiskRejected
 
 
 def app_dir() -> Path:
-    path = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
+    location = QStandardPaths.writableLocation(QStandardPaths.AppDataLocation)
+    path = Path(location) if location else (Path.home() / ".sj-trader")
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -147,6 +148,10 @@ class ResearchWorker(QThread):
 class Workbench(QMainWindow):
     def __init__(self, *, auto_start_market=True):
         super().__init__()
+        app = QApplication.instance()
+        if app is not None:
+            app.setOrganizationName("SJ")
+            app.setApplicationName("SJTrader")
         self.setWindowTitle("SJ Trader — Research Workbench")
         self.resize(1380, 900)
         self.setLayoutDirection(Qt.RightToLeft)
@@ -222,9 +227,11 @@ class Workbench(QMainWindow):
         self.last_price.setText("Last: " + format(book.last_trade_price, ",f"))
         self.best_bid.setText("Bid: " + format(book.best_bid, ",f"))
         self.best_ask.setText("Ask: " + format(book.best_ask, ",f"))
+        age_ms = int(time.time()*1000) - book.last_update_ms
+        age_text = "داده کهنه" if age_ms > 15000 else ("timestamp آینده/نامعتبر" if age_ms < -5000 else "داده تازه")
         self.market_state.setText(
-            "ذخیره SQLite انجام شد؛ %d معامله جدید/مشاهده‌شده | SHA256 %s…"
-            % (feed_result.ingestion.trade_rows, feed_result.ingestion.payload_sha256[:16]))
+            "ذخیره SQLite انجام شد؛ %d معامله مشاهده‌شده | SHA256 %s… | %s"
+            % (feed_result.ingestion.trade_rows, feed_result.ingestion.payload_sha256[:16], age_text))
 
     def market_failed(self, message):
         self.market_state.setText("دریافت داده ناموفق: " + message)
@@ -335,7 +342,7 @@ class Workbench(QMainWindow):
             % (result.strategy_name, result.candle_count, len(result.backtest.fills),
                len(result.backtest.rejections), float(result.backtest.total_return*100),
                float(result.backtest.max_drawdown*100), wf,
-               result.manifest_completeness, len(result.gaps)))
+               result.manifest_completeness, len(result.gaps)) + ((' | Walk-Forward error: ' + result.walk_forward_error) if result.walk_forward_error else ''))
 
     def _paper_tab(self):
         page = QWidget()
