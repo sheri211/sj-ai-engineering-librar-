@@ -8,7 +8,7 @@ from sj_trader.risk import RiskGuard,RiskRejected
 from sj_trader.paper_controller import PaperExecutionController
 
 BOOK=OrderBook("BTCIRT",100000,D("100"),
- (BookLevel(D("99"),D("3")),),(BookLevel(D("101"),D("3")),))
+ (BookLevel(D("99"),D("3")),),(BookLevel(D("99.5"),D("3")),))
 
 class ControllerTests(unittest.TestCase):
  def setUp(self):
