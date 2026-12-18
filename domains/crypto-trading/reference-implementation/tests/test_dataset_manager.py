@@ -25,7 +25,7 @@ class DatasetManagerTests(unittest.TestCase):
     def tearDown(self):
         self.store.close();self.tmp.cleanup()
     def test_persists_page_and_manifest(self):
-        result=self.manager.download(resolution="1",from_seconds=1700000000,
+        result=self.manager.download(resolution="1",from_seconds=1699999980,
             to_seconds=1700000100,max_pages_this_run=10)
         self.assertTrue(result.completed)
         self.assertIsNotNone(result.manifest_id)
