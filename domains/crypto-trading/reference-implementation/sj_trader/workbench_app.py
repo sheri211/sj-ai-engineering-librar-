@@ -172,7 +172,7 @@ class Workbench(QMainWindow):
         self.prices = []
         self.risk = RiskGuard()
         self.paper = PaperTradingEngine(app_dir() / "paper-account.sqlite3",
-                                        initial_quote="1000000", fee_bps="10")
+                                        initial_quote="10000000", fee_bps="10")
         self.paper_controller = PaperExecutionController(self.paper, self.risk)
         self.tabs = QTabWidget()
         self.tabs.addTab(self._market_tab(), "بازار زنده")
@@ -302,7 +302,7 @@ class Workbench(QMainWindow):
         self.bt_resolution.setCurrentText("60")
         self.bt_strategy = QComboBox()
         self.bt_strategy.addItems(["EMA crossover", "RSI", "MACD", "Bollinger", "Breakout"])
-        self.bt_initial = QLineEdit("1000000")
+        self.bt_initial = QLineEdit("10000000")
         self.bt_fee = QLineEdit("10")
         self.bt_slip = QLineEdit("5")
         self.bt_qty = QLineEdit("0.0001")
