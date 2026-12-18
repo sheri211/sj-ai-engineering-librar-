@@ -132,7 +132,7 @@ class NobitexMarketStore:
         if version < 2:
             self._conn.executescript("""
             BEGIN IMMEDIATE;
-            CREATE TABLE dataset_manifests (
+            CREATE TABLE IF NOT EXISTS dataset_manifests (
                 id INTEGER PRIMARY KEY,
                 venue TEXT NOT NULL CHECK(venue='nobitex'),
                 symbol TEXT NOT NULL,
@@ -144,7 +144,7 @@ class NobitexMarketStore:
                 manifest_json TEXT NOT NULL,
                 UNIQUE(venue,symbol,interval_ms,requested_start_ms,requested_end_ms,dataset_sha256)
             );
-            CREATE INDEX dataset_manifest_range_idx
+            CREATE INDEX IF NOT EXISTS dataset_manifest_range_idx
                 ON dataset_manifests(symbol,interval_ms,requested_start_ms,requested_end_ms);
             UPDATE schema_meta SET version=2 WHERE id=1;
             COMMIT;
@@ -152,7 +152,7 @@ class NobitexMarketStore:
         if version < 3:
             self._conn.executescript("""
             BEGIN IMMEDIATE;
-            CREATE TABLE historical_jobs (
+            CREATE TABLE IF NOT EXISTS historical_jobs (
                 job_key TEXT PRIMARY KEY,
                 symbol TEXT NOT NULL,
                 resolution TEXT NOT NULL,
