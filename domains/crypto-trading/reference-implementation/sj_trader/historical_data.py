@@ -1,0 +1,126 @@
+"""Read-only Nobitex historical OHLC client with bounded page retrieval."""
+from __future__ import annotations
+import json
+import time
+import urllib.parse
+import urllib.request
+import urllib.error
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from typing import Callable
+from .indicators import Candle, IndicatorError
+
+BASE_URL="https://apiv2.nobitex.ir"
+RESOLUTIONS={
+ "1":60_000,"5":300_000,"15":900_000,"30":1_800_000,
+ "60":3_600_000,"180":10_800_000,"240":14_400_000,
+ "360":21_600_000,"720":43_200_000,"D":86_400_000,
+ "1D":86_400_000,"2D":172_800_000,"3D":259_200_000,
+}
+MAX_CANDLES_PER_PAGE=500
+MIN_REQUEST_INTERVAL_SECONDS=1.05
+
+class HistoricalDataError(RuntimeError):pass
+
+@dataclass(frozen=True)
+class HistoricalFetchResult:
+    symbol:str
+    resolution:str
+    interval_ms:int
+    candles:tuple[Candle,...]
+    pages_requested:int
+    terminated_by_short_page:bool
+    raw_pages:tuple[bytes,...]
+
+Transport=Callable[[str,float],bytes]
+
+def _http_get(url,timeout):
+    req=urllib.request.Request(url,headers={"Accept":"application/json","User-Agent":"SJTrader/0.1 read-only"},method="GET")
+    try:
+        with urllib.request.urlopen(req,timeout=timeout) as response:
+            if response.status!=200:raise HistoricalDataError(f"unexpected HTTP status {response.status}")
+            return response.read()
+    except urllib.error.HTTPError as exc:
+        body=exc.read()
+        if exc.code==429:raise HistoricalDataError("Nobitex OHLC rate limit HTTP 429; stop and retry after cooldown") from exc
+        raise HistoricalDataError(f"Nobitex OHLC HTTP {exc.code}") from exc
+    except (urllib.error.URLError,TimeoutError,OSError) as exc:
+        raise HistoricalDataError("Nobitex OHLC transport failed") from exc
+
+def _decimal(value,field):
+    if isinstance(value,bool) or not isinstance(value,(str,int,Decimal)):
+        raise HistoricalDataError(f"{field} must be a decimal string or JSON number")
+    try:v=value if isinstance(value,Decimal) else Decimal(str(value))
+    except (InvalidOperation,ValueError) as exc:raise HistoricalDataError(f"{field} is invalid") from exc
+    if not v.is_finite() or v<0:raise HistoricalDataError(f"{field} must be finite and non-negative")
+    return v
+
+def parse_historical_ohlc(payload:bytes|str|dict)->tuple[Candle,...]:
+    try:
+        data=payload if isinstance(payload,dict) else json.loads(payload,parse_float=Decimal)
+    except (json.JSONDecodeError,UnicodeDecodeError,TypeError) as exc:raise HistoricalDataError("invalid OHLC JSON") from exc
+    if not isinstance(data,dict):raise HistoricalDataError("OHLC response must be an object")
+    status=data.get("s")
+    if status=="no_data":return ()
+    if status!="ok":raise HistoricalDataError(f"Nobitex OHLC status is not ok: {status!r}")
+    arrays=[data.get(k) for k in ("t","o","h","l","c","v")]
+    if any(not isinstance(a,list) for a in arrays):raise HistoricalDataError("OHLC arrays t/o/h/l/c/v are required")
+    if len({len(a) for a in arrays})!=1:raise HistoricalDataError("OHLC arrays have inconsistent lengths")
+    if len(arrays[0])>MAX_CANDLES_PER_PAGE:raise HistoricalDataError("response exceeds documented 500-candle page limit")
+    result=[]
+    for i,(ts,o,h,l,c,v) in enumerate(zip(*arrays)):
+        if isinstance(ts,bool) or not isinstance(ts,int) or ts<=0:raise HistoricalDataError(f"t[{i}] must be positive Unix seconds")
+        try:
+            candle=Candle.from_values(ts*1000,_decimal(o,f"o[{i}]"),_decimal(h,f"h[{i}]"),
+                                      _decimal(l,f"l[{i}]"),_decimal(c,f"c[{i}]"),_decimal(v,f"v[{i}]"))
+        except (IndicatorError,ValueError) as exc:raise HistoricalDataError(f"invalid OHLC row {i}") from exc
+        result.append(candle)
+    if any(b.timestamp_ms<=a.timestamp_ms for a,b in zip(result,result[1:])):
+        raise HistoricalDataError("OHLC timestamps must be strictly increasing and unique")
+    return tuple(result)
+
+class NobitexHistoricalCandleClient:
+    """Public unauthenticated OHLC history. One request per >=1.05s, max 500 rows/page."""
+    def __init__(self,base_url=BASE_URL,timeout=10.0,transport:Transport=_http_get,
+                 monotonic:Callable[[],float]=time.monotonic,sleep:Callable[[float],None]=time.sleep):
+        if not base_url.startswith("https://"):raise ValueError("base_url must use HTTPS")
+        if timeout<=0:raise ValueError("timeout must be positive")
+        self.base_url=base_url.rstrip("/");self.timeout=timeout;self.transport=transport
+        self.monotonic=monotonic;self.sleep=sleep;self.last_request=None
+    def fetch_page(self,*,symbol="BTCIRT",resolution="1",from_seconds,to_seconds,page=1):
+        if symbol!="BTCIRT":raise ValueError("initial historical backfill scope is BTCIRT only")
+        if resolution not in RESOLUTIONS:raise ValueError("unsupported Nobitex resolution")
+        for name,value in (("from_seconds",from_seconds),("to_seconds",to_seconds),("page",page)):
+            if isinstance(value,bool) or not isinstance(value,int) or value<=0:raise ValueError(f"{name} must be positive integer")
+        if to_seconds<=from_seconds:raise ValueError("to_seconds must exceed from_seconds")
+        if self.last_request is not None:
+            wait=MIN_REQUEST_INTERVAL_SECONDS-(self.monotonic()-self.last_request)
+            if wait>0:self.sleep(wait)
+        self.last_request=self.monotonic()
+        query=urllib.parse.urlencode({"symbol":symbol,"resolution":resolution,"from":from_seconds,"to":to_seconds,"page":page})
+        url=f"{self.base_url}/market/udf/history?{query}"
+        raw=self.transport(url,self.timeout)
+        candles=parse_historical_ohlc(raw)
+        interval=RESOLUTIONS[resolution]
+        if any(c.timestamp_ms%interval for c in candles):raise HistoricalDataError("exchange returned misaligned candle timestamps")
+        if any(c.timestamp_ms<from_seconds*1000 or c.timestamp_ms>=to_seconds*1000 for c in candles):
+            raise HistoricalDataError("exchange returned candles outside requested range")
+        return raw,candles
+    def fetch_range(self,*,symbol="BTCIRT",resolution="1",from_seconds,to_seconds,max_pages=100):
+        if isinstance(max_pages,bool) or not isinstance(max_pages,int) or not 1<=max_pages<=10000:
+            raise ValueError("max_pages must be between 1 and 10000")
+        raw_pages=[];all_rows={};short=False
+        for page in range(1,max_pages+1):
+            raw,rows=self.fetch_page(symbol=symbol,resolution=resolution,from_seconds=from_seconds,
+                                     to_seconds=to_seconds,page=page)
+            raw_pages.append(raw)
+            for candle in rows:
+                prior=all_rows.get(candle.timestamp_ms)
+                if prior is not None and prior!=candle:
+                    raise HistoricalDataError("conflicting duplicate candle across pages")
+                all_rows[candle.timestamp_ms]=candle
+            if len(rows)<MAX_CANDLES_PER_PAGE:
+                short=True;break
+        ordered=tuple(all_rows[k] for k in sorted(all_rows))
+        return HistoricalFetchResult(symbol,resolution,RESOLUTIONS[resolution],ordered,
+                                     len(raw_pages),short,tuple(raw_pages))
