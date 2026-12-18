@@ -85,4 +85,12 @@ The following capabilities are still required before the skill library can be co
 
 ## Automated catalog checks
 
-The dedicated workflow validates skill metadata/sections and the 12-case routing/safety catalog. These are structural checks only; they do not execute an LLM against the cases or certify strategy profitability. See `scripts/validate_crypto_skills.py`, `scripts/validate_crypto_skill_cases.py` and `docs/skill-evaluation-cases.json`.
+The dedicated workflow validates skill metadata/sections and the 18-case routing/safety catalog. These are structural checks only; they do not execute an LLM against the cases or certify strategy profitability. See `scripts/validate_crypto_skills.py`, `scripts/validate_crypto_skill_cases.py` and `docs/skill-evaluation-cases.json`.
+
+
+## Evidence and contract controls
+
+- `docs/skill-evidence-standard.md` defines source provenance, test evidence, reviewer records and maturity promotion gates.
+- `docs/nobitex-contract-verification.md` defines the endpoint-by-endpoint verification record required before any private API integration.
+- The evaluation catalog now contains 18 scenarios, including WebSocket sequence gaps, over-privileged API keys, persistent daily-loss lockouts, look-ahead leakage, partial-fill/cancel ambiguity and unknown market regimes.
+- These documents and scenarios do not promote any skill automatically. All 39 remain `draft` until evidence and independent review are recorded.
