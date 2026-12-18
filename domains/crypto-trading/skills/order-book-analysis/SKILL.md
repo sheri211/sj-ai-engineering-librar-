@@ -24,3 +24,6 @@ Specify safe order-book feature extraction for Nobitex BTCIRT research without a
 - Time-alignment tests reject future snapshots and excessive receive delay.
 - Backtests use next executable bar/quote assumptions, not guaranteed queue position.
 - Feature performance must be reported out-of-sample and by regime.
+
+
+This skill grants no order authority and cannot enable live trading.
