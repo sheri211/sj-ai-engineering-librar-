@@ -44,10 +44,10 @@ class CandleQualityTests(unittest.TestCase):
 
     def test_reports_gap_without_claiming_data_loss(self):
         report = inspect_candles(
-            [self.candle(0), self.candle(1000), self.candle(4000)],
+            [self.candle(1000), self.candle(2000), self.candle(5000)],
             interval_ms=1000,
         )
-        self.assertEqual(report.gaps, ((2000, 4000),))
+        self.assertEqual(report.gaps, ((3000, 5000),))
         self.assertIn("timestamp_gap", [x.code for x in report.issues])
         self.assertTrue(report.is_acceptable)
 
