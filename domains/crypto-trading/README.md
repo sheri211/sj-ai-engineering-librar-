@@ -127,3 +127,8 @@ A pure-Python three-class softmax baseline for BTCIRT is available at `reference
 ## Multi-agent ML research (2026-12-19)
 
 Added an expanding-window outer Walk-Forward evaluator, labelled model-drift diagnostics (accuracy/Brier/feature PSI), BTCIRT order-flow analytics, timestamp/provenance-gated news baseline, evidence-weighted Meta-Agent, fail-closed Paper promotion checklist, and a local real-data experiment runner. These modules are research/advisory components; Paper promotion is not wired to an execution controller and Live remains disabled. News currently uses an operator-maintained exact-domain allowlist and transparent keyword sentiment, not a licensed live news feed or semantic AI. Run `scripts/run_ml_btcirt_experiment.py` only after a local Nobitex BTCIRT backfill; see [multi-agent ML research and promotion controls](docs/multi-agent-ml-research-roadmap.md).
+
+
+### Delayed-label drift monitoring
+
+The research package now includes `sj_trader.prediction_ledger.PredictionLedger` for durable SQLite forecast records and horizon-gated realised labels, plus `sj_trader.drift_service.evaluate_persisted_drift` to rebuild a frozen reference/current window from labelled records. The Meta-Agent emits advisory `BULLISH_BIAS` / `BEARISH_BIAS` / `ABSTAIN` states, never order verbs. Continuous scheduling and live forecast-to-ledger integration are not yet enabled.
