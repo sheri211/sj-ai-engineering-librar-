@@ -254,11 +254,17 @@ class MainWindow(QMainWindow):
         layout.addWidget(_notice("قانون کیفیت داده", "زمان دریافت از صرافی بررسی می‌شود. داده کهنه یا دارای timestamp غیرمعتبر، فقط با برچسب هشدار نمایش داده می‌شود و مبنای سیگنال یا معامله نیست."))
         layout.addStretch(1)
         self.market_worker = None
+        self._last_market_request_monotonic = None
         return page
 
     def _refresh_market(self) -> None:
         if self.market_worker is not None and self.market_worker.isRunning():
             return
+        now = time.monotonic()
+        if self._last_market_request_monotonic is not None and now - self._last_market_request_monotonic < 2.0:
+            self.market_status.setText("برای رعایت محدودیت درخواست نوبیتکس، حداقل ۲ ثانیه بین درخواست‌ها فاصله لازم است.")
+            return
+        self._last_market_request_monotonic = now
         self.market_refresh_button.setEnabled(False)
         self.market_status.setText("در حال دریافت داده عمومی BTCIRT از نوبیتکس…")
         self.market_worker = MarketRefreshWorker(self)
