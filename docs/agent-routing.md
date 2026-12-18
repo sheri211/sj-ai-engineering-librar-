@@ -25,6 +25,10 @@ Routing selects relevant guidance; it does not grant tool permissions or authori
 | Motion, gestures, micro-interactions | interaction-motion-design | ui-design-systems, accessibility-wcag-engineering, frontend-ui-engineering |
 | Screenshot review, visual defects, UI regression | visual-regression-qa | testing-strategy, frontend-ui-engineering, accessibility-wcag-engineering |
 | Apple/Android/Material/Fluent/Carbon/Ant adaptation | platform-design-system-adaptation | ui-design-systems, cross-platform-architecture, responsive-rtl-engineering |
+| Figma design implementation | figma-design-to-code | visual-ui-ux-engineering, ui-design-systems, frontend-ui-engineering, visual-regression-qa |
+| Analytics dashboards, charts, KPI and data tables | dashboard-data-visualization | visual-ui-ux-engineering, ui-design-systems, accessibility-wcag-engineering, visual-regression-qa |
+| Industrial operator panels, SCADA/HMI and alarms | industrial-hmi-design | industrial-inventory-engineering, accessibility-wcag-engineering, interaction-motion-design, testing-strategy |
+| Storybook, reusable components and UI documentation | storybook-component-engineering | ui-design-systems, frontend-ui-engineering, accessibility-wcag-engineering, visual-regression-qa |
 | Multi-platform strategy | cross-platform-architecture | software-architecture, react-native-expo, release-engineering |
 | React web / Next.js App Router | react-nextjs-engineering | typescript-engineering, visual-ui-ux-engineering, testing-strategy, application-security |
 | React Native, Expo, mobile | react-native-expo | typescript-engineering, cross-platform-architecture, release-engineering |

@@ -12,6 +12,13 @@ This register records public GitHub references discovered during research. The S
 | https://github.com/nextlevelbuilder/ui-ux-pro-max-skill | UI pattern, palette, typography and stack research | Verify current upstream license, data provenance and generated asset terms |
 | https://github.com/pbakaus/impeccable | Design critique, refinement and anti-pattern review | Verify current upstream license and version before redistribution |
 | https://github.com/bergside/awesome-design-skills | Discovery index for design-related agent skills | Treat as a discovery index, not blanket permission to reuse listed packages |
+| https://github.com/figma/mcp-server-guide/tree/main/skills/figma-design-to-code | Official Figma MCP design-context workflow and design-to-code boundaries | Follow official skill/tool terms; this catalog records workflow principles, not copied package code |
+| https://github.com/openai/skills/tree/main/skills/.curated/figma-implement-design | Figma implementation workflow, project inspection and visual fidelity | Review upstream package terms and preserve attribution before any direct import |
+| https://github.com/rejourneyco/yafa-ui-dashboard | Responsive dashboard structure, charts, filters and states | Verify current license before reuse; SJ skill is independently authored |
+| https://github.com/ynhy513/data-to-viz-skill | Purpose-driven chart selection and numerical verification | Verify current license and source references before reuse |
+| https://github.com/timhok/hmi-design | Industrial HMI, ISA-101 and human-factors-oriented display design | Verify current license and standards applicability; do not treat as safety certification |
+| https://storybook.js.org/docs/ai/skills/component-docs | Component discovery and documentation workflow from Storybook | Official Storybook documentation; follow current product and framework guidance |
+| https://storybook.js.org/docs/ai/connect | Agent connection patterns for Storybook components, stories and tests | Official Storybook documentation; availability depends on framework and setup |
 
 ## Selection policy
 - Prefer primary platform documentation and maintained upstream repositories.

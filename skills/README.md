@@ -21,6 +21,12 @@ All skills remain **draft** until their behavior is evaluated in a named environ
 - [Visual regression and UI QA](visual-regression-qa/SKILL.md)
 - [Platform design-system adaptation](platform-design-system-adaptation/SKILL.md)
 
+### Additional UI implementation and specialized interface skills
+- [Figma design to code](figma-design-to-code/SKILL.md)
+- [Dashboard and data visualization](dashboard-data-visualization/SKILL.md)
+- [Industrial HMI design](industrial-hmi-design/SKILL.md)
+- [Storybook and component engineering](storybook-component-engineering/SKILL.md)
+
 ## Software engineering
 - [Software architecture](software-architecture/SKILL.md)
 - [TypeScript engineering](typescript-engineering/SKILL.md)
