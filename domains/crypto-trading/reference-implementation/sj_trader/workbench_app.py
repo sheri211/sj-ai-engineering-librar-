@@ -1,0 +1,424 @@
+"""Functional research workbench for SJ Trader; Live exchange orders remain disabled."""
+from __future__ import annotations
+
+import sys
+import time
+from decimal import Decimal
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QThread, Signal, QTimer, QStandardPaths
+from PySide6.QtGui import QPainter, QPen
+from PySide6.QtWidgets import (
+    QApplication, QMainWindow, QWidget, QTabWidget, QVBoxLayout, QHBoxLayout,
+    QLabel, QPushButton, QLineEdit, QComboBox, QMessageBox, QFrame,
+)
+
+from sj_trader.market_data import NobitexPublicMarketData, OrderBook
+from sj_trader.live_feed import NobitexLiveTradeFeed
+from sj_trader.storage import NobitexMarketStore
+from sj_trader.historical_data import RESOLUTIONS
+from sj_trader.dataset_manager import HistoricalDatasetManager
+from sj_trader.research_runner import run_research
+from sj_trader.paper import PaperTradingEngine, PaperTradingError
+from sj_trader.paper_controller import PaperExecutionController
+from sj_trader.risk import RiskGuard, RiskRejected
+
+
+def app_dir() -> Path:
+    path = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def market_db() -> Path:
+    return app_dir() / "market-data.sqlite3"
+
+
+class Chart(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.values = []
+        self.setMinimumHeight(250)
+
+    def set_values(self, values):
+        self.values = list(values)[-500:]
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        area = self.rect().adjusted(12, 12, -12, -12)
+        painter.setPen(QPen(Qt.darkGray, 1))
+        painter.drawRect(area)
+        if len(self.values) < 2:
+            painter.setPen(QPen(Qt.gray, 1))
+            painter.drawText(area, Qt.AlignCenter, "در انتظار داده واقعی BTCIRT")
+            return
+        lo, hi = min(self.values), max(self.values)
+        span = hi - lo or Decimal(1)
+        pts = []
+        for i, value in enumerate(self.values):
+            x = area.left() + i * area.width() / (len(self.values) - 1)
+            y = area.bottom() - float((value - lo) / span) * area.height()
+            pts.append((int(x), int(y)))
+        painter.setPen(QPen(Qt.lightGray, 2))
+        for a, b in zip(pts, pts[1:]):
+            painter.drawLine(a[0], a[1], b[0], b[1])
+        painter.setPen(QPen(Qt.gray, 1))
+        painter.drawText(area.adjusted(6, 4, -6, -4), Qt.AlignTop | Qt.AlignLeft,
+                         "نمودار معاملات نمونه‌برداری‌شده؛ نه Tape کامل بازار")
+
+
+class MarketWorker(QThread):
+    succeeded = Signal(object, object)
+    failed = Signal(str)
+
+    def run(self):
+        store = None
+        try:
+            store = NobitexMarketStore(market_db())
+            feed_result = NobitexLiveTradeFeed(store, min_interval_seconds=2.0).poll_once()
+            book = NobitexPublicMarketData(timeout=8).order_book("BTCIRT")
+            raw_book = (
+                '{"status":"ok","lastUpdate":%d,"lastTradePrice":"%s","bids":%s,"asks":%s}'
+                % (book.last_update_ms, str(book.last_trade_price),
+                   str([[str(x.price), str(x.quantity)] for x in book.bids]).replace("'", '"'),
+                   str([[str(x.price), str(x.quantity)] for x in book.asks]).replace("'", '"'))
+            ).encode()
+            store.store_raw_market_payload(endpoint="/v3/orderbook/BTCIRT",
+                symbol="BTCIRT", raw_payload=raw_book,
+                received_at_ms=int(time.time()*1000))
+            self.succeeded.emit(feed_result, book)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+        finally:
+            if store is not None:
+                store.close()
+
+
+class DatasetWorker(QThread):
+    succeeded = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, resolution, start_s, end_s):
+        super().__init__()
+        self.resolution, self.start_s, self.end_s = resolution, start_s, end_s
+
+    def run(self):
+        store = None
+        try:
+            store = NobitexMarketStore(market_db())
+            result = HistoricalDatasetManager(store).download(
+                resolution=self.resolution, from_seconds=self.start_s,
+                to_seconds=self.end_s, max_pages_this_run=20)
+            self.succeeded.emit(result)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+        finally:
+            if store is not None:
+                store.close()
+
+
+class ResearchWorker(QThread):
+    succeeded = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, resolution, strategy, initial, fee, slippage, quantity):
+        super().__init__()
+        self.args = (resolution, strategy, initial, fee, slippage, quantity)
+
+    def run(self):
+        store = None
+        try:
+            resolution, strategy, initial, fee, slippage, quantity = self.args
+            store = NobitexMarketStore(market_db())
+            result = run_research(store, interval_ms=RESOLUTIONS[resolution],
+                strategy_name=strategy, initial_quote=Decimal(initial),
+                fee_bps=Decimal(fee), slippage_bps=Decimal(slippage),
+                quantity=Decimal(quantity))
+            self.succeeded.emit(result)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+        finally:
+            if store is not None:
+                store.close()
+
+
+class Workbench(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("SJ Trader — Research Workbench")
+        self.resize(1380, 900)
+        self.setLayoutDirection(Qt.RightToLeft)
+        self.setStyleSheet("""
+            QWidget { background:#111315; color:#E8E9E7; font-family:'Segoe UI'; font-size:10pt; }
+            QTabWidget::pane { border:1px solid #30373B; }
+            QTabBar::tab { background:#1A1E21; padding:12px 20px; }
+            QTabBar::tab:selected { background:#30363A; }
+            QLineEdit,QComboBox { background:#171A1D; border:1px solid #343B3F; padding:8px; }
+            QPushButton { background:#30363A; padding:10px 14px; border-radius:6px; }
+            QFrame { background:#1A1E21; border:1px solid #30373B; border-radius:8px; }
+        """)
+        self.last_book = None
+        self.market_worker = None
+        self.dataset_worker = None
+        self.research_worker = None
+        self.prices = []
+        self.risk = RiskGuard()
+        self.paper = PaperTradingEngine(app_dir() / "paper-account.sqlite3",
+                                        initial_quote="1000000", fee_bps="10")
+        self.paper_controller = PaperExecutionController(self.paper, self.risk)
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self._market_tab(), "بازار زنده")
+        self.tabs.addTab(self._dataset_tab(), "تاریخچه BTCIRT")
+        self.tabs.addTab(self._research_tab(), "Backtest / Walk-Forward")
+        self.tabs.addTab(self._paper_tab(), "Paper و ریسک")
+        self.tabs.addTab(self._security_tab(), "امنیت و API")
+        self.setCentralWidget(self.tabs)
+        self.timer = QTimer(self)
+        self.timer.setInterval(5000)
+        self.timer.timeout.connect(self.refresh_market)
+        self.timer.start()
+        self.refresh_market()
+
+    def _market_tab(self):
+        page = QWidget()
+        box = QVBoxLayout(page)
+        box.addWidget(QLabel("BTCIRT — داده عمومی فقط‌خواندنی نوبیتکس"))
+        self.market_state = QLabel("در انتظار دریافت داده…")
+        box.addWidget(self.market_state)
+        self.chart = Chart()
+        box.addWidget(self.chart)
+        row = QHBoxLayout()
+        self.last_price = QLabel("Last: —")
+        self.best_bid = QLabel("Bid: —")
+        self.best_ask = QLabel("Ask: —")
+        row.addWidget(self.last_price)
+        row.addWidget(self.best_bid)
+        row.addWidget(self.best_ask)
+        box.addLayout(row)
+        self.market_button = QPushButton("دریافت دستی")
+        self.market_button.clicked.connect(self.refresh_market)
+        box.addWidget(self.market_button)
+        box.addWidget(QLabel("نمودار از معاملات عمومی نمونه‌برداری‌شده ساخته می‌شود؛ برای تحلیل تاریخی از OHLC رسمی استفاده کنید."))
+        return page
+
+    def refresh_market(self):
+        if self.market_worker is not None and self.market_worker.isRunning():
+            return
+        self.market_button.setEnabled(False) if hasattr(self, "market_button") else None
+        self.market_worker = MarketWorker(self)
+        self.market_worker.succeeded.connect(self.market_loaded)
+        self.market_worker.failed.connect(self.market_failed)
+        self.market_worker.finished.connect(lambda: self.market_button.setEnabled(True) if hasattr(self, "market_button") else None)
+        self.market_worker.start()
+
+    def market_loaded(self, feed_result, book):
+        self.last_book = book
+        self.prices.extend(t.price for t in feed_result.trades)
+        self.prices = self.prices[-500:]
+        self.chart.set_values(self.prices)
+        self.last_price.setText("Last: " + format(book.last_trade_price, ",f"))
+        self.best_bid.setText("Bid: " + format(book.best_bid, ",f"))
+        self.best_ask.setText("Ask: " + format(book.best_ask, ",f"))
+        self.market_state.setText(
+            "ذخیره SQLite انجام شد؛ %d معامله جدید/مشاهده‌شده | SHA256 %s…"
+            % (feed_result.ingestion.trade_rows, feed_result.ingestion.payload_sha256[:16]))
+
+    def market_failed(self, message):
+        self.market_state.setText("دریافت داده ناموفق: " + message)
+
+    def _dataset_tab(self):
+        page = QWidget()
+        box = QVBoxLayout(page)
+        box.addWidget(QLabel("دانلود صفحه‌ای OHLC تاریخی BTCIRT؛ هر صفحه قبل از درخواست بعدی در SQLite ذخیره می‌شود."))
+        row = QHBoxLayout()
+        self.ds_resolution = QComboBox()
+        self.ds_resolution.addItems(list(RESOLUTIONS.keys()))
+        self.ds_resolution.setCurrentText("60")
+        self.ds_start = QLineEdit(str(int(time.time()) - 30*86400))
+        self.ds_end = QLineEdit(str(int(time.time())))
+        for title, widget in [("Resolution", self.ds_resolution),
+                              ("From Unix seconds", self.ds_start),
+                              ("To Unix seconds", self.ds_end)]:
+            row.addWidget(QLabel(title))
+            row.addWidget(widget)
+        box.addLayout(row)
+        self.ds_button = QPushButton("شروع / ادامه دانلود")
+        self.ds_button.clicked.connect(self.start_dataset)
+        box.addWidget(self.ds_button)
+        self.ds_state = QLabel("دانلودی اجرا نشده است.")
+        box.addWidget(self.ds_state)
+        box.addWidget(QLabel("در صورت قطع اتصال، اجرای مجدد همان بازه از صفحه ذخیره‌شده ادامه می‌دهد. Manifest شکاف‌ها و پوشش مشاهده‌شده را گزارش می‌کند؛ کامل بودن قطعی داده تضمین نمی‌شود."))
+        box.addStretch()
+        return page
+
+    def start_dataset(self):
+        try:
+            start_s, end_s = int(self.ds_start.text()), int(self.ds_end.text())
+            if start_s <= 0 or end_s <= start_s:
+                raise ValueError("بازه زمانی نامعتبر است")
+        except Exception as exc:
+            self.ds_state.setText(str(exc))
+            return
+        if self.dataset_worker is not None and self.dataset_worker.isRunning():
+            return
+        self.ds_button.setEnabled(False)
+        self.ds_state.setText("در حال دریافت؛ هر صفحه ذخیره می‌شود…")
+        self.dataset_worker = DatasetWorker(self.ds_resolution.currentText(), start_s, end_s)
+        self.dataset_worker.succeeded.connect(self.dataset_done)
+        self.dataset_worker.failed.connect(lambda msg: self.ds_state.setText("خطا؛ پیشرفت حفظ شده است: " + msg))
+        self.dataset_worker.finished.connect(lambda: self.ds_button.setEnabled(True))
+        self.dataset_worker.start()
+
+    def dataset_done(self, result):
+        self.ds_state.setText(
+            "صفحه‌های این اجرا: %d | کندل‌ها: %d | صفحه بعدی: %d | دریافت بازه کامل: %s | Manifest: %s | کیفیت: %s"
+            % (result.pages_this_run, result.candles_this_run, result.next_page,
+               "بله" if result.completed else "خیر", result.manifest_id, result.completeness))
+
+    def _research_tab(self):
+        page = QWidget()
+        box = QVBoxLayout(page)
+        box.addWidget(QLabel("Backtest و Walk-Forward روی کندل‌های بسته‌شده ذخیره‌شده در SQLite"))
+        row = QHBoxLayout()
+        self.bt_resolution = QComboBox()
+        self.bt_resolution.addItems(list(RESOLUTIONS.keys()))
+        self.bt_resolution.setCurrentText("60")
+        self.bt_strategy = QComboBox()
+        self.bt_strategy.addItems(["EMA crossover", "RSI", "MACD", "Bollinger", "Breakout"])
+        self.bt_initial = QLineEdit("1000000")
+        self.bt_fee = QLineEdit("10")
+        self.bt_slip = QLineEdit("5")
+        self.bt_qty = QLineEdit("0.0001")
+        for title, widget in [("Resolution", self.bt_resolution), ("Strategy", self.bt_strategy),
+                              ("Virtual IRT", self.bt_initial), ("Fee bps", self.bt_fee),
+                              ("Slippage bps", self.bt_slip), ("BTC quantity", self.bt_qty)]:
+            row.addWidget(QLabel(title))
+            row.addWidget(widget)
+        box.addLayout(row)
+        self.bt_button = QPushButton("اجرای Backtest + Walk-Forward")
+        self.bt_button.clicked.connect(self.start_research)
+        box.addWidget(self.bt_button)
+        self.bt_result = QLabel("نتیجه‌ای اجرا نشده است.")
+        self.bt_result.setWordWrap(True)
+        box.addWidget(self.bt_result)
+        box.addWidget(QLabel("در صورت وجود Gap، Walk-Forward متوقف می‌شود. Manifest با وضعیت observed_partial_stream برای رتبه‌بندی نهایی کافی نیست."))
+        box.addStretch()
+        return page
+
+    def start_research(self):
+        values = [self.bt_initial.text(), self.bt_fee.text(), self.bt_slip.text(), self.bt_qty.text()]
+        try:
+            nums = [Decimal(x) for x in values]
+            if any(not x.is_finite() for x in nums) or nums[0] <= 0 or nums[1] < 0 or nums[2] < 0 or nums[3] <= 0:
+                raise ValueError("پارامتر مالی نامعتبر است")
+        except Exception as exc:
+            self.bt_result.setText(str(exc))
+            return
+        if self.research_worker is not None and self.research_worker.isRunning():
+            return
+        self.bt_button.setEnabled(False)
+        self.bt_result.setText("در حال محاسبه…")
+        self.research_worker = ResearchWorker(
+            self.bt_resolution.currentText(), self.bt_strategy.currentText(), *values)
+        self.research_worker.succeeded.connect(self.research_done)
+        self.research_worker.failed.connect(lambda msg: self.bt_result.setText("تحقیق ناموفق: " + msg))
+        self.research_worker.finished.connect(lambda: self.bt_button.setEnabled(True))
+        self.research_worker.start()
+
+    def research_done(self, result):
+        wf = "ساخته نشد (داده ناکافی)" if result.walk_forward is None else "%d fold" % len(result.walk_forward.folds)
+        self.bt_result.setText(
+            "Strategy: %s | Candles: %d | Fills: %d | Rejected: %d | Return: %.3f%% | Max DD: %.3f%% | WF: %s | Manifest: %s | Gaps: %d"
+            % (result.strategy_name, result.candle_count, len(result.backtest.fills),
+               len(result.backtest.rejections), float(result.backtest.total_return*100),
+               float(result.backtest.max_drawdown*100), wf,
+               result.manifest_completeness, len(result.gaps)))
+
+    def _paper_tab(self):
+        page = QWidget()
+        box = QVBoxLayout(page)
+        box.addWidget(QLabel("Paper Trading — دفتر مجازی مستقل؛ هیچ درخواست سفارش واقعی ارسال نمی‌شود."))
+        self.paper_balance = QLabel("موجودی مجازی: در انتظار قیمت بازار")
+        box.addWidget(self.paper_balance)
+        row = QHBoxLayout()
+        self.paper_side = QComboBox()
+        self.paper_side.addItems(["buy", "sell"])
+        self.paper_qty = QLineEdit("0.0001")
+        row.addWidget(QLabel("Side"))
+        row.addWidget(self.paper_side)
+        row.addWidget(QLabel("BTC quantity"))
+        row.addWidget(self.paper_qty)
+        box.addLayout(row)
+        self.paper_enable = QPushButton("فعال‌سازی Paper (تأیید انسانی)")
+        self.paper_enable.clicked.connect(self.enable_paper)
+        self.paper_order = QPushButton("اجرای Paper با آخرین Order Book")
+        self.paper_order.clicked.connect(self.execute_paper)
+        self.paper_kill = QPushButton("توقف اضطراری")
+        self.paper_kill.clicked.connect(self.kill_paper)
+        box.addWidget(self.paper_enable)
+        box.addWidget(self.paper_order)
+        box.addWidget(self.paper_kill)
+        self.paper_state = QLabel("شروع در وضعیت توقف.")
+        box.addWidget(self.paper_state)
+        box.addWidget(QLabel("ریسک: محدودیت‌های سفارش، موقعیت، Spread و سن Order Book قبل از هر سفارش بررسی می‌شوند. Live همچنان غیرفعال است."))
+        box.addStretch()
+        return page
+
+    def enable_paper(self):
+        answer = QMessageBox.question(self, "فعال‌سازی Paper",
+            "حساب مجازی با موجودی مجازی فعال شود؟ این کار هیچ دسترسی معاملاتی واقعی ایجاد نمی‌کند.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer == QMessageBox.Yes:
+            self.risk.reset(operator_confirmed=True, health_checks_passed=True)
+            self.paper_state.setText("Paper فعال است؛ Live غیرفعال است.")
+
+    def execute_paper(self):
+        if self.last_book is None:
+            self.paper_state.setText("ابتدا در صفحه بازار یک Order Book معتبر دریافت کنید.")
+            return
+        try:
+            fill = self.paper_controller.market_order(
+                self.paper_side.currentText(), self.paper_qty.text(), self.last_book)
+            account = self.paper.account(self.last_book.last_trade_price)
+            self.paper_balance.setText("IRT %.0f | BTC %s | Equity %.0f" %
+                (account.quote_balance, account.base_balance, account.equity_quote))
+            self.paper_state.setText("Paper fill %s %s BTC @ %.0f | Fee %.0f IRT" %
+                (fill.side, fill.quantity, fill.average_price, fill.fee_quote))
+        except (PaperTradingError, RiskRejected, ValueError) as exc:
+            self.paper_state.setText("سفارش رد شد: " + str(exc))
+
+    def kill_paper(self):
+        self.risk.emergency_stop("manual_kill_switch")
+        self.paper_state.setText("توقف اضطراری فعال شد؛ سفارش Paper مسدود است.")
+
+    def _security_tab(self):
+        page = QWidget()
+        box = QVBoxLayout(page)
+        box.addWidget(QLabel("اتصال خصوصی نوبیتکس هنوز فعال نیست."))
+        box.addWidget(QLabel(
+            "ماژول ذخیره امن Windows Credential Manager اضافه شده، اما امضای Ed25519، "
+            "قرارداد دقیق API Key و کلاینت GET-only هنوز نیازمند تطبیق با راهنمای رسمی و تست واقعی است. "
+            "کلید API را فعلاً وارد نکنید و در چت ارسال نکنید."))
+        box.addWidget(QLabel(
+            "Order Manager و Reconciliation حساب واقعی تا زمان تکمیل احراز هویت و آزمون read-only "
+            "غیرفعال می‌مانند. هیچ قابلیت برداشت، انتقال، Margin یا Futures در محصول تعریف نشده است."))
+        box.addStretch()
+        return page
+
+    def closeEvent(self, event):
+        self.timer.stop()
+        self.paper.close()
+        super().closeEvent(event)
+
+
+def main():
+    app = QApplication(sys.argv)
+    window = Workbench()
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
