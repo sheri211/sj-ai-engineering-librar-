@@ -20,7 +20,8 @@ class WorkbenchSmokeTests(unittest.TestCase):
     def test_workbench_has_market_dataset_research_paper_and_security_tabs(self):
         window = Workbench(auto_start_market=False)
         try:
-            self.assertEqual(window.tabs.count(), 5)
+            self.assertEqual(window.tabs.count(), 6)
+            self.assertEqual(window.skill_list.count(), 100)
             self.assertIsNotNone(window.paper_controller)
             self.assertTrue(window.risk.halted)
             self.assertEqual(window.windowTitle(), "SJ Trader — Research Workbench")
