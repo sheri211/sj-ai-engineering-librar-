@@ -16,6 +16,8 @@ class ExecutionPlanTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         payload = json.loads(result.stdout)
         self.assertEqual(payload["permissions"]["requested"], ["read"])
+        self.assertEqual(payload["permissions"]["granted"], [])
+        self.assertEqual(payload["permissions"]["baseline"], ["read"])
         self.assertEqual(payload["permissions"]["approval_required"], [])
 
     def test_write_is_proposed_not_granted(self):
