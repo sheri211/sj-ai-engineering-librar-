@@ -24,3 +24,11 @@ A release report must distinguish tests passed, failed, skipped, and not run. In
 ## Failure modes
 
 Avoid brittle tests tied to implementation details, tests that depend on production data, and mocks that merely restate the implementation rather than verify behavior.
+
+## Purpose
+
+Provide risk-based evidence that software meets its stated acceptance criteria and that regressions are detected.
+
+## Validation
+
+Confirm tests are repeatable, isolated from production data, and cover representative success, boundary, and failure cases. Report passed, failed, skipped, and not-run tests separately.
