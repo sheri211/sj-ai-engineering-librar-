@@ -1,5 +1,5 @@
-"""Executable entry point used by Windows packaging tools."""
-from sj_trader.desktop_app import main
+"""Windows packaged application entry point."""
+from sj_trader.workbench_app import main
 
 if __name__ == "__main__":
     raise SystemExit(main())
