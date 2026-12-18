@@ -1,0 +1,67 @@
+# SJ Trader Skill Coverage Audit
+
+Audit date: 2026-12-18  
+Scope: `domains/crypto-trading/skills/` in this repository.
+
+## Honest status
+
+The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit found **25 authored skill files** after the current expansion. They are all marked `draft`: presence is not the same as source review, behavioral evaluation, implementation, or production readiness.
+
+- Authored skill files: 25
+- Reviewed/validated/stable skills: 0
+- Remaining roadmap slots: 75
+- Live trading authorization: disabled; no skill grants order authority.
+
+## Current skill inventory
+
+| Skill | Coverage |
+|---|---|
+| nobitex-api-contract | Official exchange API contract and safe integration |
+| quant-research-validation | Quant hypothesis and time-series validation |
+| trading-bot-taxonomy | Bot/strategy classification and suitability |
+| order-execution-safety | Order lifecycle safety and duplicate prevention |
+| portfolio-risk-controls | Pre-trade and portfolio risk gates |
+| market-data-quality | Market-data integrity and freshness |
+| strategy-validation | Robustness and performance evidence |
+| secure-exchange-credentials | Windows credential security and least privilege |
+| professional-strategy-research | Strategy families and regime-aware research |
+| market-microstructure | Spread, liquidity, depth and adverse selection |
+| order-book-analysis | Causal order-book features |
+| event-driven-backtesting | Deterministic event-driven simulator |
+| anti-overfitting-validation | Leakage, holdout and multiple-testing controls |
+| execution-cost-modeling | Fees, spread, slippage and partial-fill costs |
+| position-sizing | Bounded spot position sizing |
+| spot-ledger-accounting | Quote/base ledger and fee accounting |
+| order-state-reconciliation | Recovery and exchange/local state reconciliation |
+| paper-trading-operations | Isolated forward simulation |
+| nobitex-rate-limit-resilience | Rate-limit budgets and bounded retry |
+| news-sentiment-governance | News provenance and uncertainty controls |
+| ml-model-governance | Leakage-safe ML and drift governance |
+| windows-desktop-release | Windows packaging, signing and rollback |
+| observability-incident-response | Monitoring, fail-closed incidents and audit |
+| supply-chain-security | Dependency/build/artifact security |
+| configuration-validation | Typed settings and mode isolation |
+
+## Major remaining gaps
+
+The following capabilities are still required before the skill library can be considered comprehensive:
+
+1. **Nobitex private API contract:** endpoint-by-endpoint schemas for profile, balances, open orders, order status, trade history and order placement; verified permissions and Germany-origin connectivity behavior. No undocumented API assumptions.
+2. **WebSocket lifecycle:** documented subscriptions, reconnect, heartbeat, sequence recovery, snapshot reconciliation and REST fallback.
+3. **Order execution algorithms:** limit/market order semantics, post-only behavior if supported, time-in-force, cancel/replace races, queue/market-impact assumptions and exchange-specific precision.
+4. **Risk engine implementation:** explicit approved limits, daily loss timezone, drawdown persistence, concentration, correlated exposure and emergency stop state.
+5. **Final holdout and statistical evidence:** untouched BTCIRT holdout, purged/embargo validation where relevant, multiple-testing correction and uncertainty intervals.
+6. **Regime-conditioned evaluation:** strategy results by trend/range/high-volatility/unknown regimes with sample adequacy and abstention.
+7. **Market intelligence source quality:** official exchange notices, macro/news provenance, event calendar, source conflicts and point-in-time archive. No unsupported 70% prediction claim.
+8. **Security testing:** threat model, local database protection, process isolation, Windows ACLs, update-signature verification, SBOM, secret scanning and incident drills.
+9. **Windows product engineering:** Persian RTL accessibility, localization, settings migration, crash recovery, installer/update lifecycle and signed release.
+10. **Operational acceptance:** long-duration paper soak, clock synchronization, backup/restore drills, reconciliation and independently reviewed live gate.
+
+## Maturity policy
+
+- `draft`: authored, not yet independently reviewed.
+- `reviewed`: source references and implementation scope reviewed.
+- `validated`: acceptance cases and automated tests pass.
+- `stable`: maintained, versioned and used by a production component.
+- A skill must not be promoted merely because a Markdown file exists.
+- Skill validation checks structure and metadata; it does not prove trading performance or safety.
