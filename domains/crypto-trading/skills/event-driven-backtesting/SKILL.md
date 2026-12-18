@@ -24,3 +24,6 @@ Define a causally correct simulator for spot strategies, separating signal gener
 - Scenarios cover partial fills, rejection, insufficient balance, cancel races and process restart.
 - Accounting invariants reconcile starting equity, cash, inventory, fees and marked equity.
 - A backtest must never call exchange endpoints or create real orders.
+
+
+This skill grants no order authority and cannot enable live trading.
