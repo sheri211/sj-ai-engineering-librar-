@@ -122,8 +122,8 @@ def run_backtest(
         raise BacktestError("all candles must be Candle instances")
     if any(b.timestamp_ms <= a.timestamp_ms for a, b in zip(candles, candles[1:])):
         raise BacktestError("candle timestamps must be strictly increasing")
-    if any(b.timestamp_ms - a.timestamp_ms != config.interval_ms for a, b in zip(candles, candles[1:])):
-        raise BacktestError("candle series contains a gap or inconsistent interval")
+    if any(item.timestamp_ms % config.interval_ms for item in candles):
+        raise BacktestError("candle timestamps must align to the configured interval")
     if any(not isinstance(item, BacktestSignal) for item in signals):
         raise BacktestError("all signals must be BacktestSignal instances")
     by_decision = {}
@@ -135,49 +135,50 @@ def run_backtest(
     unknown = set(by_decision) - set(candle_ends)
     if unknown:
         raise BacktestError("every signal must reference the end of an input candle")
+    scheduled = {}
+    rejected = []
+    for decision_time, signal in by_decision.items():
+        index = candle_ends[decision_time]
+        if index + 1 >= len(candles):
+            rejected.append(RejectedSignal(decision_time, "no_next_candle"))
+        elif candles[index + 1].timestamp_ms != decision_time:
+            rejected.append(RejectedSignal(decision_time, "next_candle_gap"))
+        else:
+            scheduled[decision_time] = signal
 
     cash = config.initial_quote_balance
     base = Decimal(0)
     fee_rate = config.fee_bps / Decimal(10000)
     slip_rate = config.slippage_bps / Decimal(10000)
     fills = []
-    rejected = []
     curve = []
     peak = config.initial_quote_balance
     max_drawdown = Decimal(0)
 
-    for index, candle in enumerate(candles):
-        decision_time = candle.timestamp_ms + config.interval_ms
-        signal = by_decision.get(decision_time)
+    for candle in candles:
+        signal = scheduled.get(candle.timestamp_ms)
         if signal is not None:
-            if index + 1 >= len(candles):
-                rejected.append(RejectedSignal(decision_time, "no_next_candle"))
-            else:
-                next_candle = candles[index + 1]
-                if next_candle.timestamp_ms != decision_time:
-                    rejected.append(RejectedSignal(decision_time, "next_candle_gap"))
+            direction = Decimal(1) + slip_rate if signal.side is SignalSide.BUY else Decimal(1) - slip_rate
+            execution_price = candle.open * direction
+            notional = signal.quantity * execution_price
+            fee = notional * fee_rate
+            if signal.side is SignalSide.BUY:
+                required = notional + fee
+                if required > cash:
+                    rejected.append(RejectedSignal(signal.decision_time_ms, "insufficient_quote_balance"))
                 else:
-                    direction = Decimal(1) + slip_rate if signal.side is SignalSide.BUY else Decimal(1) - slip_rate
-                    execution_price = next_candle.open * direction
-                    notional = signal.quantity * execution_price
-                    fee = notional * fee_rate
-                    if signal.side is SignalSide.BUY:
-                        required = notional + fee
-                        if required > cash:
-                            rejected.append(RejectedSignal(decision_time, "insufficient_quote_balance"))
-                        else:
-                            cash -= required
-                            base += signal.quantity
-                            fills.append(BacktestFill(decision_time, next_candle.timestamp_ms,
-                                                       signal.side, signal.quantity, execution_price, fee))
-                    else:
-                        if signal.quantity > base:
-                            rejected.append(RejectedSignal(decision_time, "insufficient_base_quantity"))
-                        else:
-                            cash += notional - fee
-                            base -= signal.quantity
-                            fills.append(BacktestFill(decision_time, next_candle.timestamp_ms,
-                                                       signal.side, signal.quantity, execution_price, fee))
+                    cash -= required
+                    base += signal.quantity
+                    fills.append(BacktestFill(signal.decision_time_ms, candle.timestamp_ms,
+                                               signal.side, signal.quantity, execution_price, fee))
+            else:
+                if signal.quantity > base:
+                    rejected.append(RejectedSignal(signal.decision_time_ms, "insufficient_base_quantity"))
+                else:
+                    cash += notional - fee
+                    base -= signal.quantity
+                    fills.append(BacktestFill(signal.decision_time_ms, candle.timestamp_ms,
+                                               signal.side, signal.quantity, execution_price, fee))
         equity = cash + base * candle.close
         curve.append(EquityPoint(candle.timestamp_ms + config.interval_ms, cash, base, candle.close, equity))
         peak = max(peak, equity)
