@@ -57,8 +57,8 @@ class OrderFlowAgent:
         best_imbalance=(bq-aq)/(bq+aq) if bq+aq else Decimal(0)
         micro=(book.best_ask*bq+book.best_bid*aq)/(bq+aq) if bq+aq else (book.best_bid+book.best_ask)/2
         reasons=[]
-        if imbalance >= self.threshold and depth_imbalance > 0: signal="BUY_PRESSURE"; reasons.append("aggressive_buy_flow_and_bid_depth")
-        elif imbalance <= -self.threshold and depth_imbalance < 0: signal="SELL_PRESSURE"; reasons.append("aggressive_sell_flow_and_ask_depth")
+        if imbalance >= self.threshold and depth_imbalance > 0: signal="BUY_PRESSURE"; reasons.append("buy_side_trade_flow_and_bid_depth")
+        elif imbalance <= -self.threshold and depth_imbalance < 0: signal="SELL_PRESSURE"; reasons.append("sell_side_trade_flow_and_ask_depth")
         else: signal="NEUTRAL"; reasons.append("flow_and_depth_not_aligned")
         if best_imbalance*imbalance < 0: reasons.append("top_level_depth_conflicts_with_trade_flow")
         return OrderFlowReport("BTCIRT",max([book.last_update_ms]+[t.timestamp_ms for t in rows]),
