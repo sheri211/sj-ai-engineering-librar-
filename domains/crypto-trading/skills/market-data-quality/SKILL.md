@@ -1,6 +1,8 @@
 ---
 name: market-data-quality
 description: Ingest, normalize, validate and monitor exchange market data for trading and backtesting.
+version: 1.0.0
+status: draft
 ---
 
 # Market Data Quality
@@ -18,3 +20,12 @@ description: Ingest, normalize, validate and monitor exchange market data for tr
 
 ## Acceptance
 Fixtures cover duplicate trades, missing intervals, clock drift, malformed decimals, symbol changes, reconnect gaps and out-of-order messages.
+
+
+## Purpose
+Protect all strategy decisions and research outputs from malformed, stale, incomplete or misaligned Nobitex market data.
+
+## Validation
+Reject stale/future/out-of-order inputs, malformed Decimal values, conflicting duplicates and unverified candle completeness. Preserve raw provenance and never fabricate missing tradable prices.
+
+This skill grants no order authority and cannot enable live trading.
