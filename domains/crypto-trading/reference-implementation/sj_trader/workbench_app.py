@@ -355,7 +355,9 @@ class Workbench(QMainWindow):
         page = QWidget()
         box = QVBoxLayout(page)
         box.addWidget(QLabel("Paper Trading — دفتر مجازی مستقل؛ هیچ درخواست سفارش واقعی ارسال نمی‌شود."))
-        self.paper_balance = QLabel("موجودی مجازی: در انتظار قیمت بازار")
+        quote_balance, base_balance = self.paper.balances()
+        self.paper_balance = QLabel("موجودی مجازی: %s IRT | %s BTC" %
+                                    (format(quote_balance, ",f"), base_balance))
         box.addWidget(self.paper_balance)
         row = QHBoxLayout()
         self.paper_side = QComboBox()
