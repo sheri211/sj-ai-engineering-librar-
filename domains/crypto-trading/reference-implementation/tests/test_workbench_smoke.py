@@ -24,6 +24,10 @@ class WorkbenchSmokeTests(unittest.TestCase):
             self.assertIsNotNone(window.paper_controller)
             self.assertTrue(window.risk.halted)
             self.assertEqual(window.windowTitle(), "SJ Trader — Research Workbench")
+            self.assertTrue(hasattr(window, "api_public"))
+            self.assertTrue(hasattr(window, "api_private"))
+            self.assertTrue(hasattr(window, "api_test"))
+            self.assertTrue(window.api_private.echoMode() != 0)
         finally:
             window.close()
 
