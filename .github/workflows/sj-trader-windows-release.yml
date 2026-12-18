@@ -27,12 +27,14 @@ jobs:
           Set-ExecutionPolicy -Scope Process Bypass
           & .\domains\crypto-trading\reference-implementation\scripts\build_windows_installer.ps1
       - name: Sign installer when protected certificate secrets are configured
-        if: \${{ secrets.WINDOWS_SIGNING_PFX_BASE64 != '' && secrets.WINDOWS_SIGNING_PFX_PASSWORD != '' }}
+        if: env.HAS_SIGNING_CERT == 'true'
+        env:
+          HAS_SIGNING_CERT: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 != '' && secrets.WINDOWS_SIGNING_PFX_PASSWORD != '' }}
         shell: pwsh
         env:
-          PFX_B64: \${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
-          PFX_PASSWORD: \${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
-          TIMESTAMP_SERVER: \${{ vars.WINDOWS_TIMESTAMP_SERVER }}
+          PFX_B64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          TIMESTAMP_SERVER: ${{ vars.WINDOWS_TIMESTAMP_SERVER }}
         run: |
           $pfx = Join-Path $env:RUNNER_TEMP "sj-trader-signing.pfx"
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_B64))
@@ -48,7 +50,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Authenticode verification failed." }
           Remove-Item -LiteralPath $pfx -Force
       - name: Report unsigned state when no certificate is configured
-        if: \${{ secrets.WINDOWS_SIGNING_PFX_BASE64 == '' || secrets.WINDOWS_SIGNING_PFX_PASSWORD == '' }}
+        if: env.HAS_SIGNING_CERT != 'true'
+        env:
+          HAS_SIGNING_CERT: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 != '' && secrets.WINDOWS_SIGNING_PFX_PASSWORD != '' }}
         run: echo "Installer is unsigned. Configure protected Windows signing secrets before distributing as trusted software."
       - name: Generate SHA-256 manifest
         shell: pwsh
