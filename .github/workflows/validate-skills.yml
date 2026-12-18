@@ -16,7 +16,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Validate skill metadata and required sections
-        shell: python
+        shell: python {0}
         run: |
           import pathlib, re, sys
 
