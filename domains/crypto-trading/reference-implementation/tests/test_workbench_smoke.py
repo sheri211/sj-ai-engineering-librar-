@@ -1,0 +1,32 @@
+import os
+import unittest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+try:
+    from PySide6.QtWidgets import QApplication
+    from sj_trader.workbench_app import Workbench
+except ImportError:
+    QApplication = None
+    Workbench = None
+
+
+@unittest.skipIf(QApplication is None, "PySide6 desktop dependency is not installed")
+class WorkbenchSmokeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_workbench_has_market_dataset_research_paper_and_security_tabs(self):
+        window = Workbench(auto_start_market=False)
+        try:
+            self.assertEqual(window.tabs.count(), 5)
+            self.assertIsNotNone(window.paper_controller)
+            self.assertTrue(window.risk.halted)
+            self.assertEqual(window.windowTitle(), "SJ Trader — Research Workbench")
+        finally:
+            window.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
