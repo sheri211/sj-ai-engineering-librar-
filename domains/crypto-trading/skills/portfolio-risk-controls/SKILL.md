@@ -1,6 +1,8 @@
 ---
 name: portfolio-risk-controls
 description: Specify portfolio-level and order-level risk controls for spot crypto trading systems.
+version: 1.0.0
+status: draft
 ---
 
 # Portfolio Risk Controls
@@ -27,3 +29,15 @@ Any missing critical input means reject, not assume safe. Kill switch blocks new
 
 ## Acceptance
 Tests cover boundary values, fee reserve, locked balance, multiple open orders, partial fills, daily reset timezone and restart persistence.
+
+
+## Purpose
+Reject spot intents that exceed configured capital, exposure, loss, liquidity or operational limits.
+
+## Workflow
+Fail closed when balances, prices, fees, precision, freshness, reconciliation or mode authorization are missing. Keep risk independent from strategy and execution transport.
+
+## Validation
+Boundary and fault tests cover fees, reserved funds, daily loss, drawdown, stale prices and persistent kill-switch state.
+
+This skill grants no order authority and cannot enable live trading.
