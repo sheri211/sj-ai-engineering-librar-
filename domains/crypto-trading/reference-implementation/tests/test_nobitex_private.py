@@ -1,0 +1,43 @@
+import json, unittest
+from urllib.parse import urlsplit
+from sj_trader.nobitex_private import NobitexReadOnlyClient, NobitexAPIError
+
+class ReadOnlyClientTests(unittest.TestCase):
+    def setUp(self):
+        self.calls=[]
+        def transport(req, timeout):
+            self.calls.append(req)
+            path=urlsplit(req.full_url).path
+            data={
+                "/users/profile":{"status":"ok","profile":{"username":"test"}},
+                "/users/wallets/list":{"status":"ok","wallets":[{"currency":"rls","balance":"100","blockedBalance":"0"}]},
+                "/market/orders/list":{"status":"ok","orders":[{"id":1,"type":"buy","status":"Active","srcCurrency":"btc","dstCurrency":"rls","amount":"0.1","matchedAmount":"0","fee":"0","tradeType":"Spot"}]},
+                "/market/trades/list":{"status":"ok","trades":[{"id":2,"srcCurrency":"btc","dstCurrency":"rls","amount":"0.01"}]},
+            }[path]
+            return 200, json.dumps(data).encode()
+        self.client=NobitexReadOnlyClient("cHVibGlj", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", transport=transport)
+    def test_account_snapshot_reads_four_allowlisted_routes(self):
+        snap=self.client.account_snapshot()
+        self.assertEqual(snap.profile["username"],"test")
+        self.assertEqual(len(snap.wallets),1)
+        self.assertEqual(len(snap.open_orders),1)
+        self.assertEqual(len(snap.recent_trades),1)
+        self.assertEqual(len(self.calls),4)
+        self.assertTrue(all(c.method=="GET" for c in self.calls))
+        self.assertTrue(all(c.full_url.startswith("https://apiv2.nobitex.ir/") for c in self.calls))
+        self.assertTrue(all("Nobitex-Key" in c.headers and "Nobitex-Signature" in c.headers for c in self.calls))
+    def test_rejects_non_spot_and_non_btcirt_orders(self):
+        self.client.transport=lambda req, timeout:(200,json.dumps({"status":"ok","orders":[
+            {"id":1,"srcCurrency":"btc","dstCurrency":"rls","tradeType":"Margin"},
+            {"id":2,"srcCurrency":"eth","dstCurrency":"rls","tradeType":"Spot"}]}).encode())
+        self.assertEqual(self.client.open_orders(),())
+    def test_never_allows_mutating_route(self):
+        with self.assertRaises(NobitexAPIError):
+            self.client._get("/market/orders/add",{})
+    def test_rejects_bad_response(self):
+        self.client.transport=lambda req, timeout:(200,b'{"status":"failed","code":"bad"}')
+        with self.assertRaises(NobitexAPIError):
+            self.client.profile()
+
+if __name__=="__main__":
+    unittest.main()
