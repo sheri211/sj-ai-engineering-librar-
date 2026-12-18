@@ -2,6 +2,9 @@
 
 All skills currently in this catalog are drafts unless their metadata explicitly states otherwise. Read the relevant skill before using it, and verify version-sensitive claims against current authoritative sources.
 
+## Product delivery
+- [Autonomous product engineering](autonomous-product-engineering/SKILL.md)
+
 ## Engineering foundations
 - [Software architecture](software-architecture/SKILL.md)
 - [TypeScript engineering](typescript-engineering/SKILL.md)
@@ -28,6 +31,8 @@ All skills currently in this catalog are drafts unless their metadata explicitly
 
 ## Operating documents
 - [Agent routing](../docs/agent-routing.md)
+- [Controlled autonomy policy](../docs/controlled-autonomy.md)
+- [Cross-platform delivery matrix](../docs/platform-delivery-matrix.md)
 - [Source provenance and licensing](../docs/source-provenance.md)
 - [Skill evaluation protocol](../docs/skill-evaluation.md)
 
