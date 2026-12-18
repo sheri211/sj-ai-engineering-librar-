@@ -11,7 +11,11 @@ A curated knowledge and workflow library for engineering agents and developers. 
 - `scripts/route_skills.py`: deterministic routing with exclusions and clarification behavior.
 - `scripts/validate_skills.py`: metadata and internal-link checks.
 - `scripts/security_scan.py`: basic secret-pattern guardrail.
-- `tests/`: routing and skill-quality acceptance tests.
+- `catalog/skills.json`: machine-readable skill catalog and lifecycle policy.
+- `projects/registry.json`: explicit SJ project context; unknown repositories/stacks remain unset.
+- `schemas/task-context.schema.json`: task input contract.
+- `scripts/build_execution_plan.py`: non-executing task planner with read-only defaults and approval gates.
+- `tests/`: routing, skill-quality, security, and execution-plan acceptance tests.
 - `.github/workflows/`: automated validation and security checks.
 - `.github/dependabot.yml`: weekly GitHub Actions dependency update proposals.
 
@@ -21,6 +25,8 @@ python scripts/validate_skills.py
 python -m unittest discover -s tests -v
 python scripts/security_scan.py
 python scripts/route_skills.py --task "Build a React form with async validation" --json
+python scripts/build_execution_plan.py --task "Create a React form with validation" --json
+python scripts/build_execution_plan.py --task "Update SJ Building tenant invoice workflow" --project sj-building --actions read,write --json
 ```
 Python 3.10+ is recommended. Scripts use only the Python standard library.
 
@@ -32,3 +38,6 @@ Use the [source registry](sources/official-sources.json) and [provenance policy]
 
 ## Contributing
 See [CONTRIBUTING.md](CONTRIBUTING.md), [security controls](docs/security-controls.md), and [skill evaluation cases](docs/skill-evaluation-cases.md).
+
+## Runtime safety boundary
+See [runtime execution contract](docs/runtime-execution.md). The task planner only produces a reviewable plan; it never executes tools or changes repositories. Read is the default permission, while writes and external actions require task-scoped approval. Destructive actions require separate confirmation.
