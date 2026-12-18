@@ -22,6 +22,11 @@ from sj_trader.research_runner import run_research
 from sj_trader.paper import PaperTradingEngine, PaperTradingError
 from sj_trader.paper_controller import PaperExecutionController
 from sj_trader.risk import RiskGuard, RiskRejected
+from sj_trader.windows_credentials import save_api_key, load_api_key, delete_api_key, CredentialStoreError
+from sj_trader.nobitex_private import NobitexReadOnlyClient
+from sj_trader.order_manager import OrderManager
+from sj_trader.reconciliation import OrderSnapshot
+
 
 
 def app_dir() -> Path:
@@ -141,6 +146,23 @@ class ResearchWorker(QThread):
                 store.close()
 
 
+class AccountWorker(QThread):
+    succeeded = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, public_key, private_key):
+        super().__init__()
+        self.public_key, self.private_key = public_key, private_key
+
+    def run(self):
+        try:
+            self.succeeded.emit(NobitexReadOnlyClient(
+                self.public_key, self.private_key, timeout=12
+            ).account_snapshot())
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
 class Workbench(QMainWindow):
     def __init__(self, *, auto_start_market=True):
         super().__init__()
@@ -165,6 +187,8 @@ class Workbench(QMainWindow):
         self.market_worker = None
         self.dataset_worker = None
         self.research_worker = None
+        self.account_worker = None
+        self.order_manager = OrderManager(app_dir() / "observed-orders.sqlite3")
         self.prices = []
         self.risk = RiskGuard()
         self.paper = PaperTradingEngine(app_dir() / "paper-account.sqlite3",
@@ -428,20 +452,127 @@ class Workbench(QMainWindow):
     def _security_tab(self):
         page = QWidget()
         box = QVBoxLayout(page)
-        box.addWidget(QLabel("اتصال خصوصی نوبیتکس هنوز فعال نیست."))
+        box.addWidget(QLabel("اتصال خصوصی نوبیتکس — فقط خواندنی / بدون سفارش‌گذاری"))
+        box.addWidget(QLabel("Public API Key"))
+        self.api_public = QLineEdit()
+        self.api_public.setPlaceholderText("کلید عمومی API")
+        box.addWidget(self.api_public)
+        box.addWidget(QLabel("Private API Key / Secret"))
+        self.api_private = QLineEdit()
+        self.api_private.setEchoMode(QLineEdit.Password)
+        self.api_private.setPlaceholderText("کلید خصوصی؛ فقط در همین رایانه وارد شود")
+        box.addWidget(self.api_private)
+        row = QHBoxLayout()
+        self.api_save = QPushButton("ذخیره امن در Windows Credential Manager")
+        self.api_test = QPushButton("ذخیره و آزمایش اتصال فقط‌خواندنی")
+        self.api_delete = QPushButton("حذف کلید ذخیره‌شده")
+        row.addWidget(self.api_save)
+        row.addWidget(self.api_test)
+        row.addWidget(self.api_delete)
+        box.addLayout(row)
+        self.api_state = QLabel("وضعیت: هنوز متصل نشده است.")
+        self.api_state.setWordWrap(True)
+        box.addWidget(self.api_state)
+        self.api_summary = QLabel("پروفایل / موجودی / سفارش‌های باز / معاملات اخیر پس از اتصال نمایش داده می‌شوند.")
+        self.api_summary.setWordWrap(True)
+        box.addWidget(self.api_summary)
+        self.api_save.clicked.connect(self.save_credentials)
+        self.api_test.clicked.connect(self.test_private_api)
+        self.api_delete.clicked.connect(self.delete_credentials)
+        try:
+            saved = load_api_key()
+            if saved:
+                self.api_public.setText(saved[0])
+                self.api_state.setText("کلید ذخیره‌شده در Windows Credential Manager پیدا شد؛ Secret نمایش داده نمی‌شود.")
+        except CredentialStoreError as exc:
+            self.api_state.setText("Credential Manager در دسترس نیست: " + str(exc))
         box.addWidget(QLabel(
-            "ماژول ذخیره امن Windows Credential Manager اضافه شده، اما امضای Ed25519، "
-            "قرارداد دقیق API Key و کلاینت GET-only هنوز نیازمند تطبیق با راهنمای رسمی و تست واقعی است. "
-            "کلید API را فعلاً وارد نکنید و در چت ارسال نکنید."))
-        box.addWidget(QLabel(
-            "Order Manager و Reconciliation حساب واقعی تا زمان تکمیل احراز هویت و آزمون read-only "
-            "غیرفعال می‌مانند. هیچ قابلیت برداشت، انتقال، Margin یا Futures در محصول تعریف نشده است."))
+            "این کلاینت فقط چهار مسیر GET را می‌پذیرد: profile، wallets/list، "
+            "orders/list و trades/list. هیچ endpoint ثبت، لغو، برداشت یا انتقال ندارد. "
+            "برای API Key فقط مجوز READ بده. محدودیت IP را مطابق پنل نوبیتکس تنظیم کن."))
         box.addStretch()
         return page
 
+    def save_credentials(self):
+        try:
+            save_api_key(self.api_public.text().strip(), self.api_private.text().strip())
+            self.api_private.clear()
+            self.api_state.setText("کلیدها در Windows Credential Manager ذخیره شدند؛ Secret از فرم پاک شد.")
+        except Exception as exc:
+            self.api_state.setText("ذخیره ناموفق: " + str(exc))
+
+    def test_private_api(self):
+        if self.account_worker is not None and self.account_worker.isRunning():
+            return
+        public_key, private_key = self.api_public.text().strip(), self.api_private.text().strip()
+        if not public_key or not private_key:
+            try:
+                stored = load_api_key()
+            except Exception as exc:
+                self.api_state.setText("خواندن Credential Manager ناموفق: " + str(exc))
+                return
+            if not stored:
+                self.api_state.setText("ابتدا هر دو کلید را وارد کن.")
+                return
+            public_key, private_key = stored
+        else:
+            try:
+                save_api_key(public_key, private_key)
+            except Exception as exc:
+                self.api_state.setText("ذخیره امن ناموفق؛ اتصال انجام نشد: " + str(exc))
+                return
+            self.api_private.clear()
+        self.api_test.setEnabled(False)
+        self.api_state.setText("در حال دریافت پروفایل، موجودی، سفارش‌ها و معاملات؛ فقط‌خواندنی…")
+        self.account_worker = AccountWorker(public_key, private_key)
+        self.account_worker.succeeded.connect(self.account_loaded)
+        self.account_worker.failed.connect(self.account_failed)
+        self.account_worker.finished.connect(lambda: self.api_test.setEnabled(True))
+        self.account_worker.start()
+
+    def account_loaded(self, snapshot):
+        observed = 0
+        try:
+            for raw in snapshot.open_orders:
+                order = OrderSnapshot(
+                    str(raw.get("id")), raw.get("clientOrderId"), "BTCIRT",
+                    str(raw.get("type", "")).lower(), str(raw.get("status", "")),
+                    Decimal(str(raw.get("amount", "0"))),
+                    Decimal(str(raw.get("matchedAmount", "0"))),
+                    Decimal(str(raw.get("fee", "0"))))
+                self.order_manager.apply_remote_snapshot(order, observed_at_ms=snapshot.observed_at_ms)
+                observed += 1
+        except Exception as exc:
+            self.risk.emergency_stop("private_snapshot_validation_failed")
+            self.api_state.setText("Snapshot نامعتبر؛ توقف اضطراری فعال شد: " + str(exc))
+            return
+        wallet_lines = []
+        for wallet in snapshot.wallets:
+            currency = str(wallet.get("currency", "")).upper()
+            if currency in {"BTC", "RLS", "IRT"}:
+                wallet_lines.append(
+                    f"{currency}: آزاد {wallet.get('balance', '0')} | مسدود {wallet.get('blockedBalance', '0')}")
+        username = str(snapshot.profile.get("username", "—"))
+        self.api_state.setText("اتصال موفق؛ چهار endpoint فقط‌خواندنی پاسخ معتبر دادند. هیچ سفارشی ارسال نشده است.")
+        self.api_summary.setText(
+            f"حساب: {username}\n" + "\n".join(wallet_lines) +
+            f"\nسفارش باز BTC/IRT: {observed}\nمعاملات اخیر BTC/IRT: {len(snapshot.recent_trades)}")
+
+    def account_failed(self, message):
+        self.api_state.setText("اتصال ناموفق؛ سفارش‌گذاری همچنان غیرفعال است. خطا: " + message)
+
+    def delete_credentials(self):
+        try:
+            delete_api_key()
+            self.api_public.clear()
+            self.api_private.clear()
+            self.api_state.setText("Credential ذخیره‌شده حذف شد.")
+        except Exception as exc:
+            self.api_state.setText("حذف ناموفق: " + str(exc))
+
     def closeEvent(self, event):
         self.timer.stop()
-        for worker in (self.market_worker, self.dataset_worker, self.research_worker):
+        for worker in (self.market_worker, self.dataset_worker, self.research_worker, self.account_worker):
             if worker is not None and worker.isRunning():
                 worker.wait(30000)
                 if worker.isRunning():
