@@ -55,3 +55,6 @@ The reference implementation is scoped to **Nobitex BTCIRT spot**:
 See [Nobitex candle pipeline](docs/nobitex-candle-data-pipeline.md), [technical indicators contract](docs/technical-indicators-engine.md), and [market intelligence requirements](docs/market-intelligence-and-forecasting.md).
 
 This code has been committed and read-back verified. Read-back verification is not the same as executing the test suite. Do not treat the indicator or candle modules as production-ready until tests are executed in a clean Windows/Python environment and data continuity, gaps, rate limits and exchange payload behavior are validated.
+
+- SQLite local market store for Nobitex raw public payloads, normalized trades, OHLCV candles, ingestion runs and data-gap records. See [Nobitex local market store](docs/nobitex-local-market-store.md).
+- Exact response replay is idempotent; overlapping recent-trade windows are not falsely deduplicated because the current parsed contract has no stable trade ID.
