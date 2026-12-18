@@ -15,5 +15,5 @@ if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
 & $Python -m pip install -e ".[desktop]"
 if ($LASTEXITCODE -ne 0) { throw "SJ Trader desktop dependencies installation failed." }
 
-& $Python -m sj_trader.desktop_app
+& $Python -m sj_trader.workbench_app
 if ($LASTEXITCODE -ne 0) { throw "SJ Trader desktop application exited with an error." }
