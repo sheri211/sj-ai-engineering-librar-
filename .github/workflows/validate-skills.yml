@@ -15,53 +15,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate skill metadata and required sections
-        shell: python {0}
-        run: |
-          import pathlib, re, sys
-
-          root = pathlib.Path("skills")
-          files = sorted(root.glob("*/SKILL.md"))
-          if not files:
-              print("No skills found.")
-              sys.exit(1)
-
-          errors = []
-          names = set()
-          required_sections = ["purpose", "workflow", "validation"]
-          for path in files:
-              text = path.read_text(encoding="utf-8")
-              if not text.startswith("---\n"):
-                  errors.append(f"{path}: missing YAML frontmatter")
-                  continue
-              parts = text.split("---", 2)
-              if len(parts) < 3:
-                  errors.append(f"{path}: malformed frontmatter")
-                  continue
-              meta = {}
-              for line in parts[1].splitlines():
-                  if ":" in line:
-                      key, value = line.split(":", 1)
-                      meta[key.strip()] = value.strip()
-              for key in ("name", "description", "version", "status"):
-                  if not meta.get(key):
-                      errors.append(f"{path}: missing {key}")
-              name = meta.get("name", "")
-              if name and not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
-                  errors.append(f"{path}: invalid skill name {name!r}")
-              if name in names:
-                  errors.append(f"{path}: duplicate skill name {name!r}")
-              names.add(name)
-              if meta.get("version") and not re.fullmatch(r"\d+\.\d+\.\d+", meta["version"]):
-                  errors.append(f"{path}: version must be semver")
-              if meta.get("status") not in {"draft", "reviewed", "validated", "stable", "deprecated"}:
-                  errors.append(f"{path}: invalid status")
-              body = parts[2].lower()
-              for heading in required_sections:
-                  if not re.search(r"^#+\s+.*" + re.escape(heading) + r".*$", body, re.M):
-                      errors.append(f"{path}: missing section containing {heading!r}")
-
-          if errors:
-              print("\n".join(errors))
-              sys.exit(1)
-          print(f"Validated {len(files)} skill files.")
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate skill metadata, sections, and local links
+        run: python scripts/validate_skills.py
