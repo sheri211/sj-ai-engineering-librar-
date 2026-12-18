@@ -1,6 +1,6 @@
 """Paper-only controller that gates every simulated order through RiskGuard."""
 from __future__ import annotations
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from .paper import PaperTradingEngine
 from .risk import RiskGuard, RiskRejected
 
@@ -12,7 +12,12 @@ class PaperExecutionController:
 
     def market_order(self, side, quantity, book, *, daily_pnl_quote=None,
                      client_id=None, now_ms=None):
-        qty = Decimal(str(quantity))
+        try:
+            qty = Decimal(str(quantity))
+        except (InvalidOperation, ValueError, TypeError) as exc:
+            raise PaperTradingError("quantity is invalid") from exc
+        if not qty.is_finite() or qty <= 0:
+            raise PaperTradingError("quantity must be finite and positive")
         now = int(__import__("time").time()*1000) if now_ms is None else now_ms
         age = now - book.last_update_ms
         account = self.engine.account(book.last_trade_price)
