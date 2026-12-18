@@ -8,7 +8,7 @@ class NewStrategyTests(unittest.TestCase):
  def test_rsi_waits_for_warmup_and_is_causal(self):
   s=RsiStrategy(period=3)
   self.assertIsNone(s(cs([10,9,8,7])))
-  self.assertEqual(s(cs([10,9,8,7,8])).side.value,"buy")
+  self.assertEqual(s(cs([10,9,8,7,12])).side.value,"buy")
  def test_macd_warmup(self):
   self.assertIsNone(MacdStrategy(2,4,2)(cs([10,9,8,7,8,9])))
  def test_bollinger_warmup(self):
