@@ -62,3 +62,8 @@ This code has been committed and read-back verified. Read-back verification is n
 - Read-only BTCIRT recent-trades collector with conservative local polling interval, raw-payload retention and ingestion-run tracking. See [Nobitex collector contract and limits](docs/nobitex-collector.md).
 
 - Conservative market-data quality checks for stale/future/out-of-order trade rows, duplicate candidates, candle alignment and timestamp gaps. These checks report anomalies without deleting trades or inventing missing candles. See [Nobitex data quality](docs/nobitex-data-quality.md).
+
+
+## Historical dataset manifests
+
+The reference implementation includes a provenance-aware BTCIRT dataset manifest with observed candle coverage, missing-slot ranges and a deterministic SHA-256 dataset hash. It explicitly labels polled recent-trade data as an observed partial stream: [Historical dataset design](docs/nobitex-historical-dataset.md).
