@@ -80,11 +80,11 @@ from the reference implementation directory:
 
 ```powershell
 python -m pip install -e .
-python scripts/backfill_nobitex_btcirt.py --from <UNIX_SECONDS_START> --to <UNIX_SECONDS_END> --resolution 5 --database data/nobitex_market.sqlite3
-python scripts/run_ml_btcirt_experiment.py --database data/nobitex_market.sqlite3 --resolution 5 --folds 5 --min-train-candles 350 --test-block-candles 100 --horizon 3 --output reports/btcirt-ml-walk-forward.json
+python scripts/backfill_nobitex_btcirt.py --from <UNIX_SECONDS_START> --to <UNIX_SECONDS_END> --resolution 5 --max-pages 300 --database data/nobitex_market.sqlite3
+python scripts/run_ml_btcirt_experiment.py --database data/nobitex_market.sqlite3 --resolution 5 --folds 5 --min-train-candles 350 --test-block-candles 1728 --horizon 3 --epochs 80 --output reports/btcirt-ml-walk-forward.json
 ```
 
-The experiment runner never downloads data itself and never executes Paper/Live
+At 5-minute resolution, 1,728 candles represent six days; five sequential outer test blocks therefore cover about 30 days of out-of-sample observations. The runner reports the exact out-of-sample duration and distinct rule-based regimes observed in that test period. The experiment runner never downloads data itself and never executes Paper/Live
 orders. A return code of 2 means the research eligibility checks did not pass.
 The current data manifest can legitimately say observed_partial_stream; this must
 not be described as complete exchange history. For a meaningful long experiment,
