@@ -33,6 +33,12 @@ class MLForecasterTests(unittest.TestCase):
         self.assertGreaterEqual(report.balanced_accuracy,0.0)
         self.assertLessEqual(report.multiclass_brier,2.0)
 
+    def test_training_sample_cap_is_deterministic_and_respected(self):
+        candles=synthetic()
+        report=train_chronological_model(candles,interval_ms=60000,epochs=20,max_training_samples=300)
+        self.assertEqual(report.train_samples,300)
+        self.assertEqual(report.dataset_sha256,train_chronological_model(candles,interval_ms=60000,epochs=20,max_training_samples=300).dataset_sha256)
+
     def test_rejects_gapped_history(self):
         candles=list(synthetic(400))
         last=candles[200]
