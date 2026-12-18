@@ -9,6 +9,12 @@ description = "Nobitex BTCIRT spot market-data and research components for SJ Tr
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+desktop = ["PySide6>=6.7,<7"]
+
+[project.scripts]
+sj-trader = "sj_trader.desktop_app:main"
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["sj_trader*"]
