@@ -25,3 +25,11 @@ No known exposed secrets, no unreviewed critical dependency issue, no unrestrict
 ## Safety
 
 Do not run destructive security tests against systems without authorization. Never publish exploit details or real credentials in this repository.
+
+## Purpose
+
+Reduce application risk through threat-aware design, least privilege, secure data handling, and verifiable release controls.
+
+## Validation
+
+Review access-control tests, dependency findings, secret scanning, logging behavior, and documented residual risks before release.
