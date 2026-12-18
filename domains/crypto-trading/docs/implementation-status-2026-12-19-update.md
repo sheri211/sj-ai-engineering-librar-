@@ -62,7 +62,7 @@ This status reflects code committed after the initial desktop shell. A successfu
 
 - Reference suite at commit 814d7852c6aaf5b8b593174a5ac9a816e4223f85 completed successfully across Windows and Ubuntu, Python 3.11 and 3.12.
 - The functional workbench smoke test is included in the Qt desktop CI job from commit 30c820250c69d2946423878ef307bcf2c4f823b3; all jobs in that run completed successfully.
-- New order/reconciliation tests are running in later commits; their results must be checked before release.
+- Order Manager and reconciliation reference tests completed successfully in CI at commit 1cce982aaf38f6eef4cc7913df092ec86796a00e. The later UI request-throttle and worker-shutdown changes are covered by the still-running CI run at the time of this update.
 
 ## Remaining release blockers
 
