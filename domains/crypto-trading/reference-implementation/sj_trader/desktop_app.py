@@ -269,15 +269,18 @@ class MainWindow(QMainWindow):
 
     def _market_loaded(self, book: OrderBook) -> None:
         age_ms = int(time.time() * 1000) - book.last_update_ms
+        updated = datetime.fromtimestamp(book.last_update_ms / 1000, tz=timezone.utc)
+        self.market_value_labels["updated"].setText(updated.strftime("%Y-%m-%d %H:%M:%S"))
+        if age_ms < -5000:
+            for key in ("last", "bid", "ask", "spread"):
+                self.market_value_labels[key].setText("نامعتبر")
+            self.market_status.setText("زمان داده در آینده است؛ قیمت‌ها برای تصمیم‌گیری معتبر نیستند.")
+            return
         self.market_value_labels["last"].setText(format(book.last_trade_price, ",f"))
         self.market_value_labels["bid"].setText(format(book.best_bid, ",f"))
         self.market_value_labels["ask"].setText(format(book.best_ask, ",f"))
         self.market_value_labels["spread"].setText(f"{book.spread_bps:.2f}")
-        updated = datetime.fromtimestamp(book.last_update_ms / 1000, tz=timezone.utc)
-        self.market_value_labels["updated"].setText(updated.strftime("%Y-%m-%d %H:%M:%S"))
-        if age_ms < -5000:
-            state = "زمان داده در آینده است؛ داده برای تصمیم‌گیری نامعتبر است."
-        elif age_ms > 15000:
+        if age_ms > 15000:
             state = f"هشدار: داده کهنه است؛ سن داده {age_ms / 1000:.1f} ثانیه."
         else:
             state = f"داده عمومی دریافت شد؛ سن داده {max(0, age_ms) / 1000:.1f} ثانیه."
