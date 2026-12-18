@@ -31,10 +31,10 @@ unlabelled predictions must not be counted as correct or incorrect.
 
 ## 3. Order Flow Agent
 
-`order_flow_agent.py` computes aggressive buy/sell volume imbalance, trade VWAP,
+`order_flow_agent.py` computes buy/sell-side-labelled trade volume imbalance, trade VWAP,
 top-of-book and multi-level depth imbalance, microprice and spread. It rejects
 stale/future books and stale/future trades. A BUY_PRESSURE/SELL_PRESSURE result is
-an observation, not an instruction. Trade-side semantics must match Nobitex public
+an observation, not an instruction. Whether the public trade-side label represents the aggressor or maker side must be checked against Nobitex public
 trade documentation and should be re-verified against raw payloads before promotion.
 No true VPIN/toxicity estimate is claimed.
 
