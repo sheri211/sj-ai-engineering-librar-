@@ -23,7 +23,7 @@ def main():
     parser.add_argument("--folds",type=int,default=5)
     parser.add_argument("--horizon",type=int,default=3)
     parser.add_argument("--edge-bps",type=float,default=12.0)
-    parser.add_argument("--epochs",type=int,default=250)
+    parser.add_argument("--epochs",type=int,default=80)
     parser.add_argument("--output",default="reports/btcirt-ml-walk-forward.json")
     args=parser.parse_args()
     interval=RESOLUTIONS[args.resolution]
