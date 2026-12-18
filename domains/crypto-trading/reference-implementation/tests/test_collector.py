@@ -1,9 +1,23 @@
 import unittest
 from sj_trader.collector import NobitexTradeCollector
-from sj_trader.market_data import NobitexPublicMarketData
+from sj_trader.market_data import NobitexPublicMarketData, MarketDataRateLimitError
 from sj_trader.storage import NobitexMarketStore
 
 RAW=b'{"status":"ok","trades":[{"time":1766000000000,"price":"100","volume":"0.01","type":"buy"}]}'
+
+class _StopAfterWait:
+    def __init__(self):
+        self.waits=[]
+        self.stopped=False
+    def is_set(self):
+        return self.stopped
+    def set(self):
+        self.stopped=True
+    def wait(self, seconds):
+        self.waits.append(seconds)
+        self.stopped=True
+        return True
+
 
 class CollectorTests(unittest.TestCase):
     def setUp(self):
@@ -37,6 +51,42 @@ class CollectorTests(unittest.TestCase):
     def test_rejects_too_fast_polling_configuration(self):
         with self.assertRaises(ValueError):
             NobitexTradeCollector(self.client,self.store,poll_interval_seconds=1.0)
+    def test_rate_limit_waits_for_server_backoff_without_exponential_retry(self):
+        rate_limited_client=NobitexPublicMarketData(
+            transport=lambda url,timeout: (_ for _ in ()).throw(
+                MarketDataRateLimitError(
+                    "429",backoff_seconds=17,response_body=b'{"backOff":17}'
+                )
+            )
+        )
+        collector=NobitexTradeCollector(
+            rate_limited_client,self.store,poll_interval_seconds=2.5,
+            clock=lambda: 1766000000.0,
+            monotonic=lambda: 10.0,
+        )
+        stopper=_StopAfterWait()
+        collector._stop=stopper
+        collector.run_forever()
+        self.assertEqual(stopper.waits,[17.0])
+
+    def test_malformed_rate_limit_uses_conservative_fallback(self):
+        rate_limited_client=NobitexPublicMarketData(
+            transport=lambda url,timeout: (_ for _ in ()).throw(
+                MarketDataRateLimitError(
+                    "429",backoff_seconds=None,response_body=b"bad"
+                )
+            )
+        )
+        collector=NobitexTradeCollector(
+            rate_limited_client,self.store,poll_interval_seconds=2.5,
+            clock=lambda: 1766000000.0,
+            monotonic=lambda: 10.0,
+        )
+        stopper=_StopAfterWait()
+        collector._stop=stopper
+        collector.run_forever()
+        self.assertEqual(stopper.waits,[30.0])
+
     def test_rejects_non_initial_market(self):
         with self.assertRaises(ValueError):
             NobitexTradeCollector(self.client,self.store,symbol="ETHIRT")
