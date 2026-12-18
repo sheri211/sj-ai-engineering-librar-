@@ -7,7 +7,9 @@ expose live order actions.
 from __future__ import annotations
 
 import sys
-from PySide6.QtCore import Qt
+import time
+from datetime import datetime, timezone
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
@@ -16,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from sj_trader.skill_registry import SkillCatalogError, load_skill_catalog, read_skill
+from sj_trader.market_data import NobitexPublicMarketData, OrderBook
 
 
 DARK_STYLE = """
@@ -66,6 +69,18 @@ def _notice(title: str, detail: str) -> QFrame:
     layout.addWidget(_label(title))
     layout.addWidget(_label(detail, "Muted"))
     return frame
+
+
+class MarketRefreshWorker(QThread):
+    succeeded = Signal(object)
+    failed = Signal(str)
+
+    def run(self) -> None:
+        try:
+            book = NobitexPublicMarketData(timeout=8.0).order_book("BTCIRT")
+            self.succeeded.emit(book)
+        except Exception as exc:
+            self.failed.emit(str(exc))
 
 
 class MainWindow(QMainWindow):
@@ -142,11 +157,7 @@ class MainWindow(QMainWindow):
     def _create_pages(self) -> dict[str, QWidget]:
         return {
             "overview": self._overview_page(),
-            "market": self._status_page("وضعیت بازار", "اتصال عمومی نوبیتکس در این پوسته دسکتاپ هنوز راه‌اندازی نشده است.", [
-                ("قیمت BTCIRT", "داده موجود نیست", "تا دریافت داده معتبر، قیمت نمایش داده نمی‌شود."),
-                ("Order Book", "متصل نیست", "عمق بازار و زمان آخرین به‌روزرسانی در دسترس نیست."),
-                ("داده تاریخی", "نیازمند دریافت", "برای تحقیق باید دیتاست محلی و manifest بررسی شود."),
-            ]),
+            "market": self._market_page(),
             "strategies": self._status_page("استراتژی‌ها", "موتور مرجع تحقیق شامل اندیکاتورها و استراتژی‌های قابل آزمون است؛ هیچ سیگنالی به‌تنهایی سفارش ایجاد نمی‌کند.", [
                 ("اندیکاتورها", "SMA • EMA • RSI • MACD", "محاسبات مرجع؛ نیازمند داده معتبر و کافی."),
                 ("ابزارهای تحقیق", "Bollinger • Breakout", "ارزیابی فقط با هزینه و داده خارج از نمونه."),
@@ -205,6 +216,75 @@ class MainWindow(QMainWindow):
             layout.addWidget(_card(*item))
         layout.addStretch(1)
         return page
+
+
+    def _market_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(16)
+        layout.addWidget(_label("بازار BTCIRT", "PageTitle"))
+        layout.addWidget(_label("دریافت دستی داده عمومی و فقط‌خواندنی از نوبیتکس؛ بدون کلید API و بدون امکان سفارش‌گذاری.", "Muted"))
+        self.market_status = _label("وضعیت: هنوز داده‌ای دریافت نشده است", "Muted")
+        layout.addWidget(self.market_status)
+        self.market_refresh_button = QPushButton("دریافت آخرین Order Book")
+        self.market_refresh_button.clicked.connect(self._refresh_market)
+        layout.addWidget(self.market_refresh_button)
+        metrics = [
+            ("last", "آخرین معامله", "IRT"),
+            ("bid", "بهترین خرید", "IRT"),
+            ("ask", "بهترین فروش", "IRT"),
+            ("spread", "فاصله خرید/فروش", "basis points"),
+            ("updated", "زمان آخرین به‌روزرسانی", "UTC"),
+        ]
+        self.market_value_labels = {}
+        row = QHBoxLayout()
+        for key, title, unit in metrics:
+            frame = QFrame()
+            frame.setObjectName("Card")
+            box = QVBoxLayout(frame)
+            box.setContentsMargins(14, 14, 14, 14)
+            box.addWidget(_label(title, "CardTitle"))
+            value = _label("—", "CardValue")
+            value.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            box.addWidget(value)
+            box.addWidget(_label(unit, "Muted"))
+            self.market_value_labels[key] = value
+            row.addWidget(frame, 1)
+        layout.addLayout(row)
+        layout.addWidget(_notice("قانون کیفیت داده", "زمان دریافت از صرافی بررسی می‌شود. داده کهنه یا دارای timestamp غیرمعتبر، فقط با برچسب هشدار نمایش داده می‌شود و مبنای سیگنال یا معامله نیست."))
+        layout.addStretch(1)
+        self.market_worker = None
+        return page
+
+    def _refresh_market(self) -> None:
+        if self.market_worker is not None and self.market_worker.isRunning():
+            return
+        self.market_refresh_button.setEnabled(False)
+        self.market_status.setText("در حال دریافت داده عمومی BTCIRT از نوبیتکس…")
+        self.market_worker = MarketRefreshWorker(self)
+        self.market_worker.succeeded.connect(self._market_loaded)
+        self.market_worker.failed.connect(self._market_failed)
+        self.market_worker.finished.connect(lambda: self.market_refresh_button.setEnabled(True))
+        self.market_worker.start()
+
+    def _market_loaded(self, book: OrderBook) -> None:
+        age_ms = int(time.time() * 1000) - book.last_update_ms
+        self.market_value_labels["last"].setText(format(book.last_trade_price, ",f"))
+        self.market_value_labels["bid"].setText(format(book.best_bid, ",f"))
+        self.market_value_labels["ask"].setText(format(book.best_ask, ",f"))
+        self.market_value_labels["spread"].setText(f"{book.spread_bps:.2f}")
+        updated = datetime.fromtimestamp(book.last_update_ms / 1000, tz=timezone.utc)
+        self.market_value_labels["updated"].setText(updated.strftime("%Y-%m-%d %H:%M:%S"))
+        if age_ms < -5000:
+            state = "زمان داده در آینده است؛ داده برای تصمیم‌گیری نامعتبر است."
+        elif age_ms > 15000:
+            state = f"هشدار: داده کهنه است؛ سن داده {age_ms / 1000:.1f} ثانیه."
+        else:
+            state = f"داده عمومی دریافت شد؛ سن داده {max(0, age_ms) / 1000:.1f} ثانیه."
+        self.market_status.setText(state)
+
+    def _market_failed(self, message: str) -> None:
+        self.market_status.setText(f"دریافت داده ناموفق بود: {message}")
 
     def _skills_page(self) -> QWidget:
         page = QWidget()
@@ -273,6 +353,13 @@ class MainWindow(QMainWindow):
             button.setChecked(button_key == key)
         self.title_label.setText(titles[key])
         self.stack.setCurrentWidget(self.pages[key])
+
+
+    def closeEvent(self, event) -> None:
+        worker = getattr(self, "market_worker", None)
+        if worker is not None and worker.isRunning():
+            worker.wait(8500)
+        super().closeEvent(event)
 
 
 def create_window() -> MainWindow:
