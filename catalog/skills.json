@@ -1,0 +1,222 @@
+{
+  "schema_version": "1.0.0",
+  "generated_from": "skills/*/SKILL.md",
+  "lifecycle_policy": {
+    "default_status": "draft",
+    "allowed_statuses": [
+      "draft",
+      "reviewed",
+      "validated",
+      "deprecated"
+    ],
+    "promotion_requires": [
+      "named_reviewer",
+      "evidence_links",
+      "passing_evaluation_cases",
+      "reviewed_at"
+    ]
+  },
+  "skills": [
+    {
+      "id": "software-architecture",
+      "status": "draft",
+      "path": "skills/software-architecture/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "typescript-engineering",
+      "status": "draft",
+      "path": "skills/typescript-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "react-engineering",
+      "status": "draft",
+      "path": "skills/react-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "react-native-expo",
+      "status": "draft",
+      "path": "skills/react-native-expo/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "vue-vite-engineering",
+      "status": "draft",
+      "path": "skills/vue-vite-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "frontend-ui-engineering",
+      "status": "draft",
+      "path": "skills/frontend-ui-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "ui-design-systems",
+      "status": "draft",
+      "path": "skills/ui-design-systems/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "nodejs-engineering",
+      "status": "draft",
+      "path": "skills/nodejs-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "backend-api-engineering",
+      "status": "draft",
+      "path": "skills/backend-api-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "api-contract-engineering",
+      "status": "draft",
+      "path": "skills/api-contract-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "database-engineering",
+      "status": "draft",
+      "path": "skills/database-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "postgresql-engineering",
+      "status": "draft",
+      "path": "skills/postgresql-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "python-engineering",
+      "status": "draft",
+      "path": "skills/python-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "windows-powershell-engineering",
+      "status": "draft",
+      "path": "skills/windows-powershell-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "testing-strategy",
+      "status": "draft",
+      "path": "skills/testing-strategy/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "application-security",
+      "status": "draft",
+      "path": "skills/application-security/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "devops-supply-chain",
+      "status": "draft",
+      "path": "skills/devops-supply-chain/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "release-engineering",
+      "status": "draft",
+      "path": "skills/release-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "github-engineering",
+      "status": "draft",
+      "path": "skills/github-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "ai-agent-rag-engineering",
+      "status": "draft",
+      "path": "skills/ai-agent-rag-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "sj-maintenance-domain",
+      "status": "draft",
+      "path": "skills/sj-maintenance-domain/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "sj-building-domain",
+      "status": "draft",
+      "path": "skills/sj-building-domain/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "sj-factory-inventory-domain",
+      "status": "draft",
+      "path": "skills/sj-factory-inventory-domain/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "automotive-engineering",
+      "status": "draft",
+      "path": "skills/automotive-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    },
+    {
+      "id": "industrial-inventory-engineering",
+      "status": "draft",
+      "path": "skills/industrial-inventory-engineering/SKILL.md",
+      "reviewed_at": null,
+      "reviewer": null,
+      "evidence": []
+    }
+  ],
+  "policy": "Catalog metadata does not certify skill correctness. A status change requires recorded human review and evidence."
+}

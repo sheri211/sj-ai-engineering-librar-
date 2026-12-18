@@ -1,0 +1,176 @@
+[
+  {
+    "id": "react-learn",
+    "title": "React Learn",
+    "publisher": "React",
+    "url": "https://react.dev/learn",
+    "type": "official-documentation",
+    "supports": [
+      "react-engineering"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "react-rules",
+    "title": "Rules of React",
+    "publisher": "React",
+    "url": "https://react.dev/reference/rules",
+    "type": "official-documentation",
+    "supports": [
+      "react-engineering"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "react-owasp",
+    "title": "React Security Cheat Sheet",
+    "publisher": "OWASP",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/React_Security_Cheat_Sheet.html",
+    "type": "security-guidance",
+    "license": "CC BY-SA 4.0",
+    "supports": [
+      "react-engineering",
+      "application-security"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "node-learn",
+    "title": "Node.js Learn",
+    "publisher": "OpenJS Foundation",
+    "url": "https://nodejs.org/en/learn",
+    "type": "official-documentation",
+    "supports": [
+      "nodejs-engineering"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "node-security",
+    "title": "Node.js Security Best Practices",
+    "publisher": "Node.js",
+    "url": "https://nodejs.org/learn/getting-started/security-best-practices",
+    "type": "official-security-guidance",
+    "supports": [
+      "nodejs-engineering"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "postgres-current",
+    "title": "PostgreSQL Documentation",
+    "publisher": "PostgreSQL Global Development Group",
+    "url": "https://www.postgresql.org/docs/current/",
+    "type": "official-documentation",
+    "supports": [
+      "postgresql-engineering"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "postgres-mvcc",
+    "title": "PostgreSQL Concurrency Control",
+    "publisher": "PostgreSQL Global Development Group",
+    "url": "https://www.postgresql.org/docs/current/mvcc.html",
+    "type": "official-documentation",
+    "supports": [
+      "postgresql-engineering",
+      "sj-building-domain",
+      "sj-factory-inventory-domain"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "owasp-supply",
+    "title": "Software Supply Chain Security Cheat Sheet",
+    "publisher": "OWASP",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Software_Supply_Chain_Security_Cheat_Sheet.html",
+    "type": "security-guidance",
+    "license": "CC BY-SA 4.0",
+    "supports": [
+      "devops-supply-chain",
+      "application-security"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "owasp-devsecops",
+    "title": "OWASP DevSecOps Guideline",
+    "publisher": "OWASP",
+    "url": "https://github.com/OWASP/DevSecOpsGuideline",
+    "type": "guideline",
+    "supports": [
+      "devops-supply-chain"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "github-actions-security",
+    "title": "Secure use reference",
+    "publisher": "GitHub",
+    "url": "https://docs.github.com/en/actions/reference/security/secure-use",
+    "type": "official-platform-documentation",
+    "supports": [
+      "devops-supply-chain",
+      "github-engineering"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "slsa-provenance",
+    "title": "SLSA Provenance v1.2",
+    "publisher": "SLSA",
+    "url": "https://slsa.dev/spec/v1.2/provenance",
+    "type": "standard-specification",
+    "supports": [
+      "devops-supply-chain"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "c4-model",
+    "title": "C4 Model",
+    "publisher": "Simon Brown",
+    "url": "https://c4model.com/",
+    "type": "architecture-method",
+    "supports": [
+      "software-architecture"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "nhtsa-vpic",
+    "title": "vPIC API",
+    "publisher": "NHTSA",
+    "url": "https://vpic.nhtsa.dot.gov/api/",
+    "type": "government-data-api",
+    "supports": [
+      "sj-maintenance-domain"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "sae-j1979",
+    "title": "SAE J1979",
+    "publisher": "SAE International",
+    "url": "https://www.sae.org/standards/content/j1979_202202/",
+    "type": "technical-standard",
+    "license_note": "Standard text may be paywalled; metadata/link only.",
+    "supports": [
+      "sj-maintenance-domain"
+    ],
+    "reviewed": "2026-12-18"
+  },
+  {
+    "id": "iso-14229",
+    "title": "ISO 14229",
+    "publisher": "ISO",
+    "url": "https://www.iso.org/standard/72439.html",
+    "type": "technical-standard",
+    "license_note": "Standard text may be paywalled; metadata/link only.",
+    "supports": [
+      "sj-maintenance-domain"
+    ],
+    "reviewed": "2026-12-18"
+  }
+]

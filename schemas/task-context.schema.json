@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sj-ai:task-context.schema.json",
+  "title": "SJ Engineering Task Context",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task"
+  ],
+  "properties": {
+    "task": {
+      "type": "string",
+      "minLength": 12
+    },
+    "project_id": {
+      "type": "string",
+      "enum": [
+        "sj-maintenance",
+        "sj-building",
+        "sj-factory"
+      ]
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "stack": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "requested_actions": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "read",
+          "write",
+          "network",
+          "install_dependency",
+          "deploy",
+          "destructive"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

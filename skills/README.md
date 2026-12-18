@@ -1,35 +1,35 @@
 # Skill Catalog
 
-All skills currently in this catalog are drafts unless their metadata explicitly states otherwise. Read the relevant skill before using it, and verify version-sensitive claims against current authoritative sources.
-
-## Engineering foundations
-- [Software architecture](software-architecture/SKILL.md)
-- [TypeScript engineering](typescript-engineering/SKILL.md)
-- [Frontend UI engineering](frontend-ui-engineering/SKILL.md)
-- [UI design systems](ui-design-systems/SKILL.md)
-- [Vue and Vite engineering](vue-vite-engineering/SKILL.md)
-- [React Native and Expo](react-native-expo/SKILL.md)
-- [Backend API engineering](backend-api-engineering/SKILL.md)
-- [API contract engineering](api-contract-engineering/SKILL.md)
-- [Database engineering](database-engineering/SKILL.md)
-- [Python engineering](python-engineering/SKILL.md)
-- [Windows and PowerShell engineering](windows-powershell-engineering/SKILL.md)
-- [Testing strategy](testing-strategy/SKILL.md)
-- [Application security](application-security/SKILL.md)
-- [Release engineering](release-engineering/SKILL.md)
-- [GitHub engineering workflow](github-engineering/SKILL.md)
+## Core software engineering
+- software-architecture
+- typescript-engineering
+- react-engineering
+- react-native-expo
+- vue-vite-engineering
+- frontend-ui-engineering
+- ui-design-systems
+- nodejs-engineering
+- backend-api-engineering
+- api-contract-engineering
+- database-engineering
+- postgresql-engineering
+- python-engineering
+- windows-powershell-engineering
+- testing-strategy
+- application-security
+- devops-supply-chain
+- release-engineering
+- github-engineering
 
 ## AI engineering
-- [AI agent and RAG engineering](ai-agent-rag-engineering/SKILL.md)
+- ai-agent-rag-engineering
 
-## Domain engineering
-- [Automotive technical engineering](automotive-engineering/SKILL.md)
-- [Industrial inventory systems](industrial-inventory-engineering/SKILL.md)
+## SJ product domains
+- sj-maintenance-domain
+- sj-building-domain
+- sj-factory-inventory-domain
+- automotive-engineering
+- industrial-inventory-engineering
 
-## Operating documents
-- [Agent routing](../docs/agent-routing.md)
-- [Source provenance and licensing](../docs/source-provenance.md)
-- [Skill evaluation protocol](../docs/skill-evaluation.md)
-
-## Usage rule
-Select one primary skill and only the supporting skills required by the task. Skills provide instructions, not permissions. High-impact actions still require explicit authorization and independent verification.
+## Usage
+Start with [agent routing](../docs/agent-routing.md). Skills marked draft are working guidance, not independently certified procedures. Consult the source registry and validate applicability to the actual project.
