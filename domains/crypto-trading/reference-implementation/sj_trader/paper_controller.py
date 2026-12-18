@@ -1,7 +1,7 @@
 """Paper-only controller that gates every simulated order through RiskGuard."""
 from __future__ import annotations
 from decimal import Decimal, InvalidOperation
-from .paper import PaperTradingEngine
+from .paper import PaperTradingEngine, PaperTradingError
 from .risk import RiskGuard, RiskRejected
 
 
