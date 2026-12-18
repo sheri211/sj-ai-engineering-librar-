@@ -24,3 +24,6 @@ Convert a strategy proposal into a bounded BTCIRT spot quantity while preserving
 - Boundary tests cover zero/negative balance, fee reserve, minimum notional and precision rounding.
 - Rounding is always conservative and never rounds a buy upward beyond budget.
 - Martingale, loss-chasing and unbounded DCA sizing are rejected.
+
+
+This skill grants no order authority and cannot enable live trading.
