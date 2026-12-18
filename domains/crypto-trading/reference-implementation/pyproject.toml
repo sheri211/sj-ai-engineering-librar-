@@ -12,3 +12,9 @@ dependencies = []
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["sj_trader*"]
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.package-data]
+sj_trader = ["skill_assets/*/SKILL.md"]
