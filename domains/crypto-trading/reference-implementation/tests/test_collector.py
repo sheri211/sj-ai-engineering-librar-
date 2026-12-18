@@ -1,5 +1,5 @@
 import unittest
-from sj_trader.collector import NobitexTradeCollector
+from sj_trader.collector import NobitexTradeCollector, CollectorError
 from sj_trader.market_data import NobitexPublicMarketData, MarketDataRateLimitError
 from sj_trader.storage import NobitexMarketStore
 
@@ -40,10 +40,32 @@ class CollectorTests(unittest.TestCase):
         outcome=self.collector.collect_once()
         self.assertEqual(outcome.symbol,"BTCIRT")
         self.assertEqual(outcome.trade_count,1)
+        self.assertTrue(outcome.quality.is_acceptable)
         self.assertEqual(self.calls,["https://apiv2.nobitex.ir/v2/trades/BTCIRT"])
         self.assertEqual(self.store.raw_batch_count(),1)
         row=self.store._conn.execute("SELECT price,volume,side FROM trades").fetchone()
         self.assertEqual((row["price"],row["volume"],row["side"]),("100","0.01","buy"))
+    def test_rejects_future_timestamp_before_persisting_batch(self):
+        future_raw=(
+            b'{"status":"ok","trades":[{"time":1766000020000,'
+            b'"price":"100","volume":"0.01","type":"buy"}]}'
+        )
+        client=NobitexPublicMarketData(
+            transport=lambda url,timeout: future_raw
+        )
+        collector=NobitexTradeCollector(
+            client,self.store,poll_interval_seconds=2.5,
+            clock=lambda: 1766000000.0,
+        )
+        with self.assertRaises(CollectorError):
+            collector.collect_once()
+        self.assertEqual(self.store.raw_batch_count(),0)
+        failed=self.store._conn.execute(
+            "SELECT status,error_code FROM ingestion_runs"
+        ).fetchone()
+        self.assertEqual(failed["status"],"failed")
+        self.assertEqual(failed["error_code"],"CollectorError")
+
     def test_enforces_minimum_poll_interval_between_requests(self):
         self.collector.collect_once()
         self.collector.collect_once()
