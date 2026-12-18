@@ -20,7 +20,9 @@ class WorkbenchSmokeTests(unittest.TestCase):
     def test_workbench_has_market_dataset_research_paper_and_security_tabs(self):
         window = Workbench(auto_start_market=False)
         try:
-            self.assertEqual(window.tabs.count(), 7)
+            self.assertEqual(window.tabs.count(), 8)
+            self.assertTrue(hasattr(window, "ml_train_button"))
+            self.assertTrue(window.ml_train_button.isEnabled())
             self.assertTrue(hasattr(window, "ai_analyze_button"))
             self.assertFalse(window.ai_execute_button.isEnabled())
             self.assertIsNone(window.ai_last_decision)
