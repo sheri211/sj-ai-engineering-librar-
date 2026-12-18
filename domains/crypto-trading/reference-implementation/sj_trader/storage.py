@@ -13,7 +13,7 @@ from .candles import AggregatedCandle
 from .indicators import Candle
 from .dataset import HistoricalDatasetManifest, DatasetGap, build_dataset_manifest
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 class StoreError(RuntimeError):
     pass
@@ -147,6 +147,23 @@ class NobitexMarketStore:
             CREATE INDEX dataset_manifest_range_idx
                 ON dataset_manifests(symbol,interval_ms,requested_start_ms,requested_end_ms);
             UPDATE schema_meta SET version=2 WHERE id=1;
+            COMMIT;
+            """)
+        if version < 3:
+            self._conn.executescript("""
+            BEGIN IMMEDIATE;
+            CREATE TABLE historical_jobs (
+                job_key TEXT PRIMARY KEY,
+                symbol TEXT NOT NULL,
+                resolution TEXT NOT NULL,
+                from_seconds INTEGER NOT NULL,
+                to_seconds INTEGER NOT NULL,
+                next_page INTEGER NOT NULL CHECK(next_page >= 1),
+                status TEXT NOT NULL CHECK(status IN ('running','completed','failed')),
+                updated_at_ms INTEGER NOT NULL,
+                error_code TEXT
+            );
+            UPDATE schema_meta SET version=3 WHERE id=1;
             COMMIT;
             """)
 
@@ -362,6 +379,32 @@ class NobitexMarketStore:
             dataset_sha256=value["dataset_sha256"],
             completeness=value["completeness"],
         )
+
+
+    def load_historical_job(self, job_key: str):
+        if not job_key or len(job_key) > 200:
+            raise StoreError("invalid historical job key")
+        row = self._conn.execute(
+            "SELECT * FROM historical_jobs WHERE job_key=?", (job_key,)
+        ).fetchone()
+        return dict(row) if row is not None else None
+
+    def save_historical_job(self, *, job_key: str, symbol: str, resolution: str,
+                            from_seconds: int, to_seconds: int, next_page: int,
+                            status: str, updated_at_ms: int, error_code: str | None = None):
+        if (not job_key or len(job_key) > 200 or symbol != "BTCIRT"
+                or not resolution or from_seconds <= 0 or to_seconds <= from_seconds
+                or next_page < 1 or status not in {"running", "completed", "failed"}
+                or updated_at_ms <= 0):
+            raise StoreError("invalid historical job state")
+        self._conn.execute("""
+            INSERT INTO historical_jobs
+              (job_key,symbol,resolution,from_seconds,to_seconds,next_page,status,updated_at_ms,error_code)
+            VALUES(?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(job_key) DO UPDATE SET
+              next_page=excluded.next_page,status=excluded.status,
+              updated_at_ms=excluded.updated_at_ms,error_code=excluded.error_code
+        """, (job_key,symbol,resolution,from_seconds,to_seconds,next_page,status,updated_at_ms,error_code))
 
     def raw_batch_count(self) -> int:
         return int(self._conn.execute("SELECT COUNT(*) FROM raw_batches").fetchone()[0])
