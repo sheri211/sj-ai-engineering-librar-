@@ -69,7 +69,7 @@ def sma(values: Iterable[str|int|Decimal], period: int) -> tuple[Decimal|None, .
 
 def ema(values: Iterable[str|int|Decimal], period: int) -> tuple[Decimal|None, ...]:
     _period(period); xs = _series(values); out=[None]*(period-1)
-    if len(xs) < period: return tuple(out + [None]*(len(xs)-len(out)))
+    if len(xs) < period: return tuple([None] * len(xs))
     seed=sum(xs[:period],D(0))/D(period); out.append(seed)
     alpha=D(2)/D(period+1); prev=seed
     for x in xs[period:]:
