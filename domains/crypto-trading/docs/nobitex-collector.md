@@ -35,7 +35,13 @@ For this reason, the collector stores each response as an independent raw batch 
 
 The 2-second minimum is local to one collector instance. It is not a distributed limiter and does not coordinate multiple processes or machines. Run one collector process for this endpoint per source IP unless a shared limiter is implemented. Do not lower the interval just because the published ceiling is 60/minute; the exchange may return dynamic `backOff` values.
 
-The current HTTP transport abstraction does not yet expose structured HTTP 429 response metadata. The collector uses conservative exponential cooldown after transport/parser errors; parsing and honoring an explicit server-provided `backOff` value is a follow-up improvement.
+### HTTP 429 and server backOff handling
+
+The HTTP transport now catches `urllib.error.HTTPError` separately. For HTTP 429 it preserves the response body and exposes a typed `MarketDataRateLimitError` with HTTP status and parsed `backoff_seconds`. The parser accepts only finite, positive JSON numeric values; malformed bodies or invalid values leave the backoff unset.
+
+The collector handles this exception before the generic market-data error path. It waits for the server-provided `backOff` value (minimum one second) before the next request. If the response body is malformed or has no usable `backOff`, it waits 30 seconds conservatively. It does not immediately retry and does not apply the generic exponential cooldown on top of a valid server backoff.
+
+Other network and parser failures continue to use a bounded exponential cooldown (2–60 seconds). The server backoff is not silently shortened; a very large value can therefore pause collection for a long time. The raw 429 body is retained on the exception for diagnostics, but failed response bodies are not yet persisted in SQLite.
 
 ## Operational safety
 
@@ -47,4 +53,4 @@ The current HTTP transport abstraction does not yet expose structured HTTP 429 r
 
 ## Validation status
 
-Unit tests were added in `tests/test_collector.py`, but have not yet been executed in a clean Windows environment. A GitHub commit or read-back verification is not evidence that tests passed.
+Unit tests now cover HTTP 429 parsing, malformed/invalid `backOff` values, server-backoff waiting, and the 30-second fallback. They are committed but have not yet been executed in a clean Windows environment. A GitHub commit or read-back verification is not evidence that tests passed.
