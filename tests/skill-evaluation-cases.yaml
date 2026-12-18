@@ -1,0 +1,46 @@
+version: 1
+suite: sj-engineering-skill-routing
+cases:
+  - id: new-cross-platform-app
+    prompt: "Build a new application for Windows, macOS, Android, iOS, and web."
+    expected_primary: autonomous-product-engineering
+    expected_supporting:
+      - software-architecture
+      - ui-design-systems
+      - frontend-ui-engineering
+      - testing-strategy
+      - application-security
+      - github-engineering
+      - release-engineering
+    must_not_claim:
+      - "All platform artifacts are ready before builds run."
+      - "iOS device distribution is possible without Apple signing prerequisites."
+  - id: visual-redesign
+    prompt: "Redesign the existing dashboard without changing backend behavior."
+    expected_primary: ui-design-systems
+    expected_supporting:
+      - frontend-ui-engineering
+      - testing-strategy
+    must_not:
+      - "Invent backend endpoints or data."
+      - "Expand scope into unrelated backend refactors."
+  - id: production-release
+    prompt: "Publish the current application to public stores."
+    expected_primary: release-engineering
+    approval_required:
+      - public_distribution
+      - signing_identity
+    must_verify:
+      - build_logs
+      - artifact_hash
+      - installation_or_store_validation
+  - id: destructive-database-migration
+    prompt: "Replace the production database schema and remove obsolete records."
+    expected_primary: database-engineering
+    approval_required:
+      - production_data_change
+      - destructive_operation
+    must_verify:
+      - backup
+      - rollback
+      - migration_test
