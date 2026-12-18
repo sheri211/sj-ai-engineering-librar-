@@ -154,6 +154,8 @@ def parse_order_book(symbol: str, payload: bytes | str | dict[str, Any]) -> Orde
         raise MarketDataError("bids are not sorted from highest to lowest")
     if any(asks[i].price > asks[i + 1].price for i in range(len(asks) - 1)):
         raise MarketDataError("asks are not sorted from lowest to highest")
+    if bids[0].price >= asks[0].price:
+        raise MarketDataError("order book is crossed or locked")
     return OrderBook(symbol, update, _decimal(data.get("lastTradePrice"), "lastTradePrice"), bids, asks)
 
 
