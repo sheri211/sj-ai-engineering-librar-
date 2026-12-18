@@ -52,7 +52,7 @@ publisher metadata, correction handling and source-specific timestamp semantics.
 
 ## 5. Meta-Agent
 
-`meta_agent.py` combines named agent evidence using configured base weights,
+`agent_adapters.py` converts Order Flow, News and ML outputs into the common typed evidence contract; conflicts and insufficient news are explicitly marked unavailable. Reliability must be supplied by configuration/evidence and is never invented by the adapter. `meta_agent.py` combines named agent evidence using configured base weights,
 reliability factors, freshness and evidence counts. It abstains on stale, missing,
 low-confidence or conflicting evidence. Its confidence is a weighted score, not
 a calibrated probability. The risk guardian must remain independent and have veto
