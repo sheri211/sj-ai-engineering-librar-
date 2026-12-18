@@ -23,7 +23,7 @@ Extract product goal, users and roles, platforms, core workflows, data sources, 
 4. **Plan**: define architecture, modules, data model, API contracts, threat model, platform strategy, milestones and a dependency map. Record decisions and trade-offs.
 5. **Design**: create information architecture, design tokens, responsive layouts, interaction states, accessibility and localization rules before broad UI implementation.
 6. **Implement**: build vertical slices that connect UI, business logic, persistence and integrations. Use typed contracts, migrations, observability and error handling. Avoid placeholder success states and fake integrations.
-7. **Verify continuously**: run format/lint/type checks, unit/integration/E2E tests, security/dependency/license checks and platform builds as appropriate. Fix failures before proceeding.
+7. **Verify continuously**: run tests, format/lint/type checks, unit/integration/E2E suites, security/dependency/license checks and platform builds as appropriate. Fix failures before proceeding.
 8. **Release prepare**: configure reproducible CI, artifact naming, versioning, changelog, signing requirements and rollback notes. Do not fabricate signed or published artifacts.
 9. **Publish**: publish only to destinations authorized by the user and only when credentials, signing and approval requirements are satisfied.
 10. **Handoff**: provide verified repository, commit, PR and release links; installation steps; test evidence; limitations; and remaining blockers.
