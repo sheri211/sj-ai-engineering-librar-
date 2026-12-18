@@ -5,11 +5,11 @@ Scope: `domains/crypto-trading/skills/` in this repository.
 
 ## Honest status
 
-The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit found **25 authored skill files** after the current expansion. They are all marked `draft`: presence is not the same as source review, behavioral evaluation, implementation, or production readiness.
+The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit found **39 authored skill files** after the current expansion. They are all marked `draft`: presence is not the same as source review, behavioral evaluation, implementation, or production readiness.
 
-- Authored skill files: 25
+- Authored skill files: 39
 - Reviewed/validated/stable skills: 0
-- Remaining roadmap slots: 75
+- Remaining roadmap slots: 61
 - Live trading authorization: disabled; no skill grants order authority.
 
 ## Current skill inventory
@@ -42,6 +42,22 @@ The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit fou
 | supply-chain-security | Dependency/build/artifact security |
 | configuration-validation | Typed settings and mode isolation |
 
+
+| nobitex-websocket-streaming | WebSocket lifecycle and recovery |
+| nobitex-market-metadata | Market status, precision and minimums |
+| private-api-permission-boundaries | Least privilege and prohibited operations |
+| daily-loss-circuit-breakers | Persistent loss/drawdown lockouts |
+| stress-testing-tail-risk | Gap, liquidity and outage stress |
+| regime-conditioned-evaluation | Strategy evidence by regime |
+| point-in-time-data-provenance | Historical information availability |
+| dataset-audit-reproducibility | Coverage, integrity and fingerprints |
+| persian-rtl-desktop-ux | Persian-first Windows UX |
+| backup-recovery-operations | SQLite backup and restore |
+| clock-synchronization | UTC and clock-drift controls |
+| network-hardening | TLS, endpoint allowlist and network policy |
+| paper-soak-live-release-gate | Paper soak and human release approval |
+| performance-attribution | Explainable PnL and benchmark attribution |
+
 ## Major remaining gaps
 
 The following capabilities are still required before the skill library can be considered comprehensive:
@@ -65,3 +81,8 @@ The following capabilities are still required before the skill library can be co
 - `stable`: maintained, versioned and used by a production component.
 - A skill must not be promoted merely because a Markdown file exists.
 - Skill validation checks structure and metadata; it does not prove trading performance or safety.
+
+
+## Automated catalog checks
+
+The dedicated workflow validates skill metadata/sections and the 12-case routing/safety catalog. These are structural checks only; they do not execute an LLM against the cases or certify strategy profitability. See `scripts/validate_crypto_skills.py`, `scripts/validate_crypto_skill_cases.py` and `docs/skill-evaluation-cases.json`.
