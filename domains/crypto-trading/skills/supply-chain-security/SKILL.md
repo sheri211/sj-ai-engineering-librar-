@@ -25,3 +25,6 @@ Reduce dependency, build, workflow and artifact risks in a Windows desktop finan
 - Secret scanning and dependency scanning run on pull requests.
 - Tampered dependency or artifact fixtures are rejected.
 - Release provenance maps each artifact to a commit and build workflow.
+
+
+This skill grants no order authority and cannot enable live trading.
