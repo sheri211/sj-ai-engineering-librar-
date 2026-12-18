@@ -30,6 +30,14 @@ class TradeQualityTests(unittest.TestCase):
         self.assertFalse(report.is_acceptable)
         self.assertIn("future_trade", [x.code for x in report.issues])
 
+    def test_rejects_non_finite_decimal_values(self):
+        report = inspect_trades(
+            [PublicTrade(10000, D("NaN"), D("1"), "buy")],
+            received_at_ms=10000,
+        )
+        self.assertFalse(report.is_acceptable)
+        self.assertIn("invalid_numeric", [x.code for x in report.issues])
+
     def test_empty_batch_is_valid_but_not_invented(self):
         report = inspect_trades([], received_at_ms=10000)
         self.assertEqual(report.row_count, 0)
@@ -59,6 +67,15 @@ class CandleQualityTests(unittest.TestCase):
         self.assertFalse(report.is_acceptable)
         self.assertIn("non_increasing_candle_time",
                       [x.code for x in report.issues])
+
+    def test_rejects_non_finite_candle_values(self):
+        bad = AggregatedCandle(
+            Candle(1000, D("NaN"), D("11"), D("9"), D("10"), D("1")),
+            1000, 1, True
+        )
+        report = inspect_candles([bad], interval_ms=1000)
+        self.assertFalse(report.is_acceptable)
+        self.assertIn("invalid_candle_numeric", [x.code for x in report.issues])
 
     def test_rejects_wrong_interval(self):
         report = inspect_candles([self.candle(1000)], interval_ms=2000)
