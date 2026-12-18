@@ -134,6 +134,8 @@ class NobitexTradeCollector:
                 cooldown = max(1.0, exc.backoff_seconds or 30.0)
                 self._stop.wait(cooldown)
                 consecutive_failures = 0
+                # Do not apply a second poll-interval wait after server backOff.
+                continue
             except MarketDataError:
                 consecutive_failures=min(consecutive_failures+1,6)
             except CollectorError:
