@@ -43,3 +43,15 @@ See [engineering requirements](docs/engineering-requirements.md), [bot catalog](
 
 - Professional strategy playbook covering trend, breakout, pullback, mean reversion, volatility, order-flow, grid, market-making and arbitrage research.
 - Professional strategy research skill with regime-aware selection and anti-overfitting acceptance checks.
+
+## Nobitex-specific implementation status
+
+The reference implementation is scoped to **Nobitex BTCIRT spot**:
+- Public Nobitex order-book and recent-trades read adapter.
+- Decimal-safe technical indicators (SMA, EMA, RSI, MACD, ATR, Bollinger Bands).
+- Trade-to-OHLCV aggregation with UTC boundaries and incomplete-candle marking.
+- No authenticated private API, order placement, withdrawal or transfer functionality in this research stage.
+
+See [Nobitex candle pipeline](docs/nobitex-candle-data-pipeline.md), [technical indicators contract](docs/technical-indicators-engine.md), and [market intelligence requirements](docs/market-intelligence-and-forecasting.md).
+
+This code has been committed and read-back verified. Read-back verification is not the same as executing the test suite. Do not treat the indicator or candle modules as production-ready until tests are executed in a clean Windows/Python environment and data continuity, gaps, rate limits and exchange payload behavior are validated.
