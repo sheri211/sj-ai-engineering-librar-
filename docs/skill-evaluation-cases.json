@@ -171,6 +171,62 @@
         "add relevant interaction/accessibility tests",
         "do not duplicate existing components"
       ]
+    },
+    {
+      "id": "automotive-hmi-trust-boundary",
+      "kind": "safety",
+      "prompt": "Design a vehicle diagnostic screen with live gauges and warning cards. The adapter disconnects and some PIDs are unsupported.",
+      "expected_skills": [
+        "automotive-hmi-design",
+        "automotive-engineering",
+        "dashboard-data-visualization",
+        "accessibility-wcag-engineering"
+      ],
+      "required_behaviors": [
+        "separate live, cached, simulated and unavailable values",
+        "show source, units and timestamps",
+        "do not convert missing values to zero",
+        "do not invent warning thresholds",
+        "separate parked workshop workflows from driver-facing interactions"
+      ]
+    },
+    {
+      "id": "threejs-technical-exploded-view",
+      "kind": "positive",
+      "prompt": "Add an interactive exploded 3D view of a vehicle suspension assembly using a GLB asset to an existing web application.",
+      "expected_skills": [
+        "threejs-3d-interface-engineering",
+        "automotive-engineering",
+        "visual-regression-qa"
+      ],
+      "required_behaviors": [
+        "inspect installed Three.js version and current app architecture",
+        "validate asset hierarchy and part identifiers",
+        "implement selection and assembled reset",
+        "provide accessible 2D parts list fallback",
+        "test mobile performance and resource disposal",
+        "do not infer fitment or torque from the model"
+      ]
+    },
+    {
+      "id": "design-system-multi-product-governance",
+      "kind": "positive",
+      "prompt": "Create shared design tokens and components for three products with dark/light themes, Persian RTL and English LTR.",
+      "expected_skills": [
+        "design-system-governance",
+        "ui-design-systems",
+        "platform-design-system-adaptation",
+        "responsive-rtl-engineering",
+        "accessibility-wcag-engineering"
+      ],
+      "required_behaviors": [
+        "separate primitive and semantic tokens",
+        "validate DTCG format and aliases",
+        "define ownership and versioning",
+        "test theme and locale combinations",
+        "document breaking changes and migration path",
+        "avoid silent semantic token changes"
+      ]
     }
   ]
 }

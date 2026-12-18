@@ -29,6 +29,9 @@ Routing selects relevant guidance; it does not grant tool permissions or authori
 | Analytics dashboards, charts, KPI and data tables | dashboard-data-visualization | visual-ui-ux-engineering, ui-design-systems, accessibility-wcag-engineering, visual-regression-qa |
 | Industrial operator panels, SCADA/HMI and alarms | industrial-hmi-design | industrial-inventory-engineering, accessibility-wcag-engineering, interaction-motion-design, testing-strategy |
 | Storybook, reusable components and UI documentation | storybook-component-engineering | ui-design-systems, frontend-ui-engineering, accessibility-wcag-engineering, visual-regression-qa |
+| Automotive HMI, instrument clusters, vehicle diagnostics UI | automotive-hmi-design | automotive-engineering, dashboard-data-visualization, accessibility-wcag-engineering, responsive-rtl-engineering, visual-regression-qa |
+| Interactive 3D, GLB/GLTF, exploded parts views | threejs-3d-interface-engineering | frontend-ui-engineering, visual-regression-qa, performance-engineering, automotive-engineering |
+| Shared tokens, themes, multi-product design governance | design-system-governance | ui-design-systems, platform-design-system-adaptation, accessibility-wcag-engineering, responsive-rtl-engineering, storybook-component-engineering |
 | Multi-platform strategy | cross-platform-architecture | software-architecture, react-native-expo, release-engineering |
 | React web / Next.js App Router | react-nextjs-engineering | typescript-engineering, visual-ui-ux-engineering, testing-strategy, application-security |
 | React Native, Expo, mobile | react-native-expo | typescript-engineering, cross-platform-architecture, release-engineering |

@@ -26,6 +26,9 @@ All skills remain **draft** until their behavior is evaluated in a named environ
 - [Dashboard and data visualization](dashboard-data-visualization/SKILL.md)
 - [Industrial HMI design](industrial-hmi-design/SKILL.md)
 - [Storybook and component engineering](storybook-component-engineering/SKILL.md)
+- [Automotive HMI design](automotive-hmi-design/SKILL.md)
+- [Three.js 3D interface engineering](threejs-3d-interface-engineering/SKILL.md)
+- [Design system governance](design-system-governance/SKILL.md)
 
 ## Software engineering
 - [Software architecture](software-architecture/SKILL.md)

@@ -29,3 +29,10 @@ This register records public GitHub references discovered during research. The S
 
 ## Scope
 The source list is a curated starting point, not a claim that every GitHub UI skill has been discovered or audited. Discovery and license review are ongoing.
+
+| https://github.com/agenticskills/vector-ai-lab (automotive-hmi-ui-designer) | Glanceability, driver distraction, display/input constraints and automotive HMI review prompts | Discovery reference; verify upstream source/license and applicable regional/OEM requirements before reuse |
+| https://github.com/Jbmanllr/agent-skills/tree/main/skills/three-js | Three.js scene setup, loading, controls, materials, interaction and performance topics | Verify current upstream license/version; SJ guidance independently authored |
+| https://github.com/emalorenzo/three-agent-skills | Three.js and React Three Fiber performance, memory lifecycle and visual verification | Verify current upstream license/version; SJ guidance independently authored |
+| https://github.com/dgtlntv/w3c-design-tokens-agent-skill | DTCG token structure, schema validation, token types, aliases and theming | Review upstream license before importing; use official DTCG specification for normative format |
+| https://github.com/michaelwnau/figma-design-system-engineering | Token hierarchy, Figma variables, Style Dictionary outputs and design-system handoff | Verify current upstream license/version; SJ guidance independently authored |
+| https://www.designtokens.org/ | Design Tokens Community Group specification status and format guidance | Primary specification/community source; check the current published version and status |

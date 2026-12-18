@@ -39,7 +39,7 @@ python scripts/evaluate_skill_catalog.py
 GitHub Actions runs structural and evaluation-catalog checks on pushes and pull requests. These checks do not prove behavioral correctness; see [skill evaluation](docs/skill-evaluation.md).
 
 ## Current scope
-The catalog contains 40 skill packages, including 11 specialized UI/UX and interface-engineering skills. New packages remain draft until behaviorally evaluated.
+The catalog contains 43 skill packages, including 14 specialized UI/UX and interface-engineering skills. New packages remain draft until behaviorally evaluated.
 
 ## License
 No license has been selected. Unless and until one is added, all rights are reserved by the copyright holder. Do not assume the repository is open for reuse or redistribution.
