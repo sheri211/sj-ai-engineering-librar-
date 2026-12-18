@@ -24,12 +24,12 @@ def route(task: str, max_skills: int = 4) -> dict:
   return {"status":"clarification_required","primary":None,"supporting":[],"excluded":[s[0] for s in SKILLS],"reason":"Task lacks a clear domain or outcome."}
  scores=[]
  for name,terms in SKILLS:
-  hits=[term for term in terms if term in normalized]
+  hits=[term for term in terms if has_term(normalized, term)]
   if hits: scores.append((sum(1+min(len(term.split()),3) for term in hits),name,hits))
  scores.sort(key=lambda x:(-x[0],x[1]))
  if not scores or scores[0][0]<2:
   return {"status":"clarification_required","primary":None,"supporting":[],"excluded":[s[0] for s in SKILLS],"reason":"No skill matched with sufficient confidence."}
- domains=[name for name,terms in DOMAIN_TERMS.items() if any(term in normalized for term in terms)]
+ domains=[name for name,terms in DOMAIN_TERMS.items() if any(has_term(normalized, term) for term in terms)]
  if len(domains)>1:
   return {"status":"clarification_required","primary":None,"supporting":[],"excluded":[],"reason":"Multiple distinct business domains detected; clarify the target workflow."}
  primary=scores[0][1]
