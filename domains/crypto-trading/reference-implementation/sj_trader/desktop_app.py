@@ -307,6 +307,7 @@ class MainWindow(QMainWindow):
         self.skill_list = QListWidget()
         self.skill_detail = QTextBrowser()
         self.skill_detail.setLayoutDirection(Qt.LeftToRight)
+        self.skill_detail.setOpenExternalLinks(False)
         row.addWidget(self.skill_list, 1)
         row.addWidget(self.skill_detail, 2)
         layout.addLayout(row, 1)
@@ -347,7 +348,7 @@ class MainWindow(QMainWindow):
             return
         skill_id = item.split("   [", 1)[0]
         try:
-            self.skill_detail.setPlainText(read_skill(skill_id, self.skill_catalog))
+            self.skill_detail.setMarkdown(read_skill(skill_id, self.skill_catalog))
         except (KeyError, SkillCatalogError, OSError) as exc:
             self.skill_detail.setPlainText(f"بارگذاری مهارت ناموفق بود:\n{exc}")
 
