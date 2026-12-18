@@ -145,7 +145,7 @@ class ResearchWorker(QThread):
 
 
 class Workbench(QMainWindow):
-    def __init__(self):
+    def __init__(self, *, auto_start_market=True):
         super().__init__()
         self.setWindowTitle("SJ Trader — Research Workbench")
         self.resize(1380, 900)
@@ -178,8 +178,9 @@ class Workbench(QMainWindow):
         self.timer = QTimer(self)
         self.timer.setInterval(5000)
         self.timer.timeout.connect(self.refresh_market)
-        self.timer.start()
-        self.refresh_market()
+        if auto_start_market:
+            self.timer.start()
+            self.refresh_market()
 
     def _market_tab(self):
         page = QWidget()
