@@ -117,3 +117,8 @@ executable AI agents.
 ## Governed AI-to-Paper decision engine
 
 A deterministic five-strategy decision council is now implemented in `reference-implementation/sj_trader/ai_paper.py` and exposed in the Persian workbench as `هوش استراتژی / Paper`. It evaluates EMA, RSI, MACD, Bollinger and Breakout votes with a causal regime gate, requires contiguous fresh BTCIRT candles and a fresh order book, and abstains under unknown/high-volatility regimes. A proposed action can reach only the existing PaperExecutionController after a second evaluation and explicit human confirmation. The strategy confidence display is a vote ratio, not a calibrated probability. The engine is not an LLM and does not execute Skill Markdown; all 100 skills remain draft reference material. See [AI-to-Paper governance](docs/ai-to-paper-governance.md).
+
+
+## Research-only ML forecaster
+
+A pure-Python three-class softmax baseline for BTCIRT is available at `reference-implementation/sj_trader/ml_forecaster.py`. It uses a chronological train/test split, purges training labels whose forward horizon crosses the split, fits scaling on training data only, fingerprints the input dataset, and reports balanced accuracy, multiclass Brier score and log loss. It has no exchange/order interface and is not connected to Paper execution. See [ML research model and promotion gates](docs/ml-research-model.md).
