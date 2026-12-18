@@ -58,9 +58,20 @@ class PredictionLedger:
         return int(self._db.execute("SELECT id FROM forecasts WHERE symbol=? AND predicted_at_ms=? AND model_version=?",
             (symbol,predicted_at_ms,model_version)).fetchone()["id"])
 
-    def pending_due(self, *, now_ms: int, limit: int=1000) -> tuple[PendingForecast,...]:
+    def pending_due(self, *, now_ms: int, limit: int=1000,
+                    model_version: str | None=None, symbol: str | None=None) -> tuple[PendingForecast,...]:
         if now_ms<=0 or not 1<=limit<=10000: raise ValueError("invalid query bounds")
-        rows=self._db.execute("SELECT * FROM forecasts WHERE actual_class IS NULL AND label_due_at_ms<=? ORDER BY label_due_at_ms,id LIMIT ?",(now_ms,limit)).fetchall()
+        query="SELECT * FROM forecasts WHERE actual_class IS NULL AND label_due_at_ms<=?"
+        args=[now_ms]
+        if model_version is not None:
+            query += " AND model_version=?"
+            args.append(model_version)
+        if symbol is not None:
+            query += " AND symbol=?"
+            args.append(symbol)
+        query += " ORDER BY label_due_at_ms,id LIMIT ?"
+        args.append(limit)
+        rows=self._db.execute(query,tuple(args)).fetchall()
         return tuple(PendingForecast(int(r["id"]),r["symbol"],int(r["predicted_at_ms"]),int(r["label_due_at_ms"]),
             tuple(json.loads(r["probabilities_json"])),tuple(json.loads(r["features_json"])),r["model_version"]) for r in rows)
 
