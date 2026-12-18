@@ -7,7 +7,7 @@ status: draft
 
 # PostgreSQL Engineering
 
-## Scope
+## Purpose
 Design correct, secure and maintainable PostgreSQL data layers. Confirm the deployed PostgreSQL major version before using version-specific features.
 
 ## Workflow
