@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from typing import Callable
 
 from .market_data import (
-    MarketDataError, NobitexPublicMarketData, parse_trades,
+    MarketDataError, MarketDataRateLimitError,
+    NobitexPublicMarketData, parse_trades,
 )
 from .storage import NobitexMarketStore, IngestResult
 
@@ -105,6 +106,12 @@ class NobitexTradeCollector:
             try:
                 self.collect_once()
                 consecutive_failures=0
+            except MarketDataRateLimitError as exc:
+                # Nobitex explicitly requires waiting for backOff before retrying.
+                # If its body is malformed/missing, use a conservative 30s pause.
+                cooldown = max(1.0, exc.backoff_seconds or 30.0)
+                self._stop.wait(cooldown)
+                consecutive_failures = 0
             except MarketDataError:
                 consecutive_failures=min(consecutive_failures+1,6)
             except CollectorError:
