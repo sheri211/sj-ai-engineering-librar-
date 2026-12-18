@@ -32,6 +32,16 @@ class ResearchAgentTests(unittest.TestCase):
                   AgentEvidence("ml","bullish",D("0.7"),D("1"),now,10)]
         self.assertEqual(council.evaluate(evidence,now_ms=now).action,"ABSTAIN")
 
+    def test_meta_agent_abstains_on_non_finite_evidence(self):
+        now=1766000000000
+        council=MetaAgent({"a":"1","b":"1","c":"1"},min_agents=3)
+        evidence=[AgentEvidence("a","bullish",D("NaN"),D("1"),now,1),
+                  AgentEvidence("b","bullish",D("0.8"),D("1"),now,1),
+                  AgentEvidence("c","bullish",D("0.8"),D("1"),now,1)]
+        result=council.evaluate(evidence,now_ms=now)
+        self.assertEqual(result.action,"ABSTAIN")
+        self.assertIn("a:invalid_evidence",result.abstentions)
+
     def test_drift_monitor_detects_accuracy_collapse(self):
         monitor=ModelDriftMonitor(min_window=20,accuracy_drop_limit=0.1)
         for i in range(20): monitor.add_reference(DriftObservation(i+1,(0.9,0.05,0.05),0,(float(i),)))
