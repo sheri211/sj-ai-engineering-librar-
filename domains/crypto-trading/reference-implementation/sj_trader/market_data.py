@@ -205,11 +205,14 @@ class NobitexPublicMarketData:
         self._timeout = timeout
         self._transport = transport
 
-    def order_book(self, symbol: str) -> OrderBook:
+    def order_book_payload(self, symbol: str) -> bytes:
+        """Return the exact raw documented public order-book response."""
         if not _SYMBOL.fullmatch(symbol):
             raise MarketDataError("invalid market symbol")
-        payload = self._transport(f"{self._base_url}/v3/orderbook/{symbol}", self._timeout)
-        return parse_order_book(symbol, payload)
+        return self._transport(f"{self._base_url}/v3/orderbook/{symbol}", self._timeout)
+
+    def order_book(self, symbol: str) -> OrderBook:
+        return parse_order_book(symbol, self.order_book_payload(symbol))
 
     def recent_trades_payload(self, symbol: str) -> bytes:
         """Return the raw documented public trades response for audit/storage."""
