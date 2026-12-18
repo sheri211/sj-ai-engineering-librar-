@@ -130,7 +130,49 @@ def search_skills(
     if limit < 1:
         raise ValueError("limit must be positive")
     entries = catalog if catalog is not None else load_skill_catalog()
-    terms = {part.casefold() for part in re.findall(r"[a-z0-9]+", query.casefold())}
+    normalized_query = query.casefold().replace("\\u200c", " ")
+    terms = {part.casefold() for part in re.findall(r"[a-z0-9]+", normalized_query)}
+    persian_aliases = {
+        "بازار": "market microstructure order book",
+        "سفارش": "order execution",
+        "سفارش گذاری": "nobitex order placement",
+        "لغو": "cancel order",
+        "معامله": "trading execution",
+        "ریسک": "risk exposure portfolio",
+        "سرمایه": "portfolio exposure position",
+        "داده": "market data ingestion",
+        "کندل": "ohlcv candle",
+        "تاریخچه": "historical dataset",
+        "استراتژی": "strategy research",
+        "بک تست": "backtesting",
+        "بک‌تست": "backtesting",
+        "هوش مصنوعی": "ai agent model",
+        "یادگیری ماشین": "ml model",
+        "خبر": "news sentiment",
+        "امنیت": "security credential",
+        "کلید": "credentials api",
+        "نوبیتکس": "nobitex",
+        "اتصال": "adapter api",
+        "وب سوکت": "websocket streaming",
+        "موجودی": "account balances portfolio",
+        "کارمزد": "fee execution cost",
+        "نقدشوندگی": "liquidity",
+        "حد ضرر": "drawdown daily loss risk",
+        "بازده": "performance attribution",
+        "بازیابی": "recovery backup",
+        "رابط کاربری": "desktop app persian rtl",
+        "فارسی": "persian rtl",
+        "گزارش": "audit reporting",
+        "پشتیبان": "backup recovery",
+        "زمان": "clock synchronization timestamp",
+        "اعتبارسنجی": "validation conformance",
+        "آزمون": "testing integration",
+        "نصب": "windows packaging signing",
+        "توقف اضطراری": "kill switch",
+    }
+    for phrase, english_terms in persian_aliases.items():
+        if phrase in normalized_query:
+            terms.update(english_terms.split())
     ranked: list[tuple[int, str, SkillDefinition]] = []
     for skill in entries:
         haystack = f"{skill.name} {skill.description}".casefold()
