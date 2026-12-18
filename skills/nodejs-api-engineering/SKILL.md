@@ -7,7 +7,7 @@ status: draft
 
 # Node.js API Engineering
 
-## Scope
+## Purpose
 Design and implement reliable Node.js services using the repository's existing runtime, framework and module system.
 
 ## Required inspection
