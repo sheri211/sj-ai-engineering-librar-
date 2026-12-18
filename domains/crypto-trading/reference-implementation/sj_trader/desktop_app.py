@@ -301,7 +301,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(_label("کتابخانه مهارت‌های SJ Trader", "PageTitle"))
         layout.addWidget(_label("۱۰۰ مهارت به‌صورت دارایی متنی در بسته Python قرار می‌گیرند. متن مهارت‌ها راهنمای غیرقابل‌اعتماد است و هیچ مجوز اجرایی ایجاد نمی‌کند.", "Muted"))
         self.skill_search = QLineEdit()
-        self.skill_search.setPlaceholderText("جست‌وجوی مهارت بر اساس نام یا توضیح انگلیسی...")
+        self.skill_search.setPlaceholderText("جست‌وجوی مهارت به فارسی یا انگلیسی...")
         layout.addWidget(self.skill_search)
         row = QHBoxLayout()
         self.skill_list = QListWidget()
