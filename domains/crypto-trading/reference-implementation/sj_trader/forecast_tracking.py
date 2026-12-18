@@ -34,7 +34,8 @@ def record_latest_forecast(ledger: PredictionLedger, model: ChronologicalSoftmax
 
 def resolve_matured_forecasts(ledger: PredictionLedger, candles: Sequence[Candle], *,
                               interval_ms: int, now_ms: int, edge_bps: float,
-                              symbol: str = "BTCIRT", model_version: str | None = None,\n                              limit: int = 1000) -> tuple[int,int]:
+                              symbol: str = "BTCIRT", model_version: str | None = None,
+                              limit: int = 1000) -> tuple[int,int]:
     """Resolve only when exact target candle exists and its close time has passed."""
     data = tuple(candles)
     if interval_ms <= 0 or now_ms <= 0 or not math.isfinite(edge_bps) or not 0 < edge_bps <= 500:
@@ -44,7 +45,8 @@ def resolve_matured_forecasts(ledger: PredictionLedger, candles: Sequence[Candle
     by_start = {c.timestamp_ms:c for c in data}
     resolved = waiting = 0
     threshold = edge_bps / 10000.0
-    for pending in ledger.pending_due(now_ms=now_ms, limit=limit,\n                                      model_version=model_version, symbol=symbol):
+    for pending in ledger.pending_due(now_ms=now_ms, limit=limit,
+                                      model_version=model_version, symbol=symbol):
         if pending.symbol != symbol:
             continue
         target_start = pending.label_due_at_ms - interval_ms
