@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sj-trader-safety-reference"
 version = "0.1.0"
-description = "Exchange-independent safety primitives for SJ Autonomous Crypto Trader"
+description = "Nobitex BTCIRT spot market-data and research components for SJ Trader"
 requires-python = ">=3.11"
 dependencies = []
 
