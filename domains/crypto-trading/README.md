@@ -69,3 +69,5 @@ The reference test suite has been executed through GitHub Actions on Windows and
 The reference implementation includes a provenance-aware BTCIRT dataset manifest with observed candle coverage, missing-slot ranges and a deterministic SHA-256 dataset hash. It explicitly labels polled recent-trade data as an observed partial stream: [Historical dataset design](docs/nobitex-historical-dataset.md).
 
 - Deterministic market regime classifier using Wilder ADX and ATR percentage. High-volatility labeling requires an explicit timeframe-specific threshold; it does not infer trend direction, news shocks or liquidity. See [market regime detection](docs/market-regime-detection.md).
+
+- Deterministic long-only spot backtest baseline: close-time signals execute at the next contiguous candle open, with explicit fees/slippage, cash/asset checks and no-lookahead equity accounting. Research limitations are documented in [backtest engine](docs/backtest-engine.md).
