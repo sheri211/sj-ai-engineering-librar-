@@ -83,4 +83,4 @@ The reference implementation includes a read-only skill loader at `reference-imp
 
 ## Windows desktop shell
 
-A Persian RTL PySide6 desktop shell is now available in `reference-implementation/sj_trader/desktop_app.py`. It includes a real 100-skill browser and explicit status pages; it deliberately does not fabricate live prices, balances or orders. See [Windows quick start](docs/windows-desktop-quickstart.md). Private account access, paper execution, order management, secure credential integration and signed production installer are not yet complete.
+A Persian RTL PySide6 desktop shell is now available in `reference-implementation/sj_trader/desktop_app.py`. It includes a real 100-skill browser, explicit status pages and a manual read-only BTCIRT order-book refresh from Nobitex public REST with a two-second request guard and stale-data warning; it deliberately does not fabricate balances or orders. See [Windows quick start](docs/windows-desktop-quickstart.md). Private account access, paper execution, order management, secure credential integration and signed production installer are not yet complete.
