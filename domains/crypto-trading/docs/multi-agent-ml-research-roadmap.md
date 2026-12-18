@@ -12,7 +12,7 @@ separate decision and is fail-closed. No win-rate or profitability claim is made
 prefixes and evaluates non-overlapping future blocks. Each fit delegates to the
 existing chronological model, which purges training rows whose target horizon
 crosses its inner split. Outer test candles are strictly later than the fit prefix.
-The report includes fold ranges, train/test counts, accuracy, balanced accuracy,
+The training path uses a deterministic, evenly spaced chronological cap of 10,000 rows to bound CPU cost on year-scale data (no random shuffle). The report includes fold ranges, train/test counts, accuracy, balanced accuracy,
 always-flat baseline, multiclass Brier score, log-loss and a SHA-256 hash over
 the complete OHLCV input.
 
