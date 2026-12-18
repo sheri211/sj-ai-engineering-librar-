@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt, QThread, Signal, QTimer, QStandardPaths
 from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QTabWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QLineEdit, QComboBox, QMessageBox, QFrame,
+    QLabel, QPushButton, QLineEdit, QComboBox, QMessageBox, QFrame, QListWidget, QTextEdit,
 )
 
 from sj_trader.market_data import NobitexPublicMarketData, OrderBook, parse_order_book
@@ -26,6 +26,7 @@ from sj_trader.windows_credentials import save_api_key, load_api_key, delete_api
 from sj_trader.nobitex_private import NobitexReadOnlyClient
 from sj_trader.order_manager import OrderManager
 from sj_trader.reconciliation import OrderSnapshot
+from sj_trader.skill_registry import load_skill_catalog, search_skills, read_skill
 
 
 
@@ -200,6 +201,7 @@ class Workbench(QMainWindow):
         self.tabs.addTab(self._research_tab(), "Backtest / Walk-Forward")
         self.tabs.addTab(self._paper_tab(), "Paper و ریسک")
         self.tabs.addTab(self._security_tab(), "امنیت و API")
+        self.tabs.addTab(self._skills_tab(), "کتابخانه مهارت‌ها")
         self.setCentralWidget(self.tabs)
         self.timer = QTimer(self)
         self.timer.setInterval(5000)
@@ -448,6 +450,57 @@ class Workbench(QMainWindow):
     def kill_paper(self):
         self.risk.emergency_stop("manual_kill_switch")
         self.paper_state.setText("توقف اضطراری فعال شد؛ سفارش Paper مسدود است.")
+
+    def _skills_tab(self):
+        page = QWidget()
+        box = QVBoxLayout(page)
+        box.addWidget(QLabel("کتابخانه مهارت‌های معامله‌گری — اسناد مرجع، نه عامل اجرایی مستقل"))
+        self.skill_search = QLineEdit()
+        self.skill_search.setPlaceholderText("جست‌وجوی فارسی یا انگلیسی در مهارت‌ها…")
+        box.addWidget(self.skill_search)
+        row = QHBoxLayout()
+        self.skill_list = QListWidget()
+        self.skill_content = QTextEdit()
+        self.skill_content.setReadOnly(True)
+        row.addWidget(self.skill_list, 1)
+        row.addWidget(self.skill_content, 3)
+        box.addLayout(row)
+        try:
+            self.skill_catalog = load_skill_catalog(expected_count=100)
+            self.skill_list.addItems([f"{s.name} — {s.status}" for s in self.skill_catalog])
+            self.skill_state = QLabel(f"{len(self.skill_catalog)} مهارت بارگذاری شد؛ وضعیت اعتبارسنجی هر مورد در فهرست مشخص است.")
+        except Exception as exc:
+            self.skill_catalog = ()
+            self.skill_state = QLabel("بارگذاری مهارت‌ها ناموفق: " + str(exc))
+        box.addWidget(self.skill_state)
+        self.skill_search.textChanged.connect(self.filter_skills)
+        self.skill_list.currentRowChanged.connect(self.show_skill)
+        if self.skill_list.count():
+            self.skill_list.setCurrentRow(0)
+        return page
+
+    def filter_skills(self, query):
+        self.skill_list.clear()
+        if not query.strip():
+            matches = self.skill_catalog
+        else:
+            try:
+                matches = search_skills(query, limit=100, catalog=self.skill_catalog)
+            except Exception:
+                matches = ()
+        for skill in matches:
+            self.skill_list.addItem(f"{skill.name} — {skill.status}")
+
+    def show_skill(self, row):
+        if row < 0 or row >= self.skill_list.count():
+            self.skill_content.clear()
+            return
+        label = self.skill_list.item(row).text()
+        name = label.split(" — ", 1)[0]
+        try:
+            self.skill_content.setPlainText(read_skill(name, self.skill_catalog))
+        except Exception as exc:
+            self.skill_content.setPlainText("خواندن مهارت ناموفق: " + str(exc))
 
     def _security_tab(self):
         page = QWidget()
