@@ -8,7 +8,7 @@ def trade(ts, price, volume="1", side="buy"):
 
 class CandleAggregationTests(unittest.TestCase):
     def test_builds_ohlcv_and_sorts_out_of_order_trades(self):
-        rows=[trade(1200,"12","2"),trade(1000,"10","1"),trade(1100,"11","3","sell")]
+        rows=[trade(2200,"12","2"),trade(1000,"10","1"),trade(1100,"11","3","sell")]
         got=build_candles(rows,1000,as_of_ms=2000)
         self.assertEqual(len(got),2)
         first=got[0].candle
