@@ -1,6 +1,6 @@
 # 0–100 Skill Roadmap
 
-The number is a coverage index, not a claim that 100 skills are already implemented. Audit on 2026-12-18: 25 skill files are authored; all are draft, none are yet independently reviewed/validated/stable. See [skill coverage audit](skill-coverage.md).
+The number is a coverage index, not a claim that 100 skills are already implemented. Audit on 2026-12-18: 39 skill files are authored; all are draft, none are yet independently reviewed/validated/stable. See [skill coverage audit](skill-coverage.md).
 
 | Range | Domain | Planned skills |
 |---|---|---|
@@ -20,7 +20,7 @@ Build and test 01–10, 21–30, 31–40, 41–50 and 51–60 before any autonom
 
 ## Implemented skill IDs (authored, draft only)
 
-The current 25 authored skills are:
+The current 39 authored skills are:
 `nobitex-api-contract`, `quant-research-validation`, `trading-bot-taxonomy`,
 `order-execution-safety`, `portfolio-risk-controls`, `market-data-quality`,
 `strategy-validation`, `secure-exchange-credentials`, `professional-strategy-research`,
@@ -32,3 +32,5 @@ The current 25 authored skills are:
 `configuration-validation`.
 
 Authored does not mean implemented in the application or approved for production. The dedicated workflow `.github/workflows/validate-crypto-skills.yml` validates metadata and required sections only.
+
+The 14 additional skills added in the latest expansion are: `nobitex-websocket-streaming`, `nobitex-market-metadata`, `private-api-permission-boundaries`, `daily-loss-circuit-breakers`, `stress-testing-tail-risk`, `regime-conditioned-evaluation`, `point-in-time-data-provenance`, `dataset-audit-reproducibility`, `persian-rtl-desktop-ux`, `backup-recovery-operations`, `clock-synchronization`, `network-hardening`, `paper-soak-live-release-gate`, `performance-attribution`.
