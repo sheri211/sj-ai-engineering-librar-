@@ -116,6 +116,8 @@ def run_backtest(
     rejection instead of silently filling at a later bar. This module models
     spot buys/sells only; it has no exchange connectivity or order side effects.
     """
+    if not isinstance(config, BacktestConfig):
+        raise BacktestError("config must be BacktestConfig")
     if not candles:
         raise BacktestError("candles must not be empty")
     if any(not isinstance(item, Candle) for item in candles):
@@ -137,7 +139,7 @@ def run_backtest(
         raise BacktestError("every signal must reference the end of an input candle")
     scheduled = {}
     rejected = []
-    for decision_time, signal in by_decision.items():
+    for decision_time, signal in sorted(by_decision.items()):
         index = candle_ends[decision_time]
         if index + 1 >= len(candles):
             rejected.append(RejectedSignal(decision_time, "no_next_candle"))
