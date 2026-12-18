@@ -160,7 +160,7 @@ def train_chronological_model(candles: Sequence[Candle], *, interval_ms: int,
         raise ForecastError("train_fraction must be between 0.60 and 0.85")
     if not 1 <= epochs <= 5000 or not 0 < learning_rate <= 1 or not 0 <= l2 <= 1:
         raise ForecastError("invalid optimizer configuration")
-    if isinstance(max_training_samples, bool) or max_training_samples < 100:
+    if isinstance(max_training_samples, bool) or not isinstance(max_training_samples, int) or max_training_samples < 100:
         raise ForecastError("max_training_samples must be at least 100")
     if not math.isfinite(edge_bps) or not 0 < edge_bps <= 500:
         raise ForecastError("edge_bps must be finite and in (0, 500]")
