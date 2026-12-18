@@ -100,6 +100,10 @@ class PaperTradingEngine:
     def close(self) -> None:
         self.db.close()
 
+    def balances(self) -> tuple[Decimal, Decimal]:
+        """Return persisted virtual quote/base balances without mark-to-market."""
+        return self._balances()
+
     def _balances(self) -> tuple[Decimal, Decimal]:
         row = self.db.execute("SELECT quote,base FROM paper_meta WHERE id=1").fetchone()
         return Decimal(row[0]), Decimal(row[1])
