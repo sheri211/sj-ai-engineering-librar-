@@ -6,6 +6,8 @@ on:
     paths:
       - "domains/crypto-trading/skills/**"
       - "domains/crypto-trading/docs/skill-coverage.md"
+      - "domains/crypto-trading/docs/skill-evaluation-cases.json"
+      - "scripts/validate_crypto_skill_cases.py"
       - "scripts/validate_crypto_skills.py"
       - ".github/workflows/validate-crypto-skills.yml"
   pull_request:
@@ -29,3 +31,5 @@ jobs:
           python-version: "3.12"
       - name: Validate crypto skill catalog
         run: python scripts/validate_crypto_skills.py
+      - name: Validate skill routing and safety cases
+        run: python scripts/validate_crypto_skill_cases.py
