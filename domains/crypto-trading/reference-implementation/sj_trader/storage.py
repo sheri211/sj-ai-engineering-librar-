@@ -61,73 +61,72 @@ class NobitexMarketStore:
         if version > SCHEMA_VERSION:
             raise StoreError("database schema is newer than this application")
         if version < 1:
-            self._conn.execute("BEGIN IMMEDIATE")
-            try:
-                self._conn.executescript("""
-                CREATE TABLE raw_batches (
-                    id INTEGER PRIMARY KEY,
-                    venue TEXT NOT NULL CHECK(venue='nobitex'),
-                    endpoint TEXT NOT NULL,
-                    symbol TEXT NOT NULL,
-                    received_at_ms INTEGER NOT NULL,
-                    exchange_watermark_ms INTEGER,
-                    payload_sha256 TEXT NOT NULL,
-                    raw_payload BLOB NOT NULL,
-                    UNIQUE(venue, endpoint, symbol, payload_sha256)
-                );
-                CREATE TABLE trades (
-                    id INTEGER PRIMARY KEY,
-                    batch_id INTEGER NOT NULL REFERENCES raw_batches(id) ON DELETE CASCADE,
-                    row_index INTEGER NOT NULL,
-                    event_time_ms INTEGER NOT NULL,
-                    price TEXT NOT NULL,
-                    volume TEXT NOT NULL,
-                    side TEXT NOT NULL CHECK(side IN ('buy','sell')),
-                    UNIQUE(batch_id, row_index)
-                );
-                CREATE INDEX trades_symbol_time_idx ON raw_batches(symbol);
-                CREATE TABLE candles (
-                    venue TEXT NOT NULL CHECK(venue='nobitex'),
-                    symbol TEXT NOT NULL,
-                    interval_ms INTEGER NOT NULL CHECK(interval_ms > 0),
-                    start_ms INTEGER NOT NULL,
-                    open TEXT NOT NULL,
-                    high TEXT NOT NULL,
-                    low TEXT NOT NULL,
-                    close TEXT NOT NULL,
-                    volume TEXT NOT NULL,
-                    trade_count INTEGER NOT NULL CHECK(trade_count >= 0),
-                    is_closed INTEGER NOT NULL CHECK(is_closed IN (0,1)),
-                    source_batch_id INTEGER REFERENCES raw_batches(id),
-                    PRIMARY KEY(venue,symbol,interval_ms,start_ms)
-                );
-                CREATE TABLE ingestion_runs (
-                    id INTEGER PRIMARY KEY,
-                    venue TEXT NOT NULL CHECK(venue='nobitex'),
-                    endpoint TEXT NOT NULL,
-                    symbol TEXT NOT NULL,
-                    started_at_ms INTEGER NOT NULL,
-                    completed_at_ms INTEGER,
-                    status TEXT NOT NULL CHECK(status IN ('started','success','failed')),
-                    error_code TEXT
-                );
-                CREATE TABLE data_gaps (
-                    id INTEGER PRIMARY KEY,
-                    venue TEXT NOT NULL CHECK(venue='nobitex'),
-                    symbol TEXT NOT NULL,
-                    interval_ms INTEGER NOT NULL,
-                    gap_start_ms INTEGER NOT NULL,
-                    gap_end_ms INTEGER NOT NULL,
-                    detected_at_ms INTEGER NOT NULL,
-                    status TEXT NOT NULL CHECK(status IN ('open','resolved','unrecoverable')),
-                    UNIQUE(venue,symbol,interval_ms,gap_start_ms,gap_end_ms)
-                );
-                """)
-                self._conn.execute("UPDATE schema_meta SET version=1 WHERE id=1")
-                self._conn.execute("COMMIT")
-            except Exception:
-                self._conn.execute("ROLLBACK")
-                raise
+            # executescript owns transaction boundaries; include the version bump
+            # inside the same explicit SQL transaction as the DDL.
+            self._conn.executescript("""
+            BEGIN IMMEDIATE;
+            CREATE TABLE raw_batches (
+                id INTEGER PRIMARY KEY,
+                venue TEXT NOT NULL CHECK(venue='nobitex'),
+                endpoint TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                received_at_ms INTEGER NOT NULL,
+                exchange_watermark_ms INTEGER,
+                payload_sha256 TEXT NOT NULL,
+                raw_payload BLOB NOT NULL,
+                UNIQUE(venue, endpoint, symbol, payload_sha256)
+            );
+            CREATE TABLE trades (
+                id INTEGER PRIMARY KEY,
+                batch_id INTEGER NOT NULL REFERENCES raw_batches(id) ON DELETE CASCADE,
+                row_index INTEGER NOT NULL,
+                event_time_ms INTEGER NOT NULL,
+                price TEXT NOT NULL,
+                volume TEXT NOT NULL,
+                side TEXT NOT NULL CHECK(side IN ('buy','sell')),
+                UNIQUE(batch_id, row_index)
+            );
+            CREATE INDEX trades_batch_idx ON trades(batch_id);
+            CREATE INDEX raw_batches_symbol_idx ON raw_batches(symbol);
+            CREATE TABLE candles (
+                venue TEXT NOT NULL CHECK(venue='nobitex'),
+                symbol TEXT NOT NULL,
+                interval_ms INTEGER NOT NULL CHECK(interval_ms > 0),
+                start_ms INTEGER NOT NULL,
+                open TEXT NOT NULL,
+                high TEXT NOT NULL,
+                low TEXT NOT NULL,
+                close TEXT NOT NULL,
+                volume TEXT NOT NULL,
+                trade_count INTEGER NOT NULL CHECK(trade_count >= 0),
+                is_closed INTEGER NOT NULL CHECK(is_closed IN (0,1)),
+                source_batch_id INTEGER REFERENCES raw_batches(id),
+                PRIMARY KEY(venue,symbol,interval_ms,start_ms)
+            );
+            CREATE TABLE ingestion_runs (
+                id INTEGER PRIMARY KEY,
+                venue TEXT NOT NULL CHECK(venue='nobitex'),
+                endpoint TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                started_at_ms INTEGER NOT NULL,
+                completed_at_ms INTEGER,
+                status TEXT NOT NULL CHECK(status IN ('started','success','failed')),
+                error_code TEXT
+            );
+            CREATE TABLE data_gaps (
+                id INTEGER PRIMARY KEY,
+                venue TEXT NOT NULL CHECK(venue='nobitex'),
+                symbol TEXT NOT NULL,
+                interval_ms INTEGER NOT NULL,
+                gap_start_ms INTEGER NOT NULL,
+                gap_end_ms INTEGER NOT NULL,
+                detected_at_ms INTEGER NOT NULL,
+                status TEXT NOT NULL CHECK(status IN ('open','resolved','unrecoverable')),
+                UNIQUE(venue,symbol,interval_ms,gap_start_ms,gap_end_ms)
+            );
+            UPDATE schema_meta SET version=1 WHERE id=1;
+            COMMIT;
+            """)
 
     def schema_version(self) -> int:
         return int(self._conn.execute("SELECT version FROM schema_meta WHERE id=1").fetchone()[0])
