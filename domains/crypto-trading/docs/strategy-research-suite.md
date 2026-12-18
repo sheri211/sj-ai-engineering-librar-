@@ -8,7 +8,7 @@
 - Bollinger: lower-band reclaim entry and mid-band loss exit.
 - Breakout: close crosses above/below the prior lookback high/low; current candle is excluded from the reference range.
 - Regime labels: ADX + EMA direction + ATR/close percentage classify unknown, uptrend, downtrend, range, and high-volatility. Descriptive only, not forecasts.
-- Walk-forward ranking: chronological prefix-only evaluation; each fold starts with fresh quote cash. Ranking uses median fold return, median drawdown and fold-return dispersion.
+- Walk-forward ranking: chronological prefix-only evaluation; each fold starts with fresh quote cash. Each fold is compared with its own Buy & Hold baseline over the exact same test bars and fee/slippage settings. Ranking uses median excess return, median strategy drawdown and excess-return dispersion.
 
 ## Causality and execution assumptions
 
@@ -22,8 +22,8 @@ The current Nobitex collector polls recent trades. Its manifests are normally ob
 
 ## Ranking score
 
-rank_score = median(fold returns) - median(fold max drawdown) - (max fold return - min fold return)/2.
+rank_score = median(strategy return - Buy & Hold return) - median(strategy max drawdown) - (max fold excess return - min fold excess return)/2.
 
-This is a transparent research heuristic, not a statistically calibrated objective or forecast. Compare strategies against Buy & Hold over identical spans and assumptions; inspect fold dispersion, trade count, fees, rejected signals and drawdowns. Do not tune on the final test period.
+This is a transparent research heuristic, not a statistically calibrated objective or forecast. Every StrategyEvaluation stores the paired per-fold Buy & Hold performance reports and median excess return. Inspect fold dispersion, trade count, fees, rejected signals and drawdowns. Do not tune on the final test period.
 
 All components are research-only. No API credentials, private endpoints, or order submission are used.
