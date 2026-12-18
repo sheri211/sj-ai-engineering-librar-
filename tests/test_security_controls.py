@@ -3,7 +3,7 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-ACTION = re.compile(r"^\\s*uses:\\s*([^@\\s]+)@([^\\s#]+)", re.M)
+ACTION = re.compile(r"^\s*uses:\s*([^@\s]+)@([^\s#]+)", re.M)
 
 class SecurityControlTests(unittest.TestCase):
     def test_external_workflow_actions_are_pinned_to_full_sha(self):
