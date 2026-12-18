@@ -40,6 +40,11 @@ class OrderBookParsingTests(unittest.TestCase):
         with self.assertRaises(MarketDataError):
             parse_order_book("BTCIRT", bad)
 
+    def test_rejects_crossed_or_locked_book(self):
+        bad = dict(BOOK, bids=[["101", "1"], ["99", "1"]])
+        with self.assertRaises(MarketDataError):
+            parse_order_book("BTCIRT", bad)
+
     def test_rejects_zero_or_nonfinite_price(self):
         bad = dict(BOOK, lastTradePrice="NaN")
         with self.assertRaises(MarketDataError):
