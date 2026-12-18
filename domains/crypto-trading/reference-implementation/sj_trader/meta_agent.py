@@ -47,12 +47,18 @@ class MetaAgent:
                 abstentions.append(item.name+":invalid_or_unavailable"); continue
             if item.observed_at_ms>now_ms or now_ms-item.observed_at_ms>self.max_age_ms:
                 abstentions.append(item.name+":stale"); continue
-            if item.evidence_count<1 or not 0<=item.score<=1 or not 0<=item.reliability<=1:
+            try:
+                score=Decimal(str(item.score)); reliability=Decimal(str(item.reliability))
+                valid=(item.evidence_count>=1 and score.is_finite() and reliability.is_finite()
+                       and Decimal(0)<=score<=Decimal(1) and Decimal(0)<=reliability<=Decimal(1))
+            except Exception:
+                valid=False
+            if not valid:
                 abstentions.append(item.name+":invalid_evidence"); continue
-            if item.reliability==0: abstentions.append(item.name+":zero_reliability"); continue
+            if reliability==0: abstentions.append(item.name+":zero_reliability"); continue
             direction=Decimal(1) if item.direction=="bullish" else Decimal(-1) if item.direction=="bearish" else Decimal(0)
-            weight=self.weights[item.name]*item.reliability
-            accepted.append((item.name,direction*item.score,weight))
+            weight=self.weights[item.name]*reliability
+            accepted.append((item.name,direction*score,weight))
         if len(accepted)<self.min_agents:
             return MetaDecision("ABSTAIN",Decimal(0),Decimal(0),Decimal(0),(),tuple(abstentions),("insufficient_independent_agents",))
         total=sum((w for _,_,w in accepted),Decimal(0))
