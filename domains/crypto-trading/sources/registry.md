@@ -1,24 +1,29 @@
 # Source Registry
 
-Review status is explicit: **Primary** means authoritative for that subject; **Candidate** means useful but requires a security, maintenance, compatibility and license review before adoption. Access date: 2026-12-18.
+Review snapshot: 2026-12-18. **Primary** means authoritative for the stated subject. **Candidate** means architecture/research reference only until current code, release health, security, license and compatibility are independently checked.
 
-| Source | Role | License/status | Use and caveats |
+| Source | Role | License/status | Adoption notes |
 |---|---|---|---|
-| [Nobitex API docs](https://apidocs.nobitex.ir/) | Exchange contract | Official documentation | Primary authority for endpoints, authentication, limits, symbols and order behavior. Re-check before each release. |
-| [nobitex/docs-api](https://github.com/nobitex/docs-api) | Versioned official docs | Apache-2.0 shown by GitHub | Mirror/reference source; pin reviewed commit and retain attribution. |
-| [ML4T Agent Skills](https://github.com/ml4t/skills) | Quant research skills | Apache-2.0 | Strong candidate for leakage-safe ML, validation, backtesting, risk metrics and agent governance. Review each skill; do not blindly import all. |
-| [Algo-Trading-Skills](https://github.com/HimanshuJ16/Algo-Trading-Skills) | Broad skill catalog | Apache-2.0 claimed upstream | Candidate only: very large community catalog; independently inspect code, tests, provenance, dependencies and claims before adopting. |
-| [backtesting.py](https://github.com/kernc/backtesting.py) | Backtest engine | AGPL-3.0 | Useful research reference; AGPL obligations may be incompatible with a proprietary distributed app. Do not copy/adopt without license review. |
-| [Jesse](https://github.com/jesse-ai/jesse) | Crypto research/backtest/live framework | Verify current license and exchange support before use | Candidate architecture/reference; not assumed to support Nobitex. |
-| [Freqtrade](https://github.com/freqtrade/freqtrade) | Crypto bot/backtesting/optimization | Verify current license and compatibility | Candidate reference; exchange support must not be assumed. |
-| [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) | Application security controls | OWASP project | Security verification baseline; map applicable controls to desktop/local service. |
-| [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html) | Credential handling | OWASP project | Secret lifecycle, storage, rotation and exposure response. |
-| [Python documentation](https://docs.python.org/3/) | Runtime contracts | PSF license | Pin supported Python version; use official docs. |
-| [SQLite documentation](https://www.sqlite.org/docs.html) | Local persistence | SQLite public domain | Transactions, locking, backup and migration design. |
+| [Nobitex API docs](https://apidocs.nobitex.ir/) | Exchange contract | Official | Primary authority. Re-check endpoint, API-key scope, rate limit, symbol rules and WS details before each release. |
+| [nobitex/docs-api](https://github.com/nobitex/docs-api) | Versioned official docs | Apache-2.0 in repository | Documentation source; retain attribution. This does not grant exchange/API rights. |
+| [Freqtrade](https://github.com/freqtrade/freqtrade) | Spot bot lifecycle, dry-run, strategy protections | Candidate; verify current license and dependencies | Borrow testable patterns; Nobitex connector is not assumed. |
+| [Hummingbot](https://github.com/hummingbot/hummingbot) | Connector architecture, market making, arbitrage, executors | Apache-2.0 per repository | Strong execution/connector reference; don't assume market-making suitability or Nobitex support. |
+| [Jesse](https://github.com/jesse-ai/jesse) | Crypto research and backtesting | Verify current license | Candidate research reference; validate fill model and exchange support. |
+| [NautilusTrader](https://github.com/nautechsystems/nautilus_trader) | Deterministic event-driven research/simulation/live architecture | Verify current license/version | High-quality architecture candidate; heavier stack than initial Windows-first scope. |
+| [QuantConnect LEAN](https://github.com/QuantConnect/Lean) | Multi-asset algorithm engine | Verify current license and deployment terms | Reference for engine abstractions and research workflows. |
+| [OctoBot](https://github.com/Drakkar-Software/OctoBot) | Modular bot/strategy ecosystem | Verify current repo and component status | Feature taxonomy only until maintenance and license review; related tentacles repo observed archived. |
+| [backtesting.py](https://github.com/kernc/backtesting.py) | Lightweight backtesting | AGPL-3.0 | Legal review required before incorporation into a proprietary distributed product. |
+| [vectorbt](https://github.com/polakowo/vectorbt) | Vectorized portfolio research | Review edition/license | Useful for research, not a substitute for event-driven execution simulation. |
+| [ML4T Agent Skills](https://github.com/ml4t/skills) | Quant research skill patterns | Verify current license and individual skill provenance | Review each skill and tests before importing. |
+| [OWASP Secrets Management](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html) | Credential lifecycle | OWASP | Primary security guidance for storage, rotation and auditing. |
+| [OWASP Software Supply Chain Security](https://cheatsheetseries.owasp.org/cheatsheets/Software_Supply_Chain_Security_Cheat_Sheet.html) | Dependency and build security | OWASP | Use for dependency inventory and release controls. |
+| [Python docs](https://docs.python.org/3/) | Runtime contracts | PSF | Pin supported runtime and test on target Windows version. |
+| [SQLite docs](https://www.sqlite.org/docs.html) | Local persistence | Public domain | Transactions, backup, WAL and recovery guidance. |
 
 ## Adoption rules
-1. Record exact upstream URL, commit/tag, retrieval date, license and files imported.
-2. Prefer official exchange docs and standards over blog posts or generated summaries.
-3. Never vendor a repository wholesale without reviewing its license, dependencies, security posture and relevance.
-4. Skills imported into this library must have local acceptance tests and explicit "when not to use" boundaries.
-5. No strategy performance claim is accepted without reproducible data, methodology, costs and out-of-sample evidence.
+1. Record immutable upstream commit/tag, retrieval date, license, files imported and modifications.
+2. Review transitive dependencies and security advisories.
+3. Do not copy entire repositories merely because they are popular.
+4. Keep AGPL/GPL and other reciprocal-license components isolated until legal compatibility is established.
+5. Never represent a third-party framework as a Nobitex connector without a verified adapter and contract tests.
+6. Strategy performance claims require reproducible data, costs, out-of-sample results and uncertainty reporting.
