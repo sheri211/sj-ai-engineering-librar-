@@ -33,3 +33,11 @@ High-voltage EV systems, airbags/SRS, fuel systems, lifting, rotating machinery,
 ## Data provenance
 
 Store source, document identifier/version/date, market, vehicle applicability, confidence, and review status with technical data. Do not redistribute copyrighted OEM manuals or proprietary datasets without permission.
+
+## Purpose
+
+Support evidence-based vehicle diagnosis and repair planning while respecting vehicle-specific applicability and physical safety.
+
+## Validation
+
+Confirm vehicle identity and source applicability; compare measured results with authoritative specifications; verify the repair under the original conditions; retain before/after evidence and tool details.
