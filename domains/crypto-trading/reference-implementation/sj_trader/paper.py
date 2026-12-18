@@ -123,54 +123,63 @@ class PaperTradingEngine:
         cid = client_id or str(uuid4())
         if not cid or len(cid) > 100:
             raise PaperTradingError("invalid client_id")
-        existing = self.db.execute("SELECT order_id,side,quantity,average_price,fee_quote,quote_delta,base_delta,timestamp_ms FROM paper_fills WHERE client_id=?", (cid,)).fetchone()
-        if existing:
-            return PaperFill(existing[0], existing[1], *(Decimal(x) for x in existing[2:7]), existing[7])
-        levels = book.asks if side == "buy" else book.bids
-        remaining, gross, spent = qty, Decimal(0), Decimal(0)
-        for level in levels:
-            take = min(remaining, level.quantity)
-            gross += take
-            spent += take * level.price
-            remaining -= take
-            if remaining == 0:
-                break
-        if remaining > 0:
-            raise PaperTradingError("insufficient visible order-book depth; no fill recorded")
-        avg = spent / qty
-        fee = spent * self.fee_bps / Decimal(10000)
-        if spent > self.max_order_quote:
-            raise PaperTradingError("paper order exceeds configured quote notional limit")
-        quote, base = self._balances()
-        if side == "buy":
-            total = spent + fee
-            if total > quote:
-                raise PaperTradingError("insufficient paper quote balance")
-            qdelta, bdelta = -total, qty
-        else:
-            if qty > base:
-                raise PaperTradingError("insufficient paper base balance")
-            qdelta, bdelta = spent - fee, -qty
-        snapshot = json.dumps({
-            "symbol": book.symbol, "time": book.last_update_ms,
-            "bids": [[str(x.price), str(x.quantity)] for x in book.bids],
-            "asks": [[str(x.price), str(x.quantity)] for x in book.asks],
-        }, sort_keys=True, separators=(",", ":")).encode()
-        digest = hashlib.sha256(snapshot).hexdigest()
-        oid, ts = f"PAPER-{uuid4().hex}", now
+
+        # Serialize idempotency lookup, balance check and ledger mutation.
+        # This prevents concurrent Paper sessions from overspending the same balance.
         self.db.execute("BEGIN IMMEDIATE")
         try:
+            existing = self.db.execute(
+                "SELECT order_id,side,quantity,average_price,fee_quote,quote_delta,base_delta,timestamp_ms "
+                "FROM paper_fills WHERE client_id=?", (cid,)).fetchone()
+            if existing:
+                if existing[1] != side or Decimal(existing[2]) != qty:
+                    raise PaperTradingError("client_id was already used for a different order")
+                result = PaperFill(existing[0], existing[1],
+                    *(Decimal(x) for x in existing[2:7]), existing[7])
+                self.db.execute("COMMIT")
+                return result
+
+            levels = book.asks if side == "buy" else book.bids
+            remaining, spent = qty, Decimal(0)
+            for level in levels:
+                take = min(remaining, level.quantity)
+                spent += take * level.price
+                remaining -= take
+                if remaining == 0:
+                    break
+            if remaining > 0:
+                raise PaperTradingError("insufficient visible order-book depth; no fill recorded")
+            avg = spent / qty
+            fee = spent * self.fee_bps / Decimal(10000)
+            if spent > self.max_order_quote:
+                raise PaperTradingError("paper order exceeds configured quote notional limit")
+            quote, base = self._balances()
+            if side == "buy":
+                total = spent + fee
+                if total > quote:
+                    raise PaperTradingError("insufficient paper quote balance")
+                qdelta, bdelta = -total, qty
+            else:
+                if qty > base:
+                    raise PaperTradingError("insufficient paper base balance")
+                qdelta, bdelta = spent - fee, -qty
+            snapshot = json.dumps({
+                "symbol": book.symbol, "time": book.last_update_ms,
+                "bids": [[str(x.price), str(x.quantity)] for x in book.bids],
+                "asks": [[str(x.price), str(x.quantity)] for x in book.asks],
+            }, sort_keys=True, separators=(",", ":")).encode()
+            digest = hashlib.sha256(snapshot).hexdigest()
+            oid, ts = f"PAPER-{uuid4().hex}", now
             self.db.execute("INSERT INTO paper_fills VALUES(?,?,?,?,?,?,?,?,?,?)",
                 (cid, oid, side, str(qty), str(avg), str(fee), str(qdelta),
                  str(bdelta), ts, digest))
             self.db.execute("UPDATE paper_meta SET quote=?,base=? WHERE id=1",
                             (str(quote + qdelta), str(base + bdelta)))
             self.db.execute("COMMIT")
+            return PaperFill(oid, side, qty, avg, fee, qdelta, bdelta, ts)
         except Exception:
             self.db.execute("ROLLBACK")
             raise
-        return PaperFill(oid, side, qty, avg, fee, qdelta, bdelta, ts)
-
 
     def daily_pnl_quote(self, mark_price: Decimal | str, *, now_ms: int | None = None) -> Decimal:
         """Return UTC-day mark-to-market PnL against the first observed equity that day."""
