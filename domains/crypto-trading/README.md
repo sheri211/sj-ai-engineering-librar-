@@ -79,3 +79,8 @@ The reference implementation includes a provenance-aware BTCIRT dataset manifest
 ## Skill catalog runtime
 
 The reference implementation includes a read-only skill loader at `reference-implementation/sj_trader/skill_registry.py` with metadata discovery, safe content retrieval and deterministic lexical lookup. The build process bundles all 100 Markdown assets into the Python wheel, and CI verifies the installed package outside the source checkout. It does not execute arbitrary Markdown, grant permissions or authorize orders. Full desktop UI integration and production product shell remain incomplete; see [skill runtime integration](docs/skill-runtime-integration.md).
+
+
+## Windows desktop shell
+
+A Persian RTL PySide6 desktop shell is now available in `reference-implementation/sj_trader/desktop_app.py`. It includes a real 100-skill browser and explicit status pages; it deliberately does not fabricate live prices, balances or orders. See [Windows quick start](docs/windows-desktop-quickstart.md). Private account access, paper execution, order management, secure credential integration and signed production installer are not yet complete.
