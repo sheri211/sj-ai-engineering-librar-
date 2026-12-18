@@ -8,7 +8,7 @@ import hashlib
 import math
 from typing import Sequence
 from .indicators import Candle
-from .ml_forecaster import ForecastError, train_chronological_model, _dataset_digest
+from .ml_forecaster import ForecastError, train_chronological_model, _dataset_digest, _features
 
 @dataclass(frozen=True)
 class WalkForwardFold:
@@ -61,11 +61,11 @@ def evaluate_expanding_walk_forward(candles: Sequence[Candle], *, interval_ms: i
         if test_end - cursor < 30:
             break
         fitted = train_chronological_model(fit_data, interval_ms=interval_ms, horizon=horizon,
-            edge_bps=edge_bps, train_fraction=0.85, epochs=epochs)
+            edge_bps=edge_bps, train_fraction=0.85, epochs=epochs, max_training_samples=10000)
         probs, labels, counts = [], [], [0, 0, 0]
         threshold = edge_bps / 10000.0
         for i in range(cursor, test_end):
-            p = fitted.model.probabilities(data[:i + 1])
+            p = fitted.model.probabilities_for_features(_features(data, i))
             future_return = math.log(float(data[i + horizon].close) / float(data[i].close))
             label = 0 if future_return < -threshold else 2 if future_return > threshold else 1
             probs.append(p); labels.append(label); counts[label] += 1
