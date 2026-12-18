@@ -52,5 +52,5 @@ class MLForecasterTests(unittest.TestCase):
         self.assertFalse(hasattr(prediction,"execute"))
 
 
-if __continue__ == "__main__":
+if __name__ == "__main__":
     unittest.main()
