@@ -36,3 +36,17 @@ depth. They do not prove order cancellations or spoofing. Snapshot sampling
 can miss events between captures. No execution, Paper or Live order routing is
 performed. The report is hypothetical research output and makes no claim of
 predictive edge or profitability.
+
+
+## Windows PowerShell
+
+From the `reference-implementation` directory, after collecting public BTCIRT
+order-book snapshots:
+
+```powershell
+python .\scripts\report_market_state.py --database .\data\nobitex-market.sqlite3 --symbol BTCIRT --start-ms <START_UNIX_MS> --end-ms <END_UNIX_MS> --top-n 5 --imbalance-window 5 --minimum-directional-samples 4 --persistence-threshold 0.80
+```
+
+Replace the timestamp placeholders with real Unix-millisecond values. The end
+timestamp is exclusive. A short or sparse dataset will produce UNKNOWN or
+insufficient-history states rather than fabricated directional evidence.
