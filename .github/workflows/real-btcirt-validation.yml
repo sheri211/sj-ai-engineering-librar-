@@ -7,6 +7,11 @@ on:
     paths:
       - ".github/workflows/real-btcirt-validation.yml"
       - "domains/crypto-trading/reference-implementation/scripts/run_real_btcirt_validation.py"
+      - "domains/crypto-trading/reference-implementation/scripts/run_nobitex_btcirt_research.py"
+      - "domains/crypto-trading/reference-implementation/sj_trader/cost_sensitivity.py"
+      - "domains/crypto-trading/reference-implementation/sj_trader/execution_latency.py"
+      - "domains/crypto-trading/reference-implementation/sj_trader/orderbook_replay.py"
+      - "domains/crypto-trading/reference-implementation/sj_trader/orderbook_backtest.py"
       - "domains/crypto-trading/reference-implementation/sj_trader/ml_walk_forward.py"
       - "domains/crypto-trading/reference-implementation/sj_trader/ml_forecaster.py"
       - "domains/crypto-trading/reference-implementation/sj_trader/ml_model_selection.py"
@@ -43,8 +48,8 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          TO_EPOCH=$(python -c "import time; print(int(time.time()))")
-          FROM_EPOCH=$(python -c "import time; print(int(time.time()) - 365*24*60*60)")
+          TO_EPOCH=$(python -c "import time; print((int(time.time()) // 3600) * 3600)")
+          FROM_EPOCH=$((TO_EPOCH - 365*24*60*60))
           python scripts/run_real_btcirt_validation.py \
             --from "$FROM_EPOCH" \
             --to "$TO_EPOCH" \
@@ -60,6 +65,20 @@ jobs:
             --nested-selection \
             --nested-max-training-samples 2500 \
             --output reports/real-btcirt-validation.json
+          python scripts/run_nobitex_btcirt_research.py \
+            --database data/real-btcirt.sqlite3 \
+            --from-ms "$((FROM_EPOCH * 1000))" \
+            --to-ms "$((TO_EPOCH * 1000))" \
+            --interval-ms 3600000 \
+            --training-bars 500 \
+            --test-bars 500 \
+            --step-bars 500 \
+            --minimum-coverage 0.95 \
+            --fee-grid-bps 0,5,10,20 \
+            --spread-grid-bps 0,10,25 \
+            --slippage-grid-bps 0,5,10 \
+            --latency-grid-ms 0,250,500,1000,2000 \
+            --output reports/btcirt-economic-evaluation
       - name: Upload reproducible dataset report
         if: always()
         uses: actions/upload-artifact@v4
@@ -67,6 +86,8 @@ jobs:
           name: sj-trader-real-btcirt-oos-report
           path: |
             domains/crypto-trading/reference-implementation/reports/real-btcirt-validation.json
+            domains/crypto-trading/reference-implementation/reports/btcirt-economic-evaluation.json
+            domains/crypto-trading/reference-implementation/reports/btcirt-economic-evaluation.csv
             domains/crypto-trading/reference-implementation/data/real-btcirt.sqlite3
           if-no-files-found: warn
           retention-days: 30
