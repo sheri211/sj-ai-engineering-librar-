@@ -30,10 +30,17 @@ class MetaAgent:
     """Weighted advisory council; provenance and distinct source groups are mandatory."""
     def __init__(self, weights: dict[str, Decimal | str], *, max_age_ms: int = 15000,
                  min_agents: int = 3, min_confidence: Decimal | str = "0.60",
-                 min_agreement: Decimal | str = "0.60"):
+                 min_agreement: Decimal | str = "0.60",
+                 trusted_independence_groups: tuple[str, ...] | set[str] | frozenset[str] = ()):
         self.weights={k:Decimal(str(v)) for k,v in weights.items()}
         self.max_age_ms=max_age_ms; self.min_agents=min_agents
         self.min_confidence=Decimal(str(min_confidence)); self.min_agreement=Decimal(str(min_agreement))
+        if isinstance(trusted_independence_groups, str):
+            raise ValueError("trusted independence groups must be a collection of exact group IDs")
+        groups=tuple(trusted_independence_groups)
+        if any(not isinstance(group,str) or not group.strip() for group in groups):
+            raise ValueError("trusted independence group IDs must be non-empty strings")
+        self.trusted_independence_groups=frozenset(groups)
         if not self.weights or any(not v.is_finite() or v<=0 for v in self.weights.values()):
             raise ValueError("agent weights must be finite and positive")
         if max_age_ms<=0 or not 1<=min_agents<=len(weights): raise ValueError("invalid agent council limits")
@@ -52,6 +59,8 @@ class MetaAgent:
                     or not item.independence_group.strip() or not isinstance(item.evidence_fingerprint, str)
                     or not item.evidence_fingerprint.strip()):
                 abstentions.append(item.name+":unverified_provenance"); continue
+            if item.independence_group not in self.trusted_independence_groups:
+                abstentions.append(item.name+":untrusted_independence_group"); continue
             if item.observed_at_ms>now_ms or now_ms-item.observed_at_ms>self.max_age_ms:
                 abstentions.append(item.name+":stale"); continue
             try:
