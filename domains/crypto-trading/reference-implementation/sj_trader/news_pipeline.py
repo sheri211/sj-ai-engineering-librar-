@@ -48,7 +48,7 @@ class NewsResearchPipeline:
     def run(self, *, now_ms: int) -> NewsPipelineReport:
         ingested = self.collector.collect(now_ms=now_ms)
         analyzed = self.analyzer.analyze(list(ingested.items), now_ms=now_ms)
-        lineages = build_story_lineages(ingested.items)
+        lineages = build_story_lineages(self.collector.recent_story_items(now_ms=now_ms))
         # A feed outage, thin sample or low source diversity must not be
         # converted into a directional trading instruction.
         return NewsPipelineReport(ingested, analyzed, False, lineages)
