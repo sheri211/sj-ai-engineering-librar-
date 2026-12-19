@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from sj_trader.market_data import NobitexPublicMarketData, OrderBook, parse_order_book
+from sj_trader.trade_chart import append_new_trade_batch_prices
 from sj_trader.live_feed import NobitexLiveTradeFeed
 from sj_trader.storage import NobitexMarketStore
 from sj_trader.historical_data import RESOLUTIONS
@@ -65,14 +66,6 @@ def model_snapshot_dir() -> Path:
     path = app_dir() / "model-snapshots"
     path.mkdir(parents=True, exist_ok=True)
     return path
-
-
-def append_new_trade_batch_prices(existing_prices, feed_result, *, limit=500):
-    """Append one newly persisted raw trade batch; ignore exact batch replays."""
-    values = list(existing_prices)
-    if feed_result.ingestion.inserted:
-        values.extend(trade.price for trade in feed_result.trades)
-    return values[-limit:]
 
 
 class Chart(QWidget):
