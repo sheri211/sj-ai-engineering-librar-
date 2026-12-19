@@ -56,6 +56,64 @@ class NestedSelectionReport:
     blockers: tuple[str, ...]
 
 
+class GaussianNBModel:
+    """Small dependency-free Gaussian Naive Bayes classifier."""
+    def __init__(self, means, variances, priors):
+        self.means = means
+        self.variances = variances
+        self.priors = priors
+
+    def probabilities_for_features(self, features):
+        logs = []
+        for klass in range(3):
+            value = math.log(max(self.priors[klass], 1e-12))
+            for j, x in enumerate(features):
+                variance = self.variances[klass][j]
+                value -= 0.5 * (math.log(2 * math.pi * variance)
+                    + ((float(x) - self.means[klass][j]) ** 2) / variance)
+            logs.append(value)
+        peak = max(logs)
+        exps = [math.exp(v - peak) for v in logs]
+        total = sum(exps)
+        return tuple(v / total for v in exps)
+
+
+def _fit_gaussian_nb(candles, *, split, horizon, edge_bps, var_smoothing):
+    train_rows = [(i, _features(candles, i), _label(candles, i, horizon, edge_bps))
+                  for i in range(20, split - horizon)]
+    valid_rows = [(i, _features(candles, i), _label(candles, i, horizon, edge_bps))
+                  for i in range(split, len(candles) - horizon)]
+    if not train_rows or not valid_rows:
+        raise ForecastError("GaussianNB inner split has insufficient samples")
+    dimensions = len(train_rows[0][1])
+    grouped = {k: [] for k in range(3)}
+    for _, row, label in train_rows:
+        grouped[label].append(row)
+    if min(len(grouped[k]) for k in range(3)) < 10:
+        raise ForecastError("GaussianNB requires at least 10 training samples per class")
+    global_variance = []
+    for j in range(dimensions):
+        values = [row[j] for _, row, _ in train_rows]
+        mean = sum(values) / len(values)
+        global_variance.append(sum((v - mean) ** 2 for v in values) / len(values))
+    floor = max(max(global_variance), 1e-12) * var_smoothing
+    means, variances, priors = [], [], []
+    for klass in range(3):
+        rows = grouped[klass]
+        mu = [sum(row[j] for row in rows) / len(rows) for j in range(dimensions)]
+        var = [max(sum((row[j] - mu[j]) ** 2 for row in rows) / len(rows), floor)
+               for j in range(dimensions)]
+        means.append(tuple(mu))
+        variances.append(tuple(var))
+        priors.append(len(rows) / len(train_rows))
+    model = GaussianNBModel(tuple(means), tuple(variances), tuple(priors))
+    probs = [model.probabilities_for_features(row) for _, row, _ in valid_rows]
+    labels = [label for _, _, label in valid_rows]
+    predictions = [max(range(3), key=lambda k: p[k]) for p in probs]
+    acc, bal, loss, _ = _metrics(labels, predictions, probs)
+    return model, acc, bal, loss
+
+
 def _label(candles, index, horizon, edge_bps):
     change = math.log(float(candles[index + horizon].close) / float(candles[index].close))
     edge = edge_bps / 10000.0
@@ -118,6 +176,15 @@ def evaluate_nested_model_selection(candles: Sequence[Candle], *, interval_ms: i
                 fitted.balanced_accuracy, fitted.log_loss)
             candidate_scores.append(score)
             candidate_models.append(fitted.model)
+        inner_split = int(len(train) * 0.80)
+        for smoothing in (1e-8, 1e-6, 1e-4):
+            model_nb, _, nb_balanced, nb_loss = _fit_gaussian_nb(
+                train, split=inner_split, horizon=horizon, edge_bps=edge_bps,
+                var_smoothing=smoothing)
+            candidate_scores.append(CandidateScore(
+                f"gaussian_nb_smoothing{smoothing:g}", 0.0, smoothing, 0,
+                nb_balanced, nb_loss))
+            candidate_models.append(model_nb)
         # Lexicographic selection: balanced accuracy first, log-loss as tie-breaker.
         best_index = max(range(len(candidate_scores)), key=lambda i: (
             candidate_scores[i].inner_balanced_accuracy,
