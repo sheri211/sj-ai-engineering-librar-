@@ -585,7 +585,7 @@ class Workbench(QMainWindow):
             self.ai_state.setText("سیگنال معتبر و قابل اجرا وجود ندارد؛ ابتدا تحلیل تازه اجرا کن.")
             return
         answer = QMessageBox.question(self, "تأیید اجرای Paper",
-            f"تصمیم {decision.action} با حجم {self.ai_quantity.text()} BTC فقط در حساب مجازی اجرا شود؟\nهیچ سفارش واقعی به نوبیتکس ارسال نمی‌شود.",
+            f"تصمیم {decision.action} با حجم {self.ai_quantity.text()} BTC فقط در حساب مجازی اجرا شود؟" + chr(10) + "هیچ سفارش واقعی به نوبیتکس ارسال نمی‌شود.",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer != QMessageBox.Yes:
             return
