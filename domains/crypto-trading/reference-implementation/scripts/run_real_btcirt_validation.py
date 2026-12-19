@@ -75,6 +75,7 @@ def main():
         "oos_predictions": result.predictions, "folds": [f.__dict__ for f in result.folds],
         "accuracy": result.accuracy, "balanced_accuracy": result.balanced_accuracy,
         "always_flat_accuracy": result.always_flat_accuracy,
+        "majority_class_accuracy": result.majority_class_accuracy,
         "brier_score": result.brier_score, "log_loss": result.log_loss,
         "research_eligible": result.eligible and not blockers,
         "research_blockers": blockers,
