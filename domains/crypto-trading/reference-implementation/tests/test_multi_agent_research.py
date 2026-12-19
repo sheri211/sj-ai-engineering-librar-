@@ -36,7 +36,7 @@ class ResearchAgentTests(unittest.TestCase):
 
     def test_meta_agent_abstains_on_non_finite_evidence(self):
         now=1766000000000
-        council=MetaAgent({"a":"1","b":"1","c":"1"},min_agents=3)
+        council=MetaAgent({"a":"1","b":"1","c":"1"},min_agents=3,trusted_independence_groups=("source-a","source-b","source-c"))
         evidence=[AgentEvidence("a","bullish",D("NaN"),D("1"),now,1,provenance_verified=True,independence_group="source-a",evidence_fingerprint="a-1"),
                   AgentEvidence("b","bullish",D("0.8"),D("1"),now,1,provenance_verified=True,independence_group="source-b",evidence_fingerprint="b-1"),
                   AgentEvidence("c","bullish",D("0.8"),D("1"),now,1,provenance_verified=True,independence_group="source-c",evidence_fingerprint="c-1")]
@@ -47,7 +47,7 @@ class ResearchAgentTests(unittest.TestCase):
 
     def test_meta_agent_rejects_unverified_provenance(self):
         now=1766000000000
-        council=MetaAgent({"a":"1","b":"1","c":"1"},min_agents=3)
+        council=MetaAgent({"a":"1","b":"1","c":"1"},min_agents=3,trusted_independence_groups=("same-feed","third-feed"))
         evidence=[AgentEvidence(n,"bullish",D("0.9"),D("1"),now,5) for n in ("a","b","c")]
         result=council.evaluate(evidence,now_ms=now)
         self.assertEqual(result.action,"ABSTAIN")
@@ -65,6 +65,21 @@ class ResearchAgentTests(unittest.TestCase):
         self.assertEqual(result.action,"ABSTAIN")
         self.assertIn("a:correlated_source_group",result.abstentions)
         self.assertIn("b:correlated_source_group",result.abstentions)
+
+
+    def test_meta_agent_rejects_provenance_group_not_in_trust_registry(self):
+        now=1766000000000
+        council=MetaAgent({"a":"1","b":"1","c":"1"},min_agents=3,
+                          trusted_independence_groups=("approved-source",))
+        evidence=[
+            AgentEvidence("a","bullish",D("0.9"),D("1"),now,5,provenance_verified=True,independence_group="unapproved-source",evidence_fingerprint="a"),
+            AgentEvidence("b","bullish",D("0.9"),D("1"),now,5,provenance_verified=True,independence_group="approved-source",evidence_fingerprint="b"),
+            AgentEvidence("c","bullish",D("0.9"),D("1"),now,5,provenance_verified=True,independence_group="another-unapproved",evidence_fingerprint="c"),
+        ]
+        result=council.evaluate(evidence,now_ms=now)
+        self.assertEqual(result.action,"ABSTAIN")
+        self.assertIn("a:untrusted_independence_group",result.abstentions)
+        self.assertIn("c:untrusted_independence_group",result.abstentions)
 
     def test_drift_monitor_detects_accuracy_collapse(self):
         monitor=ModelDriftMonitor(min_window=20,accuracy_drop_limit=0.1)
