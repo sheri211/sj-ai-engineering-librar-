@@ -1137,7 +1137,17 @@ class Workbench(QMainWindow):
             if target.stat().st_size > 5 * 1024 * 1024:
                 raise ValueError("حجم فایل از ۵ مگابایت بیشتر است.")
             import json
-            bundle = json.loads(target.read_text(encoding="utf-8"))
+            def reject_duplicate_keys(pairs):
+                result = {}
+                for key, value in pairs:
+                    if key in result:
+                        raise ValueError("JSON contains a duplicate key: " + str(key))
+                    result[key] = value
+                return result
+            bundle = json.loads(
+                target.read_text(encoding="utf-8"),
+                object_pairs_hook=reject_duplicate_keys,
+                parse_constant=lambda value: (_ for _ in ()).throw(ValueError("invalid JSON constant: " + value)))
             result = self.account_ledger.import_bundle(bundle)
             self.baseline_save.setEnabled(not self.account_ledger.has_opening_balances)
             self.api_state.setText(f"دفتر محلی وارد شد: movements={result['movements']}, orders={result['orders']}, trades={result['trades']}. اکنون تطبیق فقط‌خواندنی را اجرا کنید.")
@@ -1146,8 +1156,11 @@ class Workbench(QMainWindow):
 
     def reset_reconciliation_latch(self):
         latest = self.reconciliation_store.latest()
-        if latest is None or not latest.get("consistent"):
-            self.api_state.setText("آزادسازی ممنوع: آخرین گزارش تطبیق وجود ندارد یا ناسازگار است.")
+        if (latest is None or not latest.get("consistent")
+                or latest.get("checked_balances", 0) < 1
+                or latest.get("checked_orders", 0) < 1
+                or latest.get("checked_trades", 0) < 1):
+            self.api_state.setText("آزادسازی ممنوع: گزارش باید موجودی، سفارش و معامله مستقل را بدون اختلاف بررسی کرده باشد؛ نمونه خالی یا صرفاً موجودی کافی نیست.")
             return
         answer = QMessageBox.question(self, "آزادسازی قفل تطبیق", "آخرین گزارش موجودی سازگار است. بررسی‌های محلی و منبع داده را تأیید می‌کنید و قفل پایدار آزاد شود؟", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer != QMessageBox.Yes:
@@ -1232,7 +1245,7 @@ class Workbench(QMainWindow):
             try:
                 report = reconcile_account_snapshot(snapshot, local_balances=self.account_ledger.balances(), local_orders=self.account_ledger.orders(), local_trades=self.account_ledger.trades())
                 self.reconciliation_store.record(report, observed_at_ms=snapshot.observed_at_ms, risk_guard=self.risk)
-                reconciliation_text = f"تطبیق موجودی: consistent={report.consistent}; balances={report.checked_balances}; orders={report.checked_orders}; trades={report.checked_trades}"
+                reconciliation_text = f"نتیجه تطبیق رکوردهای مشاهده‌شده: consistent={report.consistent}; balances={report.checked_balances}; orders={report.checked_orders}; trades={report.checked_trades}. این شمارنده‌ها اثبات کامل‌بودن تاریخچه نیستند."
                 if not report.checked_orders or not report.checked_trades:
                     reconciliation_text += "؛ سفارش/معامله بدون رکورد محلی مستقل، تأییدنشده است."
                 if not report.consistent:
