@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import random
 from typing import Sequence
 
 from .indicators import Candle
@@ -52,8 +53,28 @@ class NestedSelectionReport:
     selected_log_loss: float
     selected_brier: float
     dataset_sha256: str
+    baseline_block_bootstrap_lower_bounds: tuple[tuple[str, float], ...]
     eligible: bool
     blockers: tuple[str, ...]
+
+
+def _block_bootstrap_lower_bound(differences, *, block_size: int, samples: int = 1000,
+                                 alpha: float = 0.05 / 3, seed: int = 1729) -> float:
+    """One-sided paired moving-block bootstrap lower bound for accuracy edge."""
+    values = tuple(float(value) for value in differences)
+    if not values or block_size < 1 or samples < 100 or not 0 < alpha < 0.5:
+        raise ValueError("invalid block-bootstrap inputs")
+    block_size = min(block_size, len(values))
+    rng = random.Random(seed)
+    means = []
+    for _ in range(samples):
+        draw = []
+        while len(draw) < len(values):
+            start = rng.randrange(0, len(values) - block_size + 1)
+            draw.extend(values[start:start + block_size])
+        means.append(sum(draw[:len(values)]) / len(values))
+    means.sort()
+    return means[max(0, min(len(means) - 1, math.floor(alpha * (len(means) - 1))))]
 
 
 class GaussianNBModel:
@@ -306,10 +327,20 @@ def evaluate_nested_model_selection(candles: Sequence[Candle], *, interval_ms: i
     blockers = []
     if len(folds) < 3: blockers.append("fewer_than_3_outer_folds")
     if selected_metrics[1] <= 1 / 3: blockers.append("balanced_accuracy_not_above_chance")
-    strongest = max(baseline_accuracy("majority"), baseline_accuracy("flat"),
-                    baseline_accuracy("momentum"))
-    if selected_metrics[0] <= strongest:
-        blockers.append("selected_model_does_not_beat_strongest_baseline")
+    baseline_names = ("majority", "flat", "momentum")
+    baseline_lower_bounds = []
+    selected_predictions = aggregate["selected"]
+    for baseline_name in baseline_names:
+        differences = [
+            int(selected == label) - int(baseline == label)
+            for selected, baseline, label in zip(
+                selected_predictions, aggregate[baseline_name], labels)
+        ]
+        lower = _block_bootstrap_lower_bound(
+            differences, block_size=max(24, horizon * 8))
+        baseline_lower_bounds.append((baseline_name, lower))
+        if lower <= 0:
+            blockers.append(f"no_robust_accuracy_edge_vs_{baseline_name}")
     folds_beating = sum(f.selected_accuracy > max(f.majority_accuracy,
         f.always_flat_accuracy, f.momentum_accuracy) for f in folds)
     if folds_beating < max(2, math.ceil(len(folds) * 0.60)):
@@ -318,4 +349,4 @@ def evaluate_nested_model_selection(candles: Sequence[Candle], *, interval_ms: i
     return NestedSelectionReport(tuple(folds), selected_metrics[0], selected_metrics[1],
         baseline_accuracy("majority"), baseline_accuracy("flat"),
         baseline_accuracy("momentum"), selected_metrics[2], selected_metrics[3],
-        _dataset_digest(data), not blockers, tuple(blockers))
+        _dataset_digest(data), tuple(baseline_lower_bounds), not blockers, tuple(blockers))
