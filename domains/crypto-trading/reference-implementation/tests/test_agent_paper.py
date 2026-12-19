@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 from decimal import Decimal as D
 
@@ -49,6 +50,20 @@ class AgentPaperBridgeTests(unittest.TestCase):
         self.assertTrue(result.executed)
         self.assertEqual(result.paper_fill.side,"buy")
         self.assertEqual(len(self.engine.account("100").fills),1)
+
+
+    def test_actual_specialist_reports_flow_through_adapters(self):
+        flow = SimpleNamespace(signal="BUY_PRESSURE",volume_imbalance=D("0.8"),
+            depth_imbalance=D("0.7"),reasons=(),observed_at_ms=self.now,trade_count=20)
+        news_item = SimpleNamespace(published_at_ms=self.now-1000,credibility_weight=0.9)
+        news = SimpleNamespace(status="validated_news_available",accepted=(news_item,),
+                               aggregate_sentiment=0.8)
+        forecast = SimpleNamespace(label="up",probabilities=(0.05,0.10,0.85),
+                                   trained_samples=500)
+        result = self.bridge.evaluate_specialists(flow,news,forecast,self.book,
+                                                    now_ms=self.now)
+        self.assertEqual(result.council.action,"BULLISH_BIAS")
+        self.assertFalse(result.executed)
 
     def test_stale_agent_evidence_abstains_without_execution(self):
         stale = [AgentEvidence(x.name,x.direction,x.score,x.reliability,
