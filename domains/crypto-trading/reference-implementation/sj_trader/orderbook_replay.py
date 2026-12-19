@@ -163,9 +163,11 @@ def replay_orderbook_decisions(
     estimated = [x for x in observations if x.estimate is not None]
     full = [x for x in estimated if x.estimate and x.estimate.fully_filled]
     partial = [x for x in estimated if x.estimate and not x.estimate.fully_filled]
+    # Aggregate only fully-filled observations. Partial-depth VWAPs cover
+    # different fractions of requested size and are not directly comparable.
     shortfalls = sorted(
         x.estimate.implementation_shortfall_bps
-        for x in estimated
+        for x in full
         if x.estimate is not None and x.estimate.implementation_shortfall_bps is not None
     )
     if shortfalls:
