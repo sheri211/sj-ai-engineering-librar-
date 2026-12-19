@@ -53,6 +53,7 @@ class OrderBookBacktestBridgeTests(unittest.TestCase):
         self.assertTrue(report.hypothetical_only)
         self.assertFalse(report.actual_fills_verified)
         self.assertIn("do not", report.interpretation)
+        self.assertIn("strategy PnL", report.interpretation)
 
     def test_rejected_execution_attempts_are_replayed_separately(self):
         rejected = RejectedSignal(
