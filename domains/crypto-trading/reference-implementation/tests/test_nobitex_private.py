@@ -61,7 +61,7 @@ class ReadOnlyClientTests(unittest.TestCase):
         rows=self.client.order_history(status="all",page_size=1,max_pages=5)
         self.assertEqual([x["id"] for x in rows],[1,2])
         self.assertEqual([x["status"] for x in rows],["Done","Done"])
-        self.assertTrue(all(x["status"]=="all" for x in [q for q in [s["status"] for s in seen]]))
+        self.assertTrue(all(q["status"]==["all"] for q in seen))
 
     def test_trade_history_uses_from_id_cursor_and_deduplicates(self):
         seen=[]
