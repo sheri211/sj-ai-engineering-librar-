@@ -1,13 +1,14 @@
 """Explicit bridge from specialist-agent evidence to the Paper-only execution boundary."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from .meta_agent import AgentEvidence, MetaAgent, MetaDecision
 from .paper_controller import PaperExecutionController
 from .market_data import OrderBook
 from .agent_adapters import order_flow_evidence, news_evidence, news_pipeline_evidence, unverified_news_evidence, ml_evidence
 from .news_pipeline import NewsPipelineReport
+from .market_state import MarketStateReport
 
 
 @dataclass(frozen=True)
@@ -41,9 +42,10 @@ class AgentPaperBridge:
         return AgentPaperResult(decision, fill, fill is not None)
 
     def evaluate_specialists(self, flow_report, news_report, forecast, book: OrderBook, *,
+                             market_state_report: MarketStateReport | None = None,
                              now_ms: int, reliability: Decimal | str = "0.75",
                              execute: bool = False) -> AgentPaperResult:
-        """Adapt actual specialist reports into the same governed council contract."""
+        """Adapt specialist reports; displayed-liquidity state is a fail-closed risk gate."""
         evidence = [
             order_flow_evidence(flow_report, reliability=reliability),
             (news_pipeline_evidence(news_report, reliability=reliability)
@@ -51,4 +53,36 @@ class AgentPaperBridge:
              else unverified_news_evidence(news_report, reliability=reliability)),
             ml_evidence(forecast, observed_at_ms=now_ms, reliability=reliability),
         ]
-        return self.evaluate(evidence, book, now_ms=now_ms, execute=execute)
+        result = self.evaluate(evidence, book, now_ms=now_ms, execute=False)
+        gate_reason = self._market_state_gate_reason(market_state_report, now_ms)
+        if gate_reason is not None:
+            decision = replace(
+                result.council,
+                action="ABSTAIN",
+                confidence=Decimal(0),
+                reasons=tuple(result.council.reasons) + (gate_reason,),
+            )
+            return AgentPaperResult(decision, None, False)
+        if execute and result.council.action in {"BULLISH_BIAS", "BEARISH_BIAS"}:
+            side = "buy" if result.council.action == "BULLISH_BIAS" else "sell"
+            fill = self.paper.market_order(side, self.quantity, book, now_ms=now_ms)
+            return AgentPaperResult(result.council, fill, fill is not None)
+        return result
+
+    def _market_state_gate_reason(self, report: MarketStateReport | None,
+                                  now_ms: int) -> str | None:
+        if not isinstance(report, MarketStateReport):
+            return "market_state_missing_or_unverified"
+        if report.symbol != "BTCIRT" or not report.observations:
+            return "market_state_symbol_or_history_invalid"
+        latest = report.observations[-1]
+        if latest.captured_at_ms > now_ms:
+            return "market_state_from_future"
+        if now_ms - latest.captured_at_ms > self.council.max_age_ms:
+            return "market_state_stale"
+        if latest.composite_state in {"UNKNOWN", "LIQUIDITY_STRESS",
+                                      "INSUFFICIENT_DIRECTIONAL_HISTORY"}:
+            return "market_state_risk_gate_abstained"
+        if latest.liquidity_regime != "NORMAL":
+            return "market_state_liquidity_regime_not_normal"
+        return None
