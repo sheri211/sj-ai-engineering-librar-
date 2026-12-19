@@ -26,7 +26,7 @@ class PipelineTests(unittest.TestCase):
                 "b.example": b"""<rss version="2.0"><channel><item>
                 <title>Correction: Bitcoin ETF rejected by regulator</title>
                 <link>https://b.example/story</link>
-                <pubDate>Sat, 19 Dec 2026 11:00:00 +0000</pubDate>
+                <pubDate>Sat, 19 Dec 2026 10:05:00 +0000</pubDate>
                 <description>The regulator rejected the ETF.</description>
                 </item></channel></rss>""",
             }
@@ -56,7 +56,7 @@ class PipelineTests(unittest.TestCase):
                 b"""<rss version="2.0"><channel><item>
                 <title>Correction: Bitcoin ETF rejected by regulator</title>
                 <link>https://news.example/story</link>
-                <pubDate>Sat, 19 Dec 2026 11:00:00 +0000</pubDate>
+                <pubDate>Sat, 19 Dec 2026 10:05:00 +0000</pubDate>
                 <description>The regulator rejected the ETF.</description>
                 </item></channel></rss>""",
             ]
