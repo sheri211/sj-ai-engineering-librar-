@@ -67,7 +67,12 @@ def size_long_spot_position(
         "min_quantity", "min_notional_quote", "round_trip_cost_bps",
         "entry_cost_bps",
     )
-    values = {name: _decimal(name, locals()[name]) for name in names}
+    raw_values = (
+        equity_quote, available_quote, entry_price, stop_price, risk_fraction,
+        max_position_quote, quantity_step, min_quantity, min_notional_quote,
+        round_trip_cost_bps, entry_cost_bps,
+    )
+    values = {name: _decimal(name, value) for name, value in zip(names, raw_values)}
     equity = values["equity_quote"]
     cash = values["available_quote"]
     entry = values["entry_price"]
