@@ -6,11 +6,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 try:
     from PySide6.QtWidgets import QApplication
     from sj_trader.workbench_app import Workbench
-    from sj_trader.trade_chart import append_new_trade_batch_prices
 except ImportError:
     QApplication = None
     Workbench = None
-    append_new_trade_batch_prices = None
+
+from sj_trader.trade_chart import append_new_trade_batch_prices
 
 
 @unittest.skipIf(QApplication is None, "PySide6 desktop dependency is not installed")
