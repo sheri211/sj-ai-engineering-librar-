@@ -29,7 +29,7 @@ class WorkbenchSmokeTests(unittest.TestCase):
             self.assertTrue(hasattr(window, "ai_analyze_button"))
             self.assertFalse(window.ai_execute_button.isEnabled())
             self.assertIsNone(window.ai_last_decision)
-            self.assertEqual(window.skill_list.count(), 100)
+            self.assertEqual(window.skill_list.count(), 102)
             self.assertIsNotNone(window.paper_controller)
             self.assertIsNotNone(window.paper_matching)
             self.assertTrue(hasattr(window, "matching_submit"))
