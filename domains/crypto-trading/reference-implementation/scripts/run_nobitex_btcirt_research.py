@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
 from sj_trader.backtest import BacktestConfig
 from sj_trader.research import run_nobitex_btcirt_research
 from sj_trader.cost_sensitivity import run_nobitex_btcirt_cost_sensitivity
+from sj_trader.orderbook_backtest import evaluate_orderbook_backtest_diagnostics
 from sj_trader.storage import NobitexMarketStore
 from sj_trader.strategies import (
     BollingerStrategy, BreakoutStrategy, EmaCrossoverStrategy,
@@ -44,6 +45,8 @@ def main() -> int:
     parser.add_argument("--fee-grid-bps", default="0,5,10,20")
     parser.add_argument("--spread-grid-bps", default="0,10,25")
     parser.add_argument("--slippage-grid-bps", default="0,5,10")
+    parser.add_argument("--orderbook-max-capture-age-ms", type=int, default=2000)
+    parser.add_argument("--orderbook-max-exchange-age-ms", type=int, default=2000)
     parser.add_argument("--output", default="reports/btcirt_strategy_ranking")
     args = parser.parse_args()
 
@@ -104,6 +107,12 @@ def main() -> int:
             minimum_folds=3,
             minimum_closed_trades=3,
         )
+        orderbook_diagnostics = evaluate_orderbook_backtest_diagnostics(
+            store,
+            ranking,
+            maximum_capture_age_ms=args.orderbook_max_capture_age_ms,
+            maximum_exchange_age_ms=args.orderbook_max_exchange_age_ms,
+        )
 
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -144,6 +153,39 @@ def main() -> int:
         "simulation_only": True,
         "live_trading_enabled": False,
         "strategies": records,
+        "orderbook_diagnostics": {
+            "symbol": orderbook_diagnostics.symbol,
+            "hypothetical_only": orderbook_diagnostics.hypothetical_only,
+            "actual_fills_verified": orderbook_diagnostics.actual_fills_verified,
+            "interpretation": orderbook_diagnostics.interpretation,
+            "maximum_capture_age_ms": args.orderbook_max_capture_age_ms,
+            "maximum_exchange_age_ms": args.orderbook_max_exchange_age_ms,
+            "strategies": [{
+                "strategy": row.strategy,
+                "requested_accepted_fills": row.requested_fills,
+                "fully_filled_depth_estimates": row.fully_filled,
+                "partial_depth_estimates": row.partial,
+                "missing_snapshots": row.missing,
+                "stale_snapshots": row.stale,
+                "invalid_snapshots": row.invalid,
+                "full_fill_coverage": str(row.full_fill_coverage),
+                "median_full_fill_shortfall_bps": (
+                    str(row.median_shortfall_bps) if row.median_shortfall_bps is not None else None
+                ),
+                "p95_full_fill_shortfall_bps": (
+                    str(row.p95_shortfall_bps) if row.p95_shortfall_bps is not None else None
+                ),
+                "folds": [{
+                    "fold": fold.fold_number,
+                    "requested": fold.replay.requested_count,
+                    "fully_filled": fold.replay.fully_filled_count,
+                    "partial": fold.replay.partial_count,
+                    "missing": fold.replay.missing_count,
+                    "stale": fold.replay.stale_count,
+                    "invalid": fold.replay.invalid_count,
+                } for fold in row.folds],
+            } for row in orderbook_diagnostics.strategies],
+        },
         "cost_sensitivity": {
             "assumptions_are_exchange_verified": cost_report.assumptions_are_exchange_verified,
             "grid_scenario_count": len(cost_report.scenarios),
