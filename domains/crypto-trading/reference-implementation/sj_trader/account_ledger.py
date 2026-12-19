@@ -90,8 +90,9 @@ class LocalAccountLedger:
         amount = _d(delta, "delta")
         if not transaction_id or not currency or bucket not in {"available", "locked"}:
             raise LocalLedgerError("invalid transaction, currency or bucket")
-        if not kind or not source_ref or created_at_ms <= 0:
-            raise LocalLedgerError("kind, source reference and timestamp are required")
+        if (not kind or not source_ref or isinstance(created_at_ms, bool)
+                or not isinstance(created_at_ms, int) or created_at_ms <= 0):
+            raise LocalLedgerError("kind, source reference and positive integer timestamp are required")
         currency = currency.lower()
         entry_key = "\\0".join((transaction_id, currency, bucket, kind, source_ref))
         import hashlib
