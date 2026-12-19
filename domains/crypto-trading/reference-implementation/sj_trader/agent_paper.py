@@ -6,7 +6,7 @@ from decimal import Decimal
 from .meta_agent import AgentEvidence, MetaAgent, MetaDecision
 from .paper_controller import PaperExecutionController
 from .market_data import OrderBook
-from .agent_adapters import order_flow_evidence, news_evidence, news_pipeline_evidence, ml_evidence
+from .agent_adapters import order_flow_evidence, news_evidence, news_pipeline_evidence, unverified_news_evidence, ml_evidence
 from .news_pipeline import NewsPipelineReport
 
 
@@ -48,7 +48,7 @@ class AgentPaperBridge:
             order_flow_evidence(flow_report, reliability=reliability),
             (news_pipeline_evidence(news_report, reliability=reliability)
              if isinstance(news_report, NewsPipelineReport)
-             else news_evidence(news_report, reliability=reliability)),
+             else unverified_news_evidence(news_report, reliability=reliability)),
             ml_evidence(forecast, observed_at_ms=now_ms, reliability=reliability),
         ]
         return self.evaluate(evidence, book, now_ms=now_ms, execute=execute)
