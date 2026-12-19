@@ -18,6 +18,10 @@ class StorageTests(unittest.TestCase):
     def test_existing_v1_database_upgrades_transactionally_to_v6(self):
         self.store._conn.execute("DROP INDEX dataset_manifest_range_idx")
         self.store._conn.execute("DROP TABLE dataset_manifests")
+        self.store._conn.execute("DROP INDEX orderbook_snapshot_capture_idx")
+        self.store._conn.execute("DROP INDEX orderbook_snapshot_symbol_time_idx")
+        self.store._conn.execute("DROP TABLE orderbook_levels")
+        self.store._conn.execute("DROP TABLE orderbook_snapshots")
         self.store._conn.execute("UPDATE schema_meta SET version=1 WHERE id=1")
         self.store.close()
         upgraded=NobitexMarketStore(self.path)
