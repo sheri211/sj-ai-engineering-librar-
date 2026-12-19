@@ -33,6 +33,7 @@ from sj_trader.nobitex_private import NobitexReadOnlyClient
 from sj_trader.order_manager import OrderManager
 from sj_trader.reconciliation import OrderSnapshot
 from sj_trader.reconciliation_store import ReconciliationStore
+from sj_trader.paper_matching import PaperMatchingEngine
 from sj_trader.account_sync import parse_remote_balances, parse_remote_orders, parse_remote_trades
 from sj_trader.skill_registry import load_skill_catalog, search_skills, read_skill
 
@@ -311,6 +312,8 @@ class Workbench(QMainWindow):
         self.paper = PaperTradingEngine(app_dir() / "paper-account.sqlite3",
                                         initial_quote="10000000", fee_bps="10")
         self.paper_controller = PaperExecutionController(self.paper, self.risk)
+        self.paper_matching = PaperMatchingEngine(app_dir() / "paper-matching.sqlite3", self.paper_controller, latency_ms=350, participation_rate="0.20")
+        self.paper_matching_last_order_id = None
         self.tabs = QTabWidget()
         self.tabs.addTab(self._market_tab(), "بازار زنده")
         self.tabs.addTab(self._dataset_tab(), "تاریخچه BTCIRT")
@@ -518,6 +521,20 @@ class Workbench(QMainWindow):
         box.addWidget(self.paper_enable)
         box.addWidget(self.paper_order)
         box.addWidget(self.paper_kill)
+        box.addWidget(QLabel("Paper Limit Matching — تأخیر ۳۵۰ms و مشارکت حداکثر ۲۰٪ از نقدینگی قابل مشاهده"))
+        matching_row = QHBoxLayout()
+        self.matching_qty = QLineEdit("0.0001")
+        self.matching_limit = QLineEdit("")
+        matching_row.addWidget(QLabel("حجم BTC")); matching_row.addWidget(self.matching_qty)
+        matching_row.addWidget(QLabel("قیمت Limit به IRT")); matching_row.addWidget(self.matching_limit)
+        box.addLayout(matching_row)
+        self.matching_submit = QPushButton("ثبت سفارش مجازی Limit")
+        self.matching_process = QPushButton("پردازش با Order Book تازه")
+        self.matching_submit.clicked.connect(self.submit_matching_order)
+        self.matching_process.clicked.connect(self.process_matching_order)
+        box.addWidget(self.matching_submit); box.addWidget(self.matching_process)
+        self.matching_state = QLabel("هیچ سفارش شبیه‌سازی‌شده‌ای ثبت نشده است.")
+        self.matching_state.setWordWrap(True); box.addWidget(self.matching_state)
         self.paper_state = QLabel("شروع در وضعیت توقف.")
         box.addWidget(self.paper_state)
         box.addWidget(QLabel("ریسک: محدودیت‌های سفارش، موقعیت، Spread و سن Order Book قبل از هر سفارش بررسی می‌شوند. Live همچنان غیرفعال است."))
@@ -846,6 +863,29 @@ class Workbench(QMainWindow):
             self.risk.reset(operator_confirmed=True, health_checks_passed=healthy)
             self.paper_state.setText("Paper فعال است؛ Live غیرفعال است.")
 
+    def submit_matching_order(self):
+        if self.last_book is None:
+            self.matching_state.setText("ثبت مسدود شد: ابتدا Order Book دریافت کنید.")
+            return
+        try:
+            order = self.paper_matching.submit_limit(self.paper_side.currentText(), Decimal(self.matching_qty.text()), Decimal(self.matching_limit.text()), now_ms=int(time.time()*1000))
+            self.paper_matching_last_order_id = order.order_id
+            self.matching_state.setText(f"سفارش {order.order_id} ثبت شد؛ پردازش پس از {order.eligible_at_ms} مجاز است.")
+        except Exception as exc:
+            self.matching_state.setText("ثبت سفارش مجازی ناموفق: " + str(exc))
+
+    def process_matching_order(self):
+        if self.paper_matching_last_order_id is None or self.last_book is None:
+            self.matching_state.setText("سفارش یا Order Book معتبر موجود نیست.")
+            return
+        try:
+            order = self.paper_matching.process(self.paper_matching_last_order_id, self.last_book, now_ms=int(time.time()*1000))
+            account = self.paper.account(self.last_book.last_trade_price)
+            self.paper_balance.setText("IRT %.0f | BTC %s | Equity %.0f" % (account.quote_balance, account.base_balance, account.equity_quote))
+            self.matching_state.setText(f"{order.order_id} | {order.status} | پرشده {order.filled}/{order.quantity} BTC؛ هر snapshot فقط یک بار مصرف می‌شود.")
+        except Exception as exc:
+            self.matching_state.setText("پردازش Paper Matching رد شد: " + str(exc))
+
     def execute_paper(self):
         if self.last_book is None:
             self.paper_state.setText("ابتدا در صفحه بازار یک Order Book معتبر دریافت کنید.")
@@ -1045,6 +1085,7 @@ class Workbench(QMainWindow):
                     event.ignore()
                     return
         self.paper.close()
+        self.paper_matching.close()
         self.order_manager.close()
         self.reconciliation_store.close()
         self.risk.close()
