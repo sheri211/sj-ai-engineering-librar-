@@ -52,7 +52,7 @@ class OrderSnapshot:
     def __post_init__(self):
         if not self.order_id or self.symbol != "BTCIRT" or self.side not in {"buy", "sell"}:
             raise ReconciliationError("invalid order identity, symbol or side")
-        if self.status not in {"Active", "Done", "Canceled", "PartiallyDone", "Rejected"}:
+        if self.status not in {"New", "Active", "Inactive", "Done", "Canceled", "PartiallyDone", "Rejected"}:
             raise ReconciliationError("unknown remote order status")
         amount, filled, fee = (_money(self.amount, "amount"),
                                _money(self.filled, "filled"),
