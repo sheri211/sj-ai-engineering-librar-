@@ -173,8 +173,6 @@ def train_chronological_model(candles: Sequence[Candle], *, interval_ms: int,
     if any(b.timestamp_ms - a.timestamp_ms != interval_ms
            for a, b in zip(data, data[1:])):
         raise ForecastError("input candles must be contiguous and gap-free")
-    if any(c.timestamp_ms % interval_ms for c in data):
-        raise ForecastError("candle timestamps must align to interval")
     split = int(len(data) * train_fraction)
     threshold = edge_bps / 10000.0
     digest = _dataset_digest(data)
