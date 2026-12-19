@@ -96,7 +96,17 @@ def main():
         "nested_model_selection": asdict(nested_result) if nested_result is not None else None,
         "nested_research_eligible": nested_result.eligible if nested_result is not None else False,
         "nested_research_blockers": list(nested_result.blockers) if nested_result is not None else ["nested_selection_not_requested"],
+        "baseline_walk_forward_research_eligible": result.eligible and not blockers,
+        "overall_research_eligible": (
+            result.eligible and not blockers
+            and (nested_result is None or nested_result.eligible)
+        ),
         "research_eligible": result.eligible and not blockers,
+        "research_eligible_scope": (
+            "legacy alias for baseline_walk_forward_research_eligible; "
+            "when nested selection is requested, use overall_research_eligible "
+            "and nested_research_eligible for the complete interpretation"
+        ),
         "research_blockers": blockers,
         "promotion_eligible": False, "promotion_blockers": promotion_blockers,
         "warning": "Real public OHLC data is used only when this script is executed successfully. Results are not a profit guarantee and do not enable live trading."
