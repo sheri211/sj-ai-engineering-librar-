@@ -150,7 +150,13 @@ def backfill_to_store(client:NobitexHistoricalCandleClient,store,*,resolution="1
         bars=tuple(AggregatedCandle(c,result.interval_ms,0,
                     c.timestamp_ms+result.interval_ms<=as_of_ms) for c in rows)
         store.store_candles("BTCIRT",bars,source_batch_id=batch.batch_id)
-    start_ms=from_seconds*1000;end_ms=to_seconds*1000
+    requested_start_ms=from_seconds*1000;requested_end_ms=to_seconds*1000
+    phase=(result.candles[0].timestamp_ms % result.interval_ms
+           if result.candles else requested_start_ms % result.interval_ms)
+    start_ms=requested_start_ms + ((phase-requested_start_ms) % result.interval_ms)
+    end_ms=requested_end_ms - ((requested_end_ms-phase) % result.interval_ms)
+    if end_ms <= start_ms:
+        raise HistoricalDataError("requested range contains no complete exchange-aligned candle slots")
     manifest=store.build_dataset_manifest_from_store(
         symbol="BTCIRT",interval_ms=result.interval_ms,
         requested_start_ms=start_ms,requested_end_ms=end_ms,
