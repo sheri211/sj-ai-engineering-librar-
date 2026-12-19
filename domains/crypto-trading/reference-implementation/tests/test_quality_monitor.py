@@ -35,6 +35,24 @@ class ModelQualityMonitorTests(unittest.TestCase):
             blockers=promotion_quality_blockers(report)
             self.assertIn("model_quality_guard_blocked",blockers)
 
+    def test_one_regime_cannot_clear_promotion_coverage(self):
+        with PredictionLedger(":memory:") as ledger:
+            for i in range(400):
+                ts=2_000_000+i*1000
+                actual=i%3
+                pid=ledger.record(symbol="BTCIRT",predicted_at_ms=ts,horizon_ms=100,
+                    probabilities=tuple(0.8 if k==actual else 0.1 for k in range(3)),
+                    features=(0.0,),model_version="single-regime-v1",
+                    dataset_sha256="f"*64,regime="trend_up",
+                    regime_config_sha256="b"*64,regime_source="causal_regimes_v1")
+                ledger.resolve(pid,actual_class=actual,observed_at_ms=ts+100)
+            report=evaluate_model_quality(ledger,model_version="single-regime-v1",
+                window_size=100,windows=3)
+            self.assertTrue(report.promotion_blocked)
+            self.assertIn("insufficient_regime_coverage",{a.code for a in report.alerts})
+            self.assertIn("insufficient_matured_regime_coverage",
+                promotion_quality_blockers(report))
+
     def test_insufficient_evidence_is_not_reported_as_healthy(self):
         with PredictionLedger(":memory:") as ledger:
             add_observations(ledger,40)
