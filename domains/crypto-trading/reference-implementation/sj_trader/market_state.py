@@ -79,6 +79,7 @@ def evaluate_market_state(
     minimum_abs_imbalance: Decimal | str = "0.10",
     maximum_snapshot_gap_ms: int = 15000,
     maximum_exchange_age_ms: int = 2000,
+    depth_contraction_threshold: Decimal | str = "0.40",
     baseline_window: int = 20, minimum_baseline: int = 5,
 ) -> MarketStateReport:
     """Fuse prior-only liquidity regimes with rolling visible-depth dominance.
@@ -100,6 +101,9 @@ def evaluate_market_state(
     _positive_int(maximum_snapshot_gap_ms, "maximum_snapshot_gap_ms")
     threshold = _decimal(persistence_threshold, "persistence_threshold")
     min_imbalance = _decimal(minimum_abs_imbalance, "minimum_abs_imbalance")
+    contraction_threshold = _decimal(depth_contraction_threshold, "depth_contraction_threshold")
+    if contraction_threshold <= 0 or contraction_threshold >= 1:
+        raise MarketStateError("depth_contraction_threshold must be in (0, 1)")
     if threshold <= 0 or threshold > 1:
         raise MarketStateError("persistence_threshold must be in (0, 1]")
     if min_imbalance <= 0 or min_imbalance >= 1:
@@ -111,6 +115,7 @@ def evaluate_market_state(
         minimum_baseline=minimum_baseline,
         maximum_snapshot_gap_ms=maximum_snapshot_gap_ms,
         maximum_exchange_age_ms=maximum_exchange_age_ms,
+        depth_contraction_threshold=contraction_threshold,
     )
 
     history: list[tuple[int, str]] = []
@@ -198,11 +203,15 @@ def evaluate_market_state(
             composite = "MIXED_DISPLAYED_DEPTH"
             reasons.append("depth_dominance_not_persistent")
 
-        if item.regime == "DEPTH_CONTRACTION" and item.depth_change_ratio is not None:
+        contraction_observed = (
+            item.depth_change_ratio is not None
+            and item.depth_change_ratio <= -contraction_threshold
+        )
+        if contraction_observed:
             if episode_events and item.captured_at_ms - episode_events[-1][0] > maximum_snapshot_gap_ms:
                 close_episode()
             episode_events.append((item.captured_at_ms, item.depth_change_ratio))
-        elif item.regime in {"UNKNOWN", "SPREAD_WIDENING"}:
+        elif item.regime == "UNKNOWN":
             close_episode()
 
         output.append(MarketStateObservation(
