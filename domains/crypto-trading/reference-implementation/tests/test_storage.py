@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from decimal import Decimal as D
-from sj_trader.market_data import PublicTrade
+from sj_trader.market_data import PublicTrade, parse_order_book
 from sj_trader.candles import build_candles
 from sj_trader.storage import NobitexMarketStore, StoreError
 
@@ -14,7 +14,7 @@ class StorageTests(unittest.TestCase):
     def tearDown(self):
         self.store.close(); self.tmp.cleanup()
     def test_schema_migrates_to_v3(self):
-        self.assertEqual(self.store.schema_version(),3)
+        self.assertEqual(self.store.schema_version(),4)
     def test_existing_v1_database_upgrades_transactionally_to_v3(self):
         self.store._conn.execute("DROP INDEX dataset_manifest_range_idx")
         self.store._conn.execute("DROP TABLE dataset_manifests")
@@ -22,12 +22,26 @@ class StorageTests(unittest.TestCase):
         self.store.close()
         upgraded=NobitexMarketStore(self.path)
         try:
-            self.assertEqual(upgraded.schema_version(),3)
+            self.assertEqual(upgraded.schema_version(),4)
             names={row[0] for row in upgraded._conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertIn("dataset_manifests",names)
         finally:
             upgraded.close()
         self.store=NobitexMarketStore(self.path)
+    def test_orderbook_snapshots_store_depth_and_repeated_observations(self):
+        payload=b'{"status":"ok","lastUpdate":1000,"lastTradePrice":"100","bids":[["99","2"]],"asks":[["101","3"]]}'
+        book=parse_order_book("BTCIRT",payload)
+        first=self.store.store_orderbook_snapshot(book=book,raw_payload=payload,captured_at_ms=1100)
+        replay=self.store.store_orderbook_snapshot(book=book,raw_payload=payload,captured_at_ms=1100)
+        later=self.store.store_orderbook_snapshot(book=book,raw_payload=payload,captured_at_ms=1200)
+        self.assertEqual(first,replay)
+        self.assertNotEqual(first,later)
+        snapshots=self.store.orderbook_snapshot_rows("BTCIRT",900,1300)
+        self.assertEqual(len(snapshots),2)
+        levels=self.store.orderbook_snapshot_levels(first)
+        self.assertEqual([(x["side"],x["price"],x["quantity"]) for x in levels],
+                         [("ask","101","3"),("bid","99","2")])
+
     def test_raw_batch_is_stored_and_exact_replay_is_idempotent(self):
         raw=b'{"status":"ok","trades":[]}'
         first=self.store.store_trade_batch(endpoint="/v2/trades/BTCIRT",symbol="BTCIRT",
