@@ -37,6 +37,12 @@ def news_evidence(report: NewsReport, *, reliability: Decimal | str) -> AgentEvi
     status="ok" if report.status=="validated_news_available" and count>=2 else "insufficient_news"
     return AgentEvidence("news",direction,score,effective_reliability,latest,count,status)
 
+def unverified_news_evidence(report: NewsReport, *, reliability: Decimal | str) -> AgentEvidence:
+    """Adapt raw news only as explicitly unverified, never as trusted council evidence."""
+    evidence = news_evidence(report, reliability=reliability)
+    return replace(evidence, reliability=Decimal(0), status="unverified_sources")
+
+
 def news_pipeline_evidence(report: NewsPipelineReport, *, reliability: Decimal | str) -> AgentEvidence:
     """Fail closed when persistent lineage flags corrections or contradictory claims."""
     if not isinstance(report, NewsPipelineReport):
