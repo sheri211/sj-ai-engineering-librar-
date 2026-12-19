@@ -263,6 +263,28 @@ class LocalAccountLedger:
             ORDER BY t.timestamp_ms""").fetchall()
         return tuple(trade_id for trade_id, fee in rows if Decimal(fee) > 0)
 
+    def verify_fill_asset_movements(self, fill, *, tolerance=Decimal("0")):
+        """Compare a typed fill with independently imported journal movements.
+
+        Journal rows must have been imported from the user's local statement or
+        execution export; this method never creates expected movements itself.
+        """
+        from .fill_accounting import AssetDelta, verify_fill_movements
+        if not hasattr(fill, "trade_id"):
+            raise LocalLedgerError("typed fee-aware fill is required")
+        rows = self.db.execute("""SELECT currency,delta,kind FROM asset_journal
+            WHERE transaction_id=? ORDER BY currency,bucket,kind""",
+            (fill.trade_id,)).fetchall()
+        observed_totals = {}
+        for currency, delta, kind in rows:
+            observed_totals[currency] = observed_totals.get(currency, Decimal(0)) + Decimal(delta)
+        observed = tuple(AssetDelta(currency, delta, "local_statement_journal")
+                         for currency, delta in sorted(observed_totals.items()))
+        try:
+            return verify_fill_movements(fill, observed, tolerance=tolerance)
+        except Exception as exc:
+            raise LocalLedgerError("fill movement verification failed: " + str(exc)) from exc
+
     def balances(self):
         rows = self.db.execute("""SELECT currency,bucket,amount FROM opening_balances
             ORDER BY currency,bucket""").fetchall()
