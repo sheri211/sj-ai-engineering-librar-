@@ -3,6 +3,7 @@ param(
     [string]$BackupDirectory = (Join-Path $env:USERPROFILE "Documents\SJTrader-Backups")
 )
 $ErrorActionPreference = "Stop"
+if (Get-Process -Name "SJTrader" -ErrorAction SilentlyContinue) { throw "Close SJ Trader completely before running this data operation." }
 if (-not (Test-Path -LiteralPath $DataDirectory)) { throw "SJ Trader data directory not found: $DataDirectory" }
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $destination = Join-Path $BackupDirectory "SJTrader-$stamp"
