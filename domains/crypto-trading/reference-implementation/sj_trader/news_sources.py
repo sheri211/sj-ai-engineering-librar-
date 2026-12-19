@@ -32,11 +32,22 @@ class NewsFeed:
 
 
 @dataclass(frozen=True)
+class NewsFeedHealth:
+    source_id: str
+    last_attempt_ms: int
+    last_success_ms: int | None
+    consecutive_failures: int
+    last_error: str | None
+    last_item_count: int
+
+
+@dataclass(frozen=True)
 class NewsIngestionReport:
     items: tuple[NewsItem, ...]
     fetched_feeds: int
     rejected_feeds: tuple[tuple[str, str], ...]
     duplicates: int
+    source_health: tuple[NewsFeedHealth, ...] = ()
 
 
 def _canonical_url(value: str) -> str:
@@ -91,9 +102,34 @@ class PersistentNewsCollector:
             source_id TEXT NOT NULL, published_at TEXT NOT NULL,
             first_seen_ms INTEGER NOT NULL)""")
         self.db.execute("CREATE INDEX IF NOT EXISTS idx_news_url ON news_seen(canonical_url)")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS news_feed_health(
+            source_id TEXT PRIMARY KEY, last_attempt_ms INTEGER NOT NULL,
+            last_success_ms INTEGER, consecutive_failures INTEGER NOT NULL,
+            last_error TEXT, last_item_count INTEGER NOT NULL)""")
 
     def close(self):
         self.db.close()
+
+    def source_health(self):
+        rows = self.db.execute("""SELECT source_id,last_attempt_ms,last_success_ms,
+            consecutive_failures,last_error,last_item_count
+            FROM news_feed_health ORDER BY source_id""").fetchall()
+        return tuple(NewsFeedHealth(*row) for row in rows)
+
+    def _record_health(self, source_id, now_ms, *, success, item_count=0, error=None):
+        previous = self.db.execute("""SELECT last_success_ms,consecutive_failures
+            FROM news_feed_health WHERE source_id=?""", (source_id,)).fetchone()
+        last_success = now_ms if success else (previous[0] if previous else None)
+        failures = 0 if success else ((previous[1] if previous else 0) + 1)
+        self.db.execute("""INSERT INTO news_feed_health VALUES(?,?,?,?,?,?)
+            ON CONFLICT(source_id) DO UPDATE SET
+            last_attempt_ms=excluded.last_attempt_ms,
+            last_success_ms=excluded.last_success_ms,
+            consecutive_failures=excluded.consecutive_failures,
+            last_error=excluded.last_error,last_item_count=excluded.last_item_count""",
+            (source_id, now_ms, last_success, failures,
+             None if success else str(error)[:1000], item_count))
+        self.db.commit()
 
     def _fetch(self, url: str) -> tuple[bytes, str]:
         request = urllib.request.Request(url, headers={"User-Agent": "SJ-Trader-NewsResearch/1.0",
@@ -157,8 +193,11 @@ class PersistentNewsCollector:
                         feed.source_id, description))
                     feed_items += 1
                 self.db.commit()
+                self._record_health(feed.source_id, now_ms, success=True, item_count=feed_items)
                 fetched += 1
             except Exception as exc:
                 self.db.rollback()
                 rejected.append((feed.source_id, str(exc)))
-        return NewsIngestionReport(tuple(accepted), fetched, tuple(rejected), duplicates)
+                self._record_health(feed.source_id, now_ms, success=False, error=exc)
+        return NewsIngestionReport(tuple(accepted), fetched, tuple(rejected), duplicates,
+                                   self.source_health())
