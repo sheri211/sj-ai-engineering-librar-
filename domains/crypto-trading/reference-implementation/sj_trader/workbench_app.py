@@ -32,6 +32,7 @@ from sj_trader.windows_credentials import save_api_key, load_api_key, delete_api
 from sj_trader.nobitex_private import NobitexReadOnlyClient
 from sj_trader.order_manager import OrderManager
 from sj_trader.reconciliation import OrderSnapshot
+from sj_trader.reconciliation_store import ReconciliationStore
 from sj_trader.skill_registry import load_skill_catalog, search_skills, read_skill
 
 
@@ -302,8 +303,10 @@ class Workbench(QMainWindow):
         self.forecast_timer.setInterval(30000)
         self.forecast_timer.timeout.connect(self.run_scheduled_forecast_cycle)
         self.order_manager = OrderManager(app_dir() / "observed-orders.sqlite3")
+        self.safety_database = app_dir() / "safety-state.sqlite3"
+        self.risk = RiskGuard(database=self.safety_database)
+        self.reconciliation_store = ReconciliationStore(self.safety_database)
         self.prices = []
-        self.risk = RiskGuard()
         self.paper = PaperTradingEngine(app_dir() / "paper-account.sqlite3",
                                         initial_quote="10000000", fee_bps="10")
         self.paper_controller = PaperExecutionController(self.paper, self.risk)
@@ -996,7 +999,7 @@ class Workbench(QMainWindow):
     def account_loaded(self, snapshot):
         observed = 0
         try:
-            for raw in snapshot.open_orders:
+            for raw in snapshot.orders:
                 order = OrderSnapshot(
                     str(raw.get("id")), raw.get("clientOrderId"), "BTCIRT",
                     str(raw.get("type", "")).lower(), str(raw.get("status", "")),
@@ -1014,12 +1017,12 @@ class Workbench(QMainWindow):
             currency = str(wallet.get("currency", "")).upper()
             if currency in {"BTC", "RLS", "IRT"}:
                 wallet_lines.append(
-                    f"{currency}: آزاد {wallet.get('balance', '0')} | مسدود {wallet.get('blockedBalance', '0')}")
+                    f"{currency}: آزاد {wallet.get('activeBalance', '0')} | مسدود {wallet.get('blockedBalance', '0')}")
         username = str(snapshot.profile.get("username", "—"))
         self.api_state.setText("اتصال موفق؛ چهار endpoint فقط‌خواندنی پاسخ معتبر دادند. هیچ سفارشی ارسال نشده است.")
         self.api_summary.setText(
             f"حساب: {username}\n" + "\n".join(wallet_lines) +
-            f"\nسفارش باز BTC/IRT: {observed}\nمعاملات اخیر BTC/IRT: {len(snapshot.recent_trades)}")
+            f"\nکل سفارش‌های BTC/IRT: {observed} (باز: {len(snapshot.open_orders)})\nمعاملات اخیر BTC/IRT: {len(snapshot.recent_trades)}")
 
     def account_failed(self, message):
         self.api_state.setText("اتصال ناموفق؛ سفارش‌گذاری همچنان غیرفعال است. خطا: " + message)
@@ -1043,6 +1046,9 @@ class Workbench(QMainWindow):
                     event.ignore()
                     return
         self.paper.close()
+        self.order_manager.close()
+        self.reconciliation_store.close()
+        self.risk.close()
         super().closeEvent(event)
 
 
