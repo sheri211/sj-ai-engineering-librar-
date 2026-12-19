@@ -1160,15 +1160,44 @@ class Workbench(QMainWindow):
                 or latest.get("checked_balances", 0) < 1
                 or latest.get("checked_orders", 0) < 1
                 or latest.get("checked_trades", 0) < 1):
-            self.api_state.setText("آزادسازی ممنوع: گزارش باید موجودی، سفارش و معامله مستقل را بدون اختلاف بررسی کرده باشد؛ نمونه خالی یا صرفاً موجودی کافی نیست.")
+            self.api_state.setText("آزادسازی ممنوع: گزارش سازگار با شواهد مستقل موجودی، سفارش و معامله لازم است.")
             return
-        answer = QMessageBox.question(self, "آزادسازی قفل تطبیق", "آخرین گزارش موجودی سازگار است. بررسی‌های محلی و منبع داده را تأیید می‌کنید و قفل پایدار آزاد شود؟", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if not self.account_ledger.has_opening_balances:
+            self.api_state.setText("آزادسازی ممنوع: دفتر محلی و موجودی مبنا موجود نیست.")
+            return
+        try:
+            local_balances = self.account_ledger.balances()
+            local_orders = self.account_ledger.orders()
+            local_trades = self.account_ledger.trades()
+            if not local_balances or not local_orders or not local_trades:
+                raise ValueError("دفتر مستقل ناقص است.")
+            if int(time.time() * 1000) - latest["observed_at_ms"] > 5 * 60 * 1000:
+                raise ValueError("گزارش تطبیق قدیمی‌تر از پنج دقیقه است؛ ابتدا snapshot تازه بگیرید.")
+        except Exception as exc:
+            self.api_state.setText("آزادسازی ممنوع؛ کنترل سلامت دفتر/گزارش رد شد: " + str(exc))
+            return
+        # Never use the reconciliation button to clear an unrelated manual or
+        # daily-loss kill switch.
+        resettable_reasons = {
+            "startup_locked", "reconciliation_mismatch",
+            "account_reconciliation_failed", "private_snapshot_validation_failed",
+        }
+        if self.risk.halted and self.risk.halt_reason not in resettable_reasons:
+            self.api_state.setText("آزادسازی ممنوع: توقف فعلی از نوع تطبیق نیست و باید جداگانه بررسی شود (" + self.risk.halt_reason + ").")
+            return
+        answer = QMessageBox.question(
+            self, "تأیید آزادسازی قفل تطبیق",
+            "این عملیات فقط قفل ناشی از تطبیق را آزاد می‌کند. تأیید می‌کنید که دفتر محلی مستقل، تمام سفارش‌های مورد بررسی و تمام معاملات بازه سه‌روزه نوبیتکس را پوشش می‌دهد، کارمزدها و منبع خروجی بررسی شده‌اند و گزارش کمتر از پنج دقیقه عمر دارد؟ این یک اظهار مسئولیت‌پذیر انسانی است؛ برنامه کامل‌بودن منبع را مستقلاً اثبات نکرده است.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer != QMessageBox.Yes:
             return
         try:
-            self.reconciliation_store.reset(operator_confirmed=True, health_checks_passed=True)
-            self.risk.reset(operator_confirmed=True, health_checks_passed=True)
-            self.api_state.setText("قفل تطبیق با تأیید انسانی آزاد شد؛ گزارش سازگار حفظ شده است.")
+            self.reconciliation_store.reset(
+                operator_confirmed=True, health_checks_passed=True,
+                history_coverage_attested=True)
+            if self.risk.halted:
+                self.risk.reset(operator_confirmed=True, health_checks_passed=True)
+            self.api_state.setText("قفل تطبیق آزاد شد؛ توقف‌های دستی/حد ضرر قابل آزادسازی از این مسیر نیستند.")
         except Exception as exc:
             self.api_state.setText("آزادسازی قفل ناموفق: " + str(exc))
 
