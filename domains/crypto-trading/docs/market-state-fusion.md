@@ -31,8 +31,11 @@ signed aggressive trade flow, buying/selling intent, or a prediction of price.
 
 ## Safety and limitations
 
-Depth contraction episodes describe repeated observed reductions in visible
-depth. They do not prove order cancellations or spoofing. Snapshot sampling
+Depth contraction episodes are recorded using an explicit configurable
+fractional drop threshold (default 40%), independently of the single primary
+regime label; therefore a simultaneous thin-book/spread classification does
+not erase the contraction observation. They describe repeated observed
+reductions in visible depth and do not prove order cancellations or spoofing. Snapshot sampling
 can miss events between captures. No execution, Paper or Live order routing is
 performed. The report is hypothetical research output and makes no claim of
 predictive edge or profitability.
