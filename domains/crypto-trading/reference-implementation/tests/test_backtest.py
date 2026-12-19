@@ -45,6 +45,12 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(fill.fee_quote,D("1.01"))
         self.assertEqual(result.equity_curve[1].quote_balance,D("897.99"))
 
+    def test_bid_ask_spread_is_applied_as_half_spread_adverse_cost(self):
+        candles=bars([D("100"),D("100")],[D("100"),D("100")])
+        signal=BacktestSignal(2000,SignalSide.BUY,D("1"))
+        result=run_backtest(candles,[signal],self.config(spread_bps=D("200")))
+        self.assertEqual(result.fills[0].execution_price,D("101"))
+
     def test_buy_and_sell_spot_round_trip(self):
         candles=bars([D("100"),D("100"),D("120")],
                      [D("100"),D("110"),D("120")])
