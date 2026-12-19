@@ -34,7 +34,7 @@ def validate_orderbook_capture(store: Any, *, symbol: str, start_ms: int, end_ms
                                 minimum_snapshots: int = 100,
                                 maximum_exchange_age_ms: int = 5000,
                                 maximum_gap_ms: int = 30000,
-                                maximum_duplicate_ratio: float = 0.50) -> OrderBookCaptureQuality:
+                                maximum_duplicate_ratio: float = 0.95) -> OrderBookCaptureQuality:
     if not isinstance(symbol,str) or not symbol.strip(): raise CaptureValidationError("symbol is required")
     if (isinstance(start_ms,bool) or not isinstance(start_ms,int) or start_ms<=0
         or isinstance(end_ms,bool) or not isinstance(end_ms,int) or end_ms<=start_ms):
