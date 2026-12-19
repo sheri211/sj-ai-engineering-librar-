@@ -13,9 +13,9 @@ class StorageTests(unittest.TestCase):
         self.store=NobitexMarketStore(self.path)
     def tearDown(self):
         self.store.close(); self.tmp.cleanup()
-    def test_schema_migrates_to_v5(self):
-        self.assertEqual(self.store.schema_version(),5)
-    def test_existing_v1_database_upgrades_transactionally_to_v5(self):
+    def test_schema_migrates_to_v6(self):
+        self.assertEqual(self.store.schema_version(),6)
+    def test_existing_v1_database_upgrades_transactionally_to_v6(self):
         self.store._conn.execute("DROP INDEX dataset_manifest_range_idx")
         self.store._conn.execute("DROP TABLE dataset_manifests")
         self.store._conn.execute("UPDATE schema_meta SET version=1 WHERE id=1")
@@ -31,9 +31,14 @@ class StorageTests(unittest.TestCase):
     def test_orderbook_snapshots_store_depth_and_repeated_observations(self):
         payload=b'{"status":"ok","lastUpdate":1000,"lastTradePrice":"100","bids":[["99","2"]],"asks":[["101","3"]]}'
         book=parse_order_book("BTCIRT",payload)
-        first=self.store.store_orderbook_snapshot(book=book,raw_payload=payload,captured_at_ms=1100)
-        replay=self.store.store_orderbook_snapshot(book=book,raw_payload=payload,captured_at_ms=1100)
-        later=self.store.store_orderbook_snapshot(book=book,raw_payload=payload,captured_at_ms=1200)
+        first=self.store.store_orderbook_snapshot(book=book,raw_payload=payload,captured_at_ms=1100,request_started_at_ms=1075)
+        replay=self.store.store_orderbook_snapshot(book=book,raw_payload=payload,captured_at_ms=1100,request_started_at_ms=1075)
+        later=self.store.store_orderbook_snapshot(book=book,raw_payload=payload,captured_at_ms=1200,request_started_at_ms=1190)
+        metadata=self.store.orderbook_snapshot(first)["metadata"]
+        self.assertEqual(metadata["request_started_at_ms"],1075)
+        self.assertEqual(metadata["request_duration_ms"],25)
+        later_metadata=self.store.orderbook_snapshot(later)["metadata"]
+        self.assertEqual(later_metadata["request_duration_ms"],10)
         self.assertEqual(first,replay)
         self.assertNotEqual(first,later)
         snapshots=self.store.orderbook_snapshot_rows("BTCIRT",900,1300)
@@ -41,6 +46,15 @@ class StorageTests(unittest.TestCase):
         levels=self.store.orderbook_snapshot_levels(first)
         self.assertEqual([(x["side"],x["price"],x["quantity"]) for x in levels],
                          [("ask","101","3"),("bid","99","2")])
+
+    def test_orderbook_request_timing_validation_and_duplicate_conflict(self):
+        payload=b'{"status":"ok","lastUpdate":1000,"lastTradePrice":"100","bids":[["99","2"]],"asks":[["101","3"]]}'
+        book=parse_order_book("BTCIRT",payload)
+        with self.assertRaises(StoreError):
+            self.store.store_orderbook_snapshot(book=book,raw_payload=payload,captured_at_ms=1100,request_started_at_ms=1200)
+        self.store.store_orderbook_snapshot(book=book,raw_payload=payload,captured_at_ms=1100,request_started_at_ms=1050)
+        with self.assertRaises(StoreError):
+            self.store.store_orderbook_snapshot(book=book,raw_payload=payload,captured_at_ms=1100,request_started_at_ms=1060)
 
     def test_raw_batch_is_stored_and_exact_replay_is_idempotent(self):
         raw=b'{"status":"ok","trades":[]}'
