@@ -1,6 +1,7 @@
 """Typed adapters from specialist research reports into the Meta-Agent evidence contract."""
 from __future__ import annotations
 from dataclasses import replace
+import hashlib
 from decimal import Decimal
 from .meta_agent import AgentEvidence
 from .ml_forecaster import Forecast
@@ -13,7 +14,8 @@ def _unit(value: Decimal | float | str) -> Decimal:
     if not result.is_finite() or not 0<=result<=1: raise ValueError("score and reliability must be in [0,1]")
     return result
 
-def order_flow_evidence(report: OrderFlowReport, *, reliability: Decimal | str) -> AgentEvidence:
+def order_flow_evidence(report: OrderFlowReport, *, reliability: Decimal | str,
+                        independence_group: str = "", evidence_fingerprint: str = "") -> AgentEvidence:
     rel=_unit(reliability)
     if not getattr(report, "trade_side_semantics_verified", False):
         return AgentEvidence("order_flow", "neutral", Decimal(0), Decimal(0),
@@ -24,7 +26,8 @@ def order_flow_evidence(report: OrderFlowReport, *, reliability: Decimal | str) 
     score=min(Decimal(1),(abs(report.volume_imbalance)+abs(report.depth_imbalance))/2)
     conflict=any("conflicts" in reason for reason in report.reasons)
     return AgentEvidence("order_flow",direction,score,rel,report.observed_at_ms,report.trade_count,
-        "conflicted" if conflict else "ok")
+        "conflicted" if conflict else "ok", bool(independence_group and evidence_fingerprint),
+        independence_group, evidence_fingerprint)
 
 def news_evidence(report: NewsReport, *, reliability: Decimal | str) -> AgentEvidence:
     rel=_unit(reliability)
@@ -63,12 +66,14 @@ def news_pipeline_evidence(report: NewsPipelineReport, *, reliability: Decimal |
     # never "launder" unrelated or unverified headlines into the aggregate.
     assessment_by_story = dict(report.story_source_assessments)
     eligible_urls = set()
+    independent_groups = set()
     for lineage in report.story_lineages:
         assessment = assessment_by_story.get(lineage.story_id)
         if (assessment is not None
                 and assessment.status == "independently_corroborated"
                 and assessment.corroboration_count >= 2):
             eligible_urls.update(lineage.urls)
+            independent_groups.update(assessment.verified_independent_groups)
     accepted = tuple(item for item in report.analysis.accepted
                      if item.canonical_url in eligible_urls)
     if len(accepted) < 2:
@@ -81,14 +86,23 @@ def news_pipeline_evidence(report: NewsPipelineReport, *, reliability: Decimal |
     filtered_report = replace(report.analysis, accepted=accepted,
                                aggregate_sentiment=float(aggregate),
                                status="validated_news_available")
-    return news_evidence(filtered_report, reliability=reliability)
+    result = news_evidence(filtered_report, reliability=reliability)
+    if len(independent_groups) < 2:
+        return replace(result, reliability=Decimal(0), status="unverified_sources")
+    group = "verified_news:" + "|".join(sorted(independent_groups))
+    fingerprint_material = "|".join(sorted(item.canonical_url for item in accepted))
+    fingerprint = hashlib.sha256(fingerprint_material.encode("utf-8")).hexdigest()
+    return replace(result, provenance_verified=True, independence_group=group,
+                   evidence_fingerprint=fingerprint)
 
 
-def ml_evidence(forecast: Forecast, *, observed_at_ms: int, reliability: Decimal | str) -> AgentEvidence:
+def ml_evidence(forecast: Forecast, *, observed_at_ms: int, reliability: Decimal | str,
+                independence_group: str = "", evidence_fingerprint: str = "") -> AgentEvidence:
     rel=_unit(reliability)
     down,flat,up=(Decimal(str(x)) for x in forecast.probabilities)
     if forecast.label=="up": direction="bullish"; score=up
     elif forecast.label=="down": direction="bearish"; score=down
     else: direction="neutral"; score=Decimal(0)
     return AgentEvidence("ml",direction,score,rel,observed_at_ms,forecast.trained_samples,
-        "ok" if forecast.label in ("up","down","flat") else "uncertain")
+        "ok" if forecast.label in ("up","down","flat") else "uncertain",
+        bool(independence_group and evidence_fingerprint), independence_group, evidence_fingerprint)
