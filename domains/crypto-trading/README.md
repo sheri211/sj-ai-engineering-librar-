@@ -1,6 +1,6 @@
 # SJ Quant Trading Domain
 
-> **Current status (2026-12-19):** The authoritative end-to-end implementation audit is [audit-0-100-2026-12-19.md](docs/audit-0-100-2026-12-19.md). This README contains historical snapshots below that may describe earlier implementation states. Current baseline: 100 draft skills, research Workbench and local Paper simulation implemented, private API reads mock-tested only, full reconciliation incomplete, no live order router, and no signed production release. The repository is not yet a production-ready autonomous trading bot.
+> **Current status (2026-12-19):** The authoritative baseline audit is [audit-0-100-2026-12-19.md](docs/audit-0-100-2026-12-19.md). Phase-2 additions are tracked in [local-ledger-paper-agent-ml-phase-2.md](docs/local-ledger-paper-agent-ml-phase-2.md). A real one-year BTCIRT hourly OOS experiment completed (8,760 candles; 2,500 OOS predictions; Accuracy 45.24%; Balanced Accuracy 36.21%); see [the reproducible report](docs/results/real-btcirt-oos-2026-12-19.json). Independent local ledger import, reconciliation controls, persistent Paper Limit Matching and a fail-closed Agent Bridge are now present. This is still **not** a production-ready autonomous trading bot: private-account verification, complete local fills import from the user's own source, validated live news, exchange-history completeness certification, Windows release signing and all live-order capability remain unapproved/unimplemented.
 
 Reusable engineering, research and operational knowledge for **SJ Autonomous Crypto Trader**, initially targeting Nobitex spot markets.
 
@@ -28,6 +28,15 @@ Reusable engineering, research and operational knowledge for **SJ Autonomous Cry
 - Nobitex API integration notes.
 - Engineering requirements and test matrix.
 - 100 authored skills currently exist under `skills/` (all draft): API contract, quant research, bot taxonomy, order execution safety, portfolio risk, market-data quality, strategy validation, credential security, professional strategy research, microstructure, order-book analysis, event-driven backtesting, anti-overfitting, execution-cost modeling, position sizing, spot ledger, order reconciliation, paper operations, Nobitex rate-limit resilience, news governance, ML governance, Windows release, observability/incident response, supply-chain security configuration validation, Nobitex WebSocket streaming, market metadata, private API permission boundaries, daily-loss circuit breakers, tail-risk stress testing, regime-conditioned evaluation, point-in-time provenance, dataset audit, Persian RTL desktop UX, backup/recovery, clock synchronization, network hardening, paper-soak release gates and performance attribution. See [audited skill coverage](docs/skill-coverage.md).
+
+## Phase-2 implementation and measured ML result
+
+- Independent local account journal: immutable opening balances, signed asset movements, imported local orders/fills and atomic JSON bundle import. Remote API snapshots are not copied into the local ledger.
+- Reconciliation compares independently supplied local records to Nobitex read-only snapshots. Empty local order/trade journals are explicitly unverified, not treated as a successful zero-vs-zero comparison.
+- Reconciliation mismatch is persisted and trips the durable RiskGuard. Reset requires a consistent latest report and explicit operator confirmation.
+- Workbench Paper Limit Matching uses 350ms simulated latency, 20% visible-liquidity participation, partial fills, per-snapshot consumption protection and SQLite persistence.
+- Specialist Agent Bridge connects public Order Flow and a saved ML forecast to the Meta-Agent. A live validated News provider is not configured, so the three-agent gate currently abstains by design.
+- Real BTCIRT experiment: 365-day public hourly range, 8,760 candles received, 8,759 closed slots, 100% observed coverage, 5 chronological OOS folds and 2,500 OOS predictions. Accuracy 45.24%, balanced accuracy 36.21%, always-flat baseline 16.12%, Brier 0.6218, log-loss 1.0219. This is a research classification result, not trading PnL or a profitability claim. Promotion remains blocked because exchange-history completeness is not independently certified.
 
 ## Important status distinction
 This is an engineering knowledge base, **not yet a runnable trading bot**. The skill catalog is not 100% complete: all 100 skill slots have authored files, and all 100 remain draft pending source review and behavioral validation. A dedicated CI validator now checks this domain's skill metadata and structure. No live order capability is implemented or enabled by these documents.
