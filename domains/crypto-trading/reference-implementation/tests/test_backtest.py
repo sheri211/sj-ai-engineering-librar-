@@ -120,6 +120,8 @@ class BacktestTests(unittest.TestCase):
         with self.assertRaises(BacktestError):
             self.config(fee_bps=D("-1"))
         with self.assertRaises(BacktestError):
+            self.config(slippage_bps=D("9000"),spread_bps=D("2000"))
+        with self.assertRaises(BacktestError):
             BacktestSignal(1000,SignalSide.BUY,D("0"))
 
     def test_candle_order_and_interval_alignment_are_validated(self):
