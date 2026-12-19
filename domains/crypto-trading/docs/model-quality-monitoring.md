@@ -15,7 +15,7 @@ If the EMA/ADX/ATR warm-up is incomplete, `unknown` is persisted rather than inf
 The ledger performs additive `ALTER TABLE` migrations at open. Existing rows and primary keys remain unchanged. The new regime columns are nullable. Legacy rows remain `NULL` and are excluded from per-regime metrics; the application never backfills or guesses their historical regime. The old `record(...)` API remains compatible because regime fields are optional.
 
 ## Drift monitoring
-Only matured forecasts with resolved labels are evaluated. Overall drift and per-regime drift use independent chronological baseline/current windows. Each window must contain at least 20 labelled samples at the drift engine level; the Workbench quality view defaults to 100 samples per window. Missing regime annotations are not interpolated. A regime with incomplete baseline/current evidence is `warming_up`, never healthy.
+Only matured forecasts with resolved labels are evaluated. Overall drift and per-regime drift use independent chronological windows: the frozen baseline is the earliest configured block and the current block is the most recent matured block (intermediate observations are not silently substituted for the current period). Each window must contain at least 20 labelled samples at the drift engine level; the Workbench quality view defaults to 100 samples per window. Missing regime annotations are not interpolated. A regime with incomplete baseline/current evidence is `warming_up`, never healthy.
 
 ## Multi-window quality report
 The Workbench compares three equal-sized, non-overlapping chronological windows (default 100 matured predictions each). It reports:
