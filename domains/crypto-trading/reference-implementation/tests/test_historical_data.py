@@ -3,7 +3,7 @@ import unittest
 from decimal import Decimal as D
 from urllib.parse import urlparse,parse_qs
 from sj_trader.historical_data import (NobitexHistoricalCandleClient,HistoricalDataError,
-    parse_historical_ohlc,backfill_to_store)
+    HistoricalTransientError,HistoricalRateLimitError,parse_historical_ohlc,backfill_to_store)
 from sj_trader.storage import NobitexMarketStore
 
 def payload(times=(120,180)):
@@ -42,6 +42,27 @@ class HistoricalClientTests(unittest.TestCase):
   _raw,rows=client.fetch_page(resolution="60",from_seconds=1800,to_seconds=5400)
   self.assertEqual(rows[0].timestamp_ms,1800000)
   self.assertNotEqual(rows[0].timestamp_ms % 3600000,0)
+ def test_transient_timeout_retries_with_bounded_backoff(self):
+  clock=[0.0];calls=[];sleeps=[]
+  def sleep(seconds):
+   sleeps.append(seconds);clock[0]+=seconds
+  def transport(url,timeout):
+   calls.append(url)
+   if len(calls)==1:raise HistoricalTransientError("simulated timeout")
+   return payload()
+  client=NobitexHistoricalCandleClient(transport=transport,monotonic=lambda:clock[0],sleep=sleep,max_retries=2)
+  _raw,rows=client.fetch_page(from_seconds=120,to_seconds=300)
+  self.assertEqual(len(rows),2)
+  self.assertEqual(len(calls),2)
+  self.assertIn(1.0,sleeps)
+ def test_rate_limit_is_not_retried(self):
+  calls=[]
+  def transport(url,timeout):
+   calls.append(url);raise HistoricalRateLimitError("HTTP 429")
+  client=NobitexHistoricalCandleClient(transport=transport,max_retries=5,sleep=lambda _:None)
+  with self.assertRaises(HistoricalRateLimitError):
+   client.fetch_page(from_seconds=120,to_seconds=300)
+  self.assertEqual(len(calls),1)
  def test_fetch_range_stops_after_short_page(self):
   calls=[]
   def transport(url,timeout):
