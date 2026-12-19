@@ -29,20 +29,42 @@ class ResearchAgentTests(unittest.TestCase):
     def test_meta_agent_abstains_when_evidence_disagrees(self):
         now=1766000000000
         council=MetaAgent({"technical":"1","flow":"1","ml":"1"},min_agents=3,min_confidence="0.2",min_agreement="0.7")
-        evidence=[AgentEvidence("technical","bullish",D("0.9"),D("1"),now,10),
-                  AgentEvidence("flow","bearish",D("0.8"),D("1"),now,10),
-                  AgentEvidence("ml","bullish",D("0.7"),D("1"),now,10)]
+        evidence=[AgentEvidence("technical","bullish",D("0.9"),D("1"),now,10,provenance_verified=True,independence_group="chart_feed",evidence_fingerprint="chart-1"),
+                  AgentEvidence("flow","bearish",D("0.8"),D("1"),now,10,provenance_verified=True,independence_group="exchange_flow",evidence_fingerprint="flow-1"),
+                  AgentEvidence("ml","bullish",D("0.7"),D("1"),now,10,provenance_verified=True,independence_group="independent_model_data",evidence_fingerprint="ml-1")]
         self.assertEqual(council.evaluate(evidence,now_ms=now).action,"ABSTAIN")
 
     def test_meta_agent_abstains_on_non_finite_evidence(self):
         now=1766000000000
         council=MetaAgent({"a":"1","b":"1","c":"1"},min_agents=3)
-        evidence=[AgentEvidence("a","bullish",D("NaN"),D("1"),now,1),
-                  AgentEvidence("b","bullish",D("0.8"),D("1"),now,1),
-                  AgentEvidence("c","bullish",D("0.8"),D("1"),now,1)]
+        evidence=[AgentEvidence("a","bullish",D("NaN"),D("1"),now,1,provenance_verified=True,independence_group="source-a",evidence_fingerprint="a-1"),
+                  AgentEvidence("b","bullish",D("0.8"),D("1"),now,1,provenance_verified=True,independence_group="source-b",evidence_fingerprint="b-1"),
+                  AgentEvidence("c","bullish",D("0.8"),D("1"),now,1,provenance_verified=True,independence_group="source-c",evidence_fingerprint="c-1")]
         result=council.evaluate(evidence,now_ms=now)
         self.assertEqual(result.action,"ABSTAIN")
         self.assertIn("a:invalid_evidence",result.abstentions)
+
+
+    def test_meta_agent_rejects_unverified_provenance(self):
+        now=1766000000000
+        council=MetaAgent({"a":"1","b":"1","c":"1"},min_agents=3)
+        evidence=[AgentEvidence(n,"bullish",D("0.9"),D("1"),now,5) for n in ("a","b","c")]
+        result=council.evaluate(evidence,now_ms=now)
+        self.assertEqual(result.action,"ABSTAIN")
+        self.assertEqual(sum(reason.endswith(":unverified_provenance") for reason in result.abstentions),3)
+
+    def test_meta_agent_counts_one_vote_per_source_group(self):
+        now=1766000000000
+        council=MetaAgent({"a":"1","b":"1","c":"1"},min_agents=3)
+        evidence=[
+            AgentEvidence("a","bullish",D("0.9"),D("1"),now,5,provenance_verified=True,independence_group="same-feed",evidence_fingerprint="x"),
+            AgentEvidence("b","bullish",D("0.9"),D("1"),now,5,provenance_verified=True,independence_group="same-feed",evidence_fingerprint="y"),
+            AgentEvidence("c","bullish",D("0.9"),D("1"),now,5,provenance_verified=True,independence_group="third-feed",evidence_fingerprint="z"),
+        ]
+        result=council.evaluate(evidence,now_ms=now)
+        self.assertEqual(result.action,"ABSTAIN")
+        self.assertIn("a:correlated_source_group",result.abstentions)
+        self.assertIn("b:correlated_source_group",result.abstentions)
 
     def test_drift_monitor_detects_accuracy_collapse(self):
         monitor=ModelDriftMonitor(min_window=20,accuracy_drop_limit=0.1)
