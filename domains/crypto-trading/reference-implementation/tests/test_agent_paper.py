@@ -48,9 +48,6 @@ class AgentPaperBridgeTests(unittest.TestCase):
         self.assertEqual(self.engine.account("100").fills,())
 
     def test_execution_is_only_paper_and_requires_risk_unlock(self):
-        with self.assertRaises(RiskRejected):
-            self.bridge.evaluate(self.evidence,self.book,now_ms=self.now,execute=True)
-        self.risk.reset(operator_confirmed=True,health_checks_passed=True)
         normal_state = MarketStateReport(
             "BTCIRT",
             (MarketStateObservation(
@@ -60,6 +57,11 @@ class AgentPaperBridgeTests(unittest.TestCase):
             ),),
             (), {"PERSISTENT_BID_DEPTH_DOMINANCE": 1}, 1, 0
         )
+        with self.assertRaises(RiskRejected):
+            self.bridge.evaluate(
+                self.evidence, self.book, now_ms=self.now, execute=True,
+                market_state_report=normal_state)
+        self.risk.reset(operator_confirmed=True,health_checks_passed=True)
         result = self.bridge.evaluate(
             self.evidence, self.book, now_ms=self.now, execute=True,
             market_state_report=normal_state)
