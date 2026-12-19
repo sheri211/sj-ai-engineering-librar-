@@ -92,29 +92,38 @@ class LocalAccountLedger:
             raise LocalLedgerError("invalid transaction, currency or bucket")
         if not kind or not source_ref or created_at_ms <= 0:
             raise LocalLedgerError("kind, source reference and timestamp are required")
-        row = (transaction_id, currency.lower(), bucket, str(amount), kind, source_ref, created_at_ms)
-        opening = self.db.execute("SELECT amount FROM opening_balances WHERE currency=? AND bucket=?",
-                                  (currency.lower(), bucket)).fetchone()
-        if opening is None:
-            raise LocalLedgerError("movement references currency/bucket without opening balance")
-        prior_rows = self.db.execute("SELECT delta FROM asset_journal WHERE currency=? AND bucket=?",
-                                     (currency.lower(), bucket)).fetchall()
-        prior = sum((Decimal(item[0]) for item in prior_rows), Decimal(0))
-        if Decimal(opening[0]) + prior + amount < 0:
-            raise LocalLedgerError("journal movement would make a local balance negative")
+        currency = currency.lower()
+        entry_key = "\\0".join((transaction_id, currency, bucket, kind, source_ref))
+        import hashlib
+        entry_id = hashlib.sha256(entry_key.encode("utf-8")).hexdigest()
+        self.db.execute("BEGIN IMMEDIATE")
         try:
+            existing = self.db.execute("""SELECT delta,created_at_ms FROM asset_journal
+                WHERE transaction_id=? AND currency=? AND bucket=? AND kind=? AND source_ref=?""",
+                (transaction_id, currency, bucket, kind, source_ref)).fetchone()
+            if existing is not None:
+                if existing == (str(amount), created_at_ms):
+                    self.db.execute("COMMIT")
+                    return False
+                raise LocalLedgerError("conflicting duplicate journal movement")
+            opening = self.db.execute("SELECT amount FROM opening_balances WHERE currency=? AND bucket=?",
+                                      (currency, bucket)).fetchone()
+            if opening is None:
+                raise LocalLedgerError("movement references currency/bucket without opening balance")
+            prior_rows = self.db.execute("SELECT delta FROM asset_journal WHERE currency=? AND bucket=?",
+                                         (currency, bucket)).fetchall()
+            prior = sum((Decimal(item[0]) for item in prior_rows), Decimal(0))
+            if Decimal(opening[0]) + prior + amount < 0:
+                raise LocalLedgerError("journal movement would make a local balance negative")
             self.db.execute("""INSERT INTO asset_journal
                 (entry_id,transaction_id,currency,bucket,delta,kind,source_ref,created_at_ms)
                 VALUES(?,?,?,?,?,?,?,?)""",
-                (transaction_id + ":" + currency.lower() + ":" + bucket + ":" + kind + ":" + source_ref, *row))
-        except sqlite3.IntegrityError as exc:
-            existing = self.db.execute("""SELECT delta,created_at_ms FROM asset_journal
-                WHERE transaction_id=? AND currency=? AND bucket=? AND kind=? AND source_ref=?""",
-                (transaction_id, currency.lower(), bucket, kind, source_ref)).fetchone()
-            if existing == (str(amount), created_at_ms):
-                return False
-            raise LocalLedgerError("conflicting duplicate journal movement") from exc
-        return True
+                (entry_id, transaction_id, currency, bucket, str(amount), kind, source_ref, created_at_ms))
+            self.db.execute("COMMIT")
+            return True
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
 
     def record_order(self, order: OrderSnapshot, *, source: str):
         if not isinstance(order, OrderSnapshot) or not source:
