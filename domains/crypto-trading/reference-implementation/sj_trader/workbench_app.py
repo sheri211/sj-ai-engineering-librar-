@@ -37,6 +37,7 @@ from sj_trader.account_sync import reconcile_account_snapshot
 from sj_trader.reconciliation_store import ReconciliationStore
 from sj_trader.paper_matching import PaperMatchingEngine
 from sj_trader.agent_paper import AgentPaperBridge
+from sj_trader.price_action_context import TimeframeInput, build_multi_timeframe_price_action_context
 from sj_trader.meta_agent import MetaAgent
 from sj_trader.order_flow_agent import OrderFlowAgent
 from sj_trader.news_agent import NewsReport
@@ -279,7 +280,7 @@ class ModelQualityWorker(QThread):
 
 
 class AgentBridgeWorker(QThread):
-    succeeded = Signal(object, object, object, object)
+    succeeded = Signal(object, object, object, object, object)
     failed = Signal(str)
 
     def __init__(self, interval_ms):
@@ -298,10 +299,26 @@ class AgentBridgeWorker(QThread):
             candles = load_candles(store, interval_ms=self.interval_ms)
             model, _snapshot = load_active_model_snapshot(model_snapshot_dir(), interval_ms=self.interval_ms, symbol="BTCIRT")
             forecast = model.predict(candles)
+            # Build point-in-time price action only from locally stored, closed BTCIRT bars.
+            # Missing or gapped timeframe history is not fabricated or silently repaired.
+            price_action_report = None
+            timeframe_inputs = []
+            for resolution in ("5", "15", "60", "240"):
+                timeframe_candles = load_candles(store, interval_ms=RESOLUTIONS[resolution])
+                if timeframe_candles:
+                    timeframe_inputs.append(TimeframeInput(
+                        resolution, RESOLUTIONS[resolution], timeframe_candles))
+            if timeframe_inputs:
+                try:
+                    price_action_report = build_multi_timeframe_price_action_context(
+                        tuple(timeframe_inputs), as_of_time_ms=now_ms)
+                except ValueError:
+                    # A gap or invalid local history makes this context unavailable.
+                    price_action_report = None
             # No licensed/validated live news provider is configured. This is
             # intentionally insufficient evidence, forcing the council to abstain.
             news = NewsReport((), (), 0.0, "insufficient_verified_news")
-            self.succeeded.emit(book, flow, news, forecast)
+            self.succeeded.emit(book, flow, news, forecast, price_action_report)
         except Exception as exc:
             self.failed.emit(str(exc))
         finally:
@@ -816,6 +833,9 @@ class Workbench(QMainWindow):
         self.agent_bridge_state = QLabel("برای اجرا، مدل ML ذخیره‌شده و داده عمومی تازه لازم است. نبود خبر معتبر باعث ABSTAIN می‌شود.")
         self.agent_bridge_state.setWordWrap(True)
         box.addWidget(self.agent_bridge_button); box.addWidget(self.agent_bridge_submit); box.addWidget(self.agent_bridge_state)
+        self.agent_price_action_state = QLabel("Price Action چندبازه‌ای: هنوز داده محلی معتبر بررسی نشده است؛ این لایه رأی مستقل یا مجوز معامله نیست.")
+        self.agent_price_action_state.setWordWrap(True)
+        box.addWidget(self.agent_price_action_state)
         self.agent_bridge_worker = None
         self.agent_bridge_result = None
         return page
@@ -896,13 +916,27 @@ class Workbench(QMainWindow):
         self.agent_bridge_worker.finished.connect(lambda: self.agent_bridge_button.setEnabled(True))
         self.agent_bridge_worker.start()
 
-    def agent_bridge_loaded(self, book, flow, news, forecast):
+    def agent_bridge_loaded(self, book, flow, news, forecast, price_action_report):
         try:
             council = MetaAgent({"order_flow":"1.0", "news":"1.0", "ml":"1.0"},
                 max_age_ms=15000, min_agents=3, min_confidence="0.60", min_agreement="0.60")
             bridge = AgentPaperBridge(council, self.paper_controller, quantity=self.ai_quantity.text())
             result = bridge.evaluate_specialists(flow, news, forecast, book,
-                now_ms=int(time.time()*1000), execute=False)
+                now_ms=int(time.time()*1000), execute=False,
+                price_action_report=price_action_report)
+            if price_action_report is None:
+                self.agent_price_action_state.setText(
+                    "Price Action چندبازه‌ای: ناموجود؛ تاریخچه بسته و پیوسته کافی نیست یا در داده محلی شکاف وجود دارد. هیچ داده‌ای ساخته یا حدس زده نشد.")
+            else:
+                timeframe_text = ", ".join(
+                    f"{item.name} ({item.completed_candle_count} کندل)"
+                    for item in price_action_report.timeframes) or "بدون بازه معتبر"
+                unavailable_text = ", ".join(price_action_report.unavailable_timeframes) or "هیچ‌کدام"
+                pattern_count = sum(len(item.patterns) for item in price_action_report.timeframes)
+                self.agent_price_action_state.setText(
+                    f"Price Action چندبازه‌ای: {price_action_report.structural_alignment.value} | "
+                    f"بازه‌های معتبر: {timeframe_text} | الگوهای هندسی: {pattern_count} | "
+                    f"بازه‌های فاقد کندل بسته: {unavailable_text}. این داده از همان OHLCV است؛ رأی مستقل و مجوز معامله نیست.")
             self.agent_bridge_result = result
             self.last_book = book
             decision = result.council
