@@ -141,6 +141,10 @@ def analyze_market_structure(
     broken_lows: set[int] = set()
 
     for confirmation_index, candle in enumerate(candles):
+        # Preserve levels that were confirmed before this candle. A candle may
+        # confirm a newer pivot and break an older swing at the same close.
+        reference_high = last_high
+        reference_low = last_low
         origin_index = confirmation_index - right_bars
         if origin_index >= left_bars:
             pivot = candles[origin_index]
@@ -203,33 +207,33 @@ def analyze_market_structure(
                                        point.origin_time_ms, point.confirmation_time_ms))
 
         # A structure level can be broken only once. Use confirmed pivots only.
-        if last_high is not None and confirmation_index > last_high.confirmation_index:
-            if candle.close > last_high.price and last_high.origin_index not in broken_highs:
+        if reference_high is not None and confirmation_index > reference_high.confirmation_index:
+            if candle.close > reference_high.price and reference_high.origin_index not in broken_highs:
                 kind = (StructureEventType.CHOCH_BULLISH
                         if bias == StructureBias.BEARISH
                         else StructureEventType.BOS_BULLISH)
                 events.append(StructureEvent(kind, candle.timestamp_ms, confirmation_index,
-                                             last_high.price, candle.close))
+                                             reference_high.price, candle.close))
                 bias = StructureBias.BULLISH
-                broken_highs.add(last_high.origin_index)
-            elif candle.high > last_high.price and candle.close <= last_high.price:
+                broken_highs.add(reference_high.origin_index)
+            elif candle.high > reference_high.price and candle.close <= reference_high.price:
                 events.append(StructureEvent(StructureEventType.LIQUIDITY_SWEEP_HIGH,
                                              candle.timestamp_ms, confirmation_index,
-                                             last_high.price, candle.close))
+                                             reference_high.price, candle.close))
 
-        if last_low is not None and confirmation_index > last_low.confirmation_index:
-            if candle.close < last_low.price and last_low.origin_index not in broken_lows:
+        if reference_low is not None and confirmation_index > reference_low.confirmation_index:
+            if candle.close < reference_low.price and reference_low.origin_index not in broken_lows:
                 kind = (StructureEventType.CHOCH_BEARISH
                         if bias == StructureBias.BULLISH
                         else StructureEventType.BOS_BEARISH)
                 events.append(StructureEvent(kind, candle.timestamp_ms, confirmation_index,
-                                             last_low.price, candle.close))
+                                             reference_low.price, candle.close))
                 bias = StructureBias.BEARISH
-                broken_lows.add(last_low.origin_index)
-            elif candle.low < last_low.price and candle.close >= last_low.price:
+                broken_lows.add(reference_low.origin_index)
+            elif candle.low < reference_low.price and candle.close >= reference_low.price:
                 events.append(StructureEvent(StructureEventType.LIQUIDITY_SWEEP_LOW,
                                              candle.timestamp_ms, confirmation_index,
-                                             last_low.price, candle.close))
+                                             reference_low.price, candle.close))
 
     return MarketStructureReport(
         tuple(swings), tuple(events), tuple(zones), bias,
