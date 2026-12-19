@@ -71,3 +71,34 @@ GitHub Actions is the execution authority for these tests. A file being committe
 6. Keep Paper and Live isolated. None of these commits creates or enables a live order route.
 
 No profitability, accuracy target, or production-readiness claim is made.
+
+
+## 6. Follow-up integration hardening
+
+Subsequent commits extended the first implementation:
+
+### Local ledger fee metadata
+- Added `trade_fee_assets` SQLite table with a strict trade ID, fee currency, independent source reference and record timestamp.
+- `LocalAccountLedger.import_bundle` accepts optional `fee_currency` and `fee_source_ref` fields per trade. Legacy rows remain importable but a nonzero fee without currency is explicitly listed by `trades_missing_fee_currency()`.
+- Added `verify_fill_asset_movements()` to compare fee-aware expected settlement against already-imported local journal movements. It never writes expected values into the local ledger.
+- Added tests for persisted provenance, missing fee asset, conflicting replay, and matching/mismatching journal settlement.
+- Fixed the unresolved-fee query after CI exposed a selected-column/unpacking mismatch; follow-up CI is running against the correction.
+
+This remains a local import/reconciliation feature. The remote Nobitex parser still does not prove a fee denomination, and no real statement has been imported. A fill with unresolved fee asset must remain a reconciliation blocker.
+
+### News publisher health
+- Added persistent per-publisher last-attempt/last-success timestamps, consecutive failure count, last error and item count.
+- Feed health survives restarts and is included in each ingestion report.
+- This is transport/feed health, not publisher truth scoring. It does not authenticate publisher timestamps, validate article claims or prove independent reporting.
+
+### Multiple ML model families
+- Added Gaussian Naive Bayes alongside the regularized three-class softmax candidates.
+- The inner chronological validation slice is contained inside each outer training window; the outer test block is not used for candidate selection.
+- The selector now compares nine candidates: six softmax hyperparameter configurations and three GaussianNB variance-smoothing configurations.
+- The real BTCIRT validation script supports opt-in nested evaluation with `--nested-selection`; training sample cap is configurable via `--nested-max-training-samples`.
+
+The nested evaluator has unit tests on synthetic contiguous candles only. It has not yet been executed on the pinned real BTCIRT dataset. The successful workflow run `50453947311` ran the existing one-year public BTCIRT walk-forward pipeline before the nested selector was integrated; it is not evidence for nested-model performance. Its report artifact ID is `17295702226`.
+
+## 7. Latest verification caveat
+
+A CI run on an intermediate commit found a defect in the unresolved-fee query (the query selected one column while the caller unpacked two). The query was corrected in commit `11d1947d9e18539d7566cecfc99b3a03f44ee864`. The current test workflow for that commit was queued at the time of this update. Do not mark the complete Windows/Ubuntu matrix as green until that run reaches a final successful conclusion.
