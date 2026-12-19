@@ -10,7 +10,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import Sequence
 
-from .indicators import Candle, IndicatorError
+from .indicators import Candle
 
 D = Decimal
 
@@ -94,12 +94,11 @@ def detect_candlestick_patterns(candles: Sequence[Candle]) -> tuple[PatternMatch
 
         # A small real body near the high with a long lower rejection wick.
         if body_f <= D("0.35") and lower_f >= max(body_f * 2, D("0.55")) and upper_f <= D("0.15"):
-            add("hammer", PatternBias.BULLISH)
+            add("long_lower_shadow_small_body", PatternBias.NEUTRAL)
 
-        # Same geometry in the opposite orientation; context determines its meaning.
+        # Context determines whether this geometry is a hammer-family reversal label.
         if body_f <= D("0.35") and upper_f >= max(body_f * 2, D("0.55")) and lower_f <= D("0.15"):
-            add("inverted_hammer", PatternBias.BULLISH)
-            add("shooting_star", PatternBias.BEARISH)
+            add("long_upper_shadow_small_body", PatternBias.NEUTRAL)
 
         if body_f >= D("0.90") and bullish and upper_f <= D("0.05") and lower_f <= D("0.05"):
             add("bullish_marubozu", PatternBias.BULLISH)
@@ -109,7 +108,7 @@ def detect_candlestick_patterns(candles: Sequence[Candle]) -> tuple[PatternMatch
         if i == 0:
             continue
         previous = candles[i - 1]
-        prev_body_f, _, _, prev_span = _shape(previous)
+        _, _, _, prev_span = _shape(previous)
         if prev_span == 0:
             continue
 
