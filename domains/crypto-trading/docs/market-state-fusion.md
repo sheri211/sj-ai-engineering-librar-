@@ -1,0 +1,38 @@
+# Causal Market-State Fusion
+
+`evaluate_market_state` combines the causal liquidity-regime report with a
+rolling persistence measure for displayed quote-depth imbalance.
+
+## What it measures
+
+- Bid/ask displayed quote-depth dominance across the first N visible levels.
+- The fraction of directional observations in the rolling window that agree
+  with the current displayed-depth direction.
+- Liquidity stress inherited from spread widening, thin displayed depth, or
+  observed depth contraction.
+- Episodes of repeated depth-contraction observations.
+
+The rolling window is causal: only the current and earlier valid captures are
+used. Stale/invalid observations and capture gaps reset the persistence window.
+A minimum directional sample count is required before persistence is reported.
+
+## Composite states
+
+- `LIQUIDITY_STRESS`
+- `PERSISTENT_BID_DEPTH_DOMINANCE`
+- `PERSISTENT_ASK_DEPTH_DOMINANCE`
+- `BALANCED_DISPLAYED_DEPTH`
+- `MIXED_DISPLAYED_DEPTH`
+- `INSUFFICIENT_DIRECTIONAL_HISTORY`
+- `UNKNOWN`
+
+"Bid/ask depth dominance" describes resting visible quote depth only. It is not
+signed aggressive trade flow, buying/selling intent, or a prediction of price.
+
+## Safety and limitations
+
+Depth contraction episodes describe repeated observed reductions in visible
+depth. They do not prove order cancellations or spoofing. Snapshot sampling
+can miss events between captures. No execution, Paper or Live order routing is
+performed. The report is hypothetical research output and makes no claim of
+predictive edge or profitability.
