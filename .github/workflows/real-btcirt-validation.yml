@@ -9,6 +9,7 @@ on:
       - "domains/crypto-trading/reference-implementation/scripts/run_real_btcirt_validation.py"
       - "domains/crypto-trading/reference-implementation/sj_trader/ml_walk_forward.py"
       - "domains/crypto-trading/reference-implementation/sj_trader/ml_forecaster.py"
+      - "domains/crypto-trading/reference-implementation/sj_trader/ml_model_selection.py"
       - "domains/crypto-trading/reference-implementation/sj_trader/historical_data.py"
       - "domains/crypto-trading/reference-implementation/sj_trader/dataset.py"
 
@@ -56,6 +57,8 @@ jobs:
             --horizon 3 \
             --edge-bps 12 \
             --epochs 80 \
+            --nested-selection \
+            --nested-max-training-samples 2500 \
             --output reports/real-btcirt-validation.json
       - name: Upload reproducible dataset report
         if: always()
