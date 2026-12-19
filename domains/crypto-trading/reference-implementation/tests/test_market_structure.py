@@ -64,6 +64,22 @@ class MarketStructureTests(unittest.TestCase):
         self.assertEqual(report.bias, StructureBias.BULLISH)
 
 
+
+    def test_break_of_previous_swing_is_not_lost_when_same_bar_confirms_new_pivot(self):
+        candles = [
+            c(1, 10, 11, 9, 10),
+            c(2, 10, 15, 9, 14),
+            c(3, 14, 14, 10, 12),
+            c(4, 16, 18, 12, 17),
+            c(5, 17, 17, 13, 16),
+        ]
+        report = analyze_market_structure(candles, left_bars=1, right_bars=1)
+        breaks = [e for e in report.events if e.event_type == StructureEventType.BOS_BULLISH]
+        self.assertTrue(breaks)
+        self.assertEqual(breaks[-1].reference_price, D("15"))
+        self.assertEqual(breaks[-1].timestamp_ms, 5)
+        self.assertEqual(report.bias, StructureBias.BULLISH)
+
     def test_countertrend_break_is_choch(self):
         candles = [
             c(1, 10, 11, 9, 10),
