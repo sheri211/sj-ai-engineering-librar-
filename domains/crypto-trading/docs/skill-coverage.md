@@ -5,7 +5,7 @@ Scope: `domains/crypto-trading/skills/` in this repository.
 
 ## Honest status
 
-The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit found **101 authored skill files** after the current expansion. They are all marked `draft`: presence is not the same as source review, behavioral evaluation, implementation, or production readiness.
+The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit found **102 authored skill files** after the current expansion. They are all marked `draft`: presence is not the same as source review, behavioral evaluation, implementation, or production readiness.
 
 - Authored skill files: 101
 - Reviewed/validated/stable skills: 0
@@ -26,6 +26,7 @@ The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit fou
 | secure-exchange-credentials | Windows credential security and least privilege |
 | professional-strategy-research | Strategy families and regime-aware research |
 | candlestick-price-action | Candle anatomy, pattern definitions, context, confirmation and anti-look-ahead rules |
+| market-structure-analysis | Confirmed swing structure, BOS/CHoCH, liquidity sweeps and zones |
 | market-microstructure | Spread, liquidity, depth and adverse selection |
 | order-book-analysis | Causal order-book features |
 | event-driven-backtesting | Deterministic event-driven simulator |
@@ -206,9 +207,10 @@ All 101 roadmap slots now have a corresponding `SKILL.md` file. They remain `dra
 99. `windows-packaging-signing`
 100. `windows-threat-modeling`
 101. `candlestick-price-action`
+102. `market-structure-analysis`
 
 ## Runtime integration status
 
-A read-only Python catalog loader is available at `reference-implementation/sj_trader/skill_registry.py`. It discovers the repository skill files, validates metadata and exposes entries to application services. It never executes skill instructions and every entry has `grants_order_authority=False`. Automated tests assert exactly 101 entries and reject malformed metadata.
+A read-only Python catalog loader is available at `reference-implementation/sj_trader/skill_registry.py`. It discovers the repository skill files, validates metadata and exposes entries to application services. It never executes skill instructions and every entry has `grants_order_authority=False`. Automated tests assert exactly 102 entries and reject malformed metadata.
 
 The loader currently depends on the repository skill directory being present. A distributable Windows installer must bundle these skill assets and test their integrity; that packaging step and a production desktop UI are not yet complete.
