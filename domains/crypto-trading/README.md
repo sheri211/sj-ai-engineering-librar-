@@ -4,6 +4,15 @@
 
 Reusable engineering, research and operational knowledge for **SJ Autonomous Crypto Trader**, initially targeting Nobitex spot markets.
 
+
+
+## Candlestick and price-action research
+
+- Added `skills/candlestick-price-action/SKILL.md` and the deterministic morphology module `reference-implementation/sj_trader/candlestick_patterns.py`.
+- Current implemented shapes: doji, hammer geometry, inverted-hammer/shooting-star geometry, bullish/bearish engulfing, inside/outside bars and bullish/bearish marubozu.
+- These are morphology observations only. Trend context, confirmed market structure, support/resistance zones, volume confirmation and multi-timeframe alignment remain separate research layers; no pattern independently creates an order.
+- See [Candlestick and Price Action Skill](skills/candlestick-price-action/SKILL.md) and [Professional Strategy Playbook](docs/professional-strategy-playbook.md).
+
 ## Product baseline
 - Exchange: Nobitex through documented official APIs only.
 - Initial instrument: BTCIRT, subject to symbol/market metadata verification.
@@ -22,12 +31,12 @@ Reusable engineering, research and operational knowledge for **SJ Autonomous Cry
 
 ## Current deliverables
 - Architecture and risk policy.
-- 100-skill coverage roadmap.
+- 101-skill coverage catalog.
 - Strategy/bot taxonomy.
 - Open-source framework benchmark.
 - Nobitex API integration notes.
 - Engineering requirements and test matrix.
-- 100 authored skills currently exist under `skills/` (all draft): API contract, quant research, bot taxonomy, order execution safety, portfolio risk, market-data quality, strategy validation, credential security, professional strategy research, microstructure, order-book analysis, event-driven backtesting, anti-overfitting, execution-cost modeling, position sizing, spot ledger, order reconciliation, paper operations, Nobitex rate-limit resilience, news governance, ML governance, Windows release, observability/incident response, supply-chain security configuration validation, Nobitex WebSocket streaming, market metadata, private API permission boundaries, daily-loss circuit breakers, tail-risk stress testing, regime-conditioned evaluation, point-in-time provenance, dataset audit, Persian RTL desktop UX, backup/recovery, clock synchronization, network hardening, paper-soak release gates and performance attribution. See [audited skill coverage](docs/skill-coverage.md).
+- 101 authored skills currently exist under `skills/` (all draft): API contract, quant research, bot taxonomy, order execution safety, portfolio risk, market-data quality, strategy validation, credential security, professional strategy research, candlestick price action, microstructure, order-book analysis, event-driven backtesting, anti-overfitting, execution-cost modeling, position sizing, spot ledger, order reconciliation, paper operations, Nobitex rate-limit resilience, news governance, ML governance, Windows release, observability/incident response, supply-chain security configuration validation, Nobitex WebSocket streaming, market metadata, private API permission boundaries, daily-loss circuit breakers, tail-risk stress testing, regime-conditioned evaluation, point-in-time provenance, dataset audit, Persian RTL desktop UX, backup/recovery, clock synchronization, network hardening, paper-soak release gates and performance attribution. See [audited skill coverage](docs/skill-coverage.md).
 
 ## Phase-2 implementation and measured ML result
 
