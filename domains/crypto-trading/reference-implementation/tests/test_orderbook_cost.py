@@ -1,8 +1,10 @@
 import unittest
+import tempfile
+from pathlib import Path
 from decimal import Decimal as D
 
 from sj_trader.market_data import BookLevel, OrderBook
-from sj_trader.orderbook_cost import OrderBookCostError, estimate_depth_cost
+from sj_trader.orderbook_cost import (OrderBookCostError, estimate_depth_cost,\n                                       estimate_stored_snapshot_cost)\nfrom sj_trader.storage import NobitexMarketStore
 
 
 class OrderBookCostTests(unittest.TestCase):
@@ -48,6 +50,20 @@ class OrderBookCostTests(unittest.TestCase):
         with self.assertRaises(OrderBookCostError):
             estimate_depth_cost(
                 self.book, side="buy", base_quantity=D("1"), now_ms=9_999)
+
+    def test_estimates_from_persisted_integrity_checked_snapshot(self):
+        payload=(b'{"status":"ok","lastUpdate":10000,"lastTradePrice":"100",'
+                 b'"bids":[["99","1"],["98","2"]],"asks":[["101","1"],["102","2"]]}')
+        parsed = __import__("sj_trader.market_data", fromlist=["parse_order_book"]).parse_order_book("BTCIRT", payload)
+        with tempfile.TemporaryDirectory() as directory:
+            with NobitexMarketStore(Path(directory) / "book.sqlite3") as store:
+                snapshot_id = store.store_orderbook_snapshot(
+                    book=parsed, raw_payload=payload, captured_at_ms=10_100)
+                result = estimate_stored_snapshot_cost(
+                    store, snapshot_id, side="buy", base_quantity=D("2"),
+                    now_ms=10_500)
+                self.assertEqual(result.volume_weighted_average_price, D("101.5"))
+                self.assertTrue(result.fully_filled)
 
     def test_invalid_quantity_and_side_are_rejected(self):
         for quantity in (D("0"), D("-1"), D("NaN"), 1.0):
