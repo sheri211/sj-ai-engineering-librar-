@@ -2,9 +2,9 @@
   "venue": "nobitex",
   "symbol": "BTCIRT",
   "resolution": "60",
-  "generated_at": "2026-12-19T05:46:01.789708+00:00",
-  "requested_from_seconds": 1766123130,
-  "requested_to_seconds": 1797659130,
+  "generated_at": "2026-12-19T05:51:57.922967+00:00",
+  "requested_from_seconds": 1766123477,
+  "requested_to_seconds": 1797659477,
   "pages_requested": 18,
   "candles_received": 8760,
   "closed_candles": 8759,
@@ -24,6 +24,7 @@
       "accuracy": 0.474,
       "balanced_accuracy": 0.38869234800838576,
       "always_flat_accuracy": 0.192,
+      "majority_class_accuracy": 0.424,
       "brier_score": 0.6354585377295089,
       "log_loss": 1.0492130328115383,
       "class_counts": [
@@ -43,6 +44,7 @@
       "accuracy": 0.426,
       "balanced_accuracy": 0.3413065605625983,
       "always_flat_accuracy": 0.168,
+      "majority_class_accuracy": 0.428,
       "brier_score": 0.6206564362680873,
       "log_loss": 1.0240111485454682,
       "class_counts": [
@@ -62,6 +64,7 @@
       "accuracy": 0.436,
       "balanced_accuracy": 0.38103018165208535,
       "always_flat_accuracy": 0.218,
+      "majority_class_accuracy": 0.424,
       "brier_score": 0.6402669666113536,
       "log_loss": 1.059179597551426,
       "class_counts": [
@@ -81,6 +84,7 @@
       "accuracy": 0.458,
       "balanced_accuracy": 0.36134175886586006,
       "always_flat_accuracy": 0.136,
+      "majority_class_accuracy": 0.466,
       "brier_score": 0.6109869163591722,
       "log_loss": 1.0035728673278972,
       "class_counts": [
@@ -100,6 +104,7 @@
       "accuracy": 0.468,
       "balanced_accuracy": 0.3515111180707799,
       "always_flat_accuracy": 0.092,
+      "majority_class_accuracy": 0.496,
       "brier_score": 0.6016732716792978,
       "log_loss": 0.9735764008577847,
       "class_counts": [
@@ -114,16 +119,21 @@
   "accuracy": 0.4524,
   "balanced_accuracy": 0.3621157331924545,
   "always_flat_accuracy": 0.1612,
+  "majority_class_accuracy": 0.4348,
+  "folds_beating_majority_class_baseline": 2,
   "brier_score": 0.6218084257294839,
   "log_loss": 1.021910609418823,
-  "research_eligible": true,
-  "research_blockers": [],
+  "research_eligible": false,
+  "research_blockers": [
+    "too_few_folds_beat_majority_class_baseline"
+  ],
   "promotion_eligible": false,
   "promotion_blockers": [
+    "too_few_folds_beat_majority_class_baseline",
     "exchange_history_completeness_not_independently_certified"
   ],
   "warning": "Real public OHLC data is used only when this script is executed successfully. Results are not a profit guarantee and do not enable live trading.",
-  "workflow_run_id": 50450509152,
-  "workflow_commit": "aeffb9f92e72bcd23f8cd348e50149272cda0bc7",
-  "workflow_artifact_id": 17293354858
+  "workflow_run_id": 50451004251,
+  "workflow_commit": "2ce3cf209ca258f5785ca6d3f87198075e028dcc",
+  "workflow_artifact_id": 17294234112
 }
