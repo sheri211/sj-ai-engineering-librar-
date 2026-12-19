@@ -14,6 +14,7 @@ from sj_trader.news_agent import NewsReport, ValidatedNews
 from sj_trader.news_pipeline import NewsPipelineReport
 from sj_trader.news_sources import NewsIngestionReport
 from sj_trader.news_lineage import StoryLineage
+from sj_trader.market_state import MarketStateObservation, MarketStateReport
 
 
 class AgentPaperBridgeTests(unittest.TestCase):
@@ -100,6 +101,46 @@ class AgentPaperBridgeTests(unittest.TestCase):
         result = self.bridge.evaluate(stale,self.book,now_ms=self.now,execute=True)
         self.assertEqual(result.council.action,"ABSTAIN")
         self.assertFalse(result.executed)
+
+
+    def test_market_state_gate_requires_fresh_normal_regime(self):
+        observation = MarketStateObservation(
+            1, self.now, "NORMAL", D("0.12"), "BID_DEPTH_DOMINANT",
+            4, D("0.80"), "BID_DEPTH_DOMINANT",
+            "PERSISTENT_BID_DEPTH_DOMINANCE", ()
+        )
+        report = MarketStateReport(
+            "BTCIRT", (observation,), (), {"PERSISTENT_BID_DEPTH_DOMINANCE": 1}, 1, 0
+        )
+        self.assertIsNone(self.bridge._market_state_gate_reason(report, self.now))
+        self.assertEqual(
+            self.bridge._market_state_gate_reason(None, self.now),
+            "market_state_missing_or_unverified"
+        )
+
+    def test_market_state_gate_blocks_stress_and_stale_reports(self):
+        stress = MarketStateObservation(
+            1, self.now, "THIN_BOOK", D("0.12"), "BID_DEPTH_DOMINANT",
+            4, D("0.80"), "BID_DEPTH_DOMINANT", "LIQUIDITY_STRESS", ()
+        )
+        stress_report = MarketStateReport("BTCIRT", (stress,), (), {"LIQUIDITY_STRESS": 1}, 0, 0)
+        self.assertEqual(
+            self.bridge._market_state_gate_reason(stress_report, self.now),
+            "market_state_risk_gate_abstained"
+        )
+        normal_old = MarketStateObservation(
+            1, self.now - 20000, "NORMAL", D("0.12"), "BID_DEPTH_DOMINANT",
+            4, D("0.80"), "BID_DEPTH_DOMINANT",
+            "PERSISTENT_BID_DEPTH_DOMINANCE", ()
+        )
+        stale_report = MarketStateReport(
+            "BTCIRT", (normal_old,), (), {"PERSISTENT_BID_DEPTH_DOMINANCE": 1}, 1, 0
+        )
+        self.assertEqual(
+            self.bridge._market_state_gate_reason(stale_report, self.now),
+            "market_state_stale"
+        )
+
 
 
 if __name__ == "__main__":
