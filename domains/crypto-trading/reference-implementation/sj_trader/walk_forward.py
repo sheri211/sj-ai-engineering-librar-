@@ -76,8 +76,11 @@ def evaluate_walk_forward(
         raise WalkForwardError("all candles must be Candle instances")
     if any(b.timestamp_ms <= a.timestamp_ms for a, b in zip(candles, candles[1:])):
         raise WalkForwardError("candle timestamps must be strictly increasing")
-    if any(item.timestamp_ms % config.interval_ms for item in candles):
-        raise WalkForwardError("candle timestamps must align to configured interval")
+    # Exchanges may anchor intervals to a non-zero UTC phase (e.g. :30).
+    # Require one consistent phase, not Unix-epoch alignment.
+    phases = {item.timestamp_ms % config.interval_ms for item in candles}
+    if len(phases) != 1:
+        raise WalkForwardError("candle timestamps must share one configured-interval phase")
     if any(b.timestamp_ms - a.timestamp_ms != config.interval_ms for a, b in zip(candles, candles[1:])):
         raise WalkForwardError("walk-forward input must be gap-free; split around known gaps")
 
