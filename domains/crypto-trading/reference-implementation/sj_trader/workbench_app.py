@@ -31,7 +31,9 @@ from sj_trader.risk import RiskGuard, RiskRejected
 from sj_trader.windows_credentials import save_api_key, load_api_key, delete_api_key, CredentialStoreError
 from sj_trader.nobitex_private import NobitexReadOnlyClient
 from sj_trader.order_manager import OrderManager
-from sj_trader.reconciliation import OrderSnapshot
+from sj_trader.reconciliation import OrderSnapshot, BalanceSnapshot
+from sj_trader.account_ledger import LocalAccountLedger
+from sj_trader.account_sync import reconcile_account_snapshot
 from sj_trader.reconciliation_store import ReconciliationStore
 from sj_trader.paper_matching import PaperMatchingEngine
 from sj_trader.account_sync import parse_remote_balances, parse_remote_orders, parse_remote_trades
@@ -308,6 +310,7 @@ class Workbench(QMainWindow):
         self.safety_database = app_dir() / "safety-state.sqlite3"
         self.risk = RiskGuard(database=self.safety_database)
         self.reconciliation_store = ReconciliationStore(self.safety_database)
+        self.account_ledger = LocalAccountLedger(app_dir() / "local-account-ledger.sqlite3")
         self.prices = []
         self.paper = PaperTradingEngine(app_dir() / "paper-account.sqlite3",
                                         initial_quote="10000000", fee_bps="10")
@@ -983,6 +986,20 @@ class Workbench(QMainWindow):
         self.api_summary = QLabel("پروفایل / موجودی / سفارش‌های باز / معاملات اخیر پس از اتصال نمایش داده می‌شوند.")
         self.api_summary.setWordWrap(True)
         box.addWidget(self.api_summary)
+        box.addWidget(QLabel("دفتر محلی مستقل: موجودی مبنا را از گزارش معتبر حسابداری وارد کنید؛ اطلاعات snapshot نوبیتکس خودکار به دفتر محلی کپی نمی‌شود."))
+        baseline_row = QHBoxLayout()
+        self.baseline_btc_available = QLineEdit("0")
+        self.baseline_btc_locked = QLineEdit("0")
+        self.baseline_irt_available = QLineEdit("0")
+        self.baseline_irt_locked = QLineEdit("0")
+        for title, widget in [("BTC آزاد",self.baseline_btc_available),("BTC مسدود",self.baseline_btc_locked),("IRT آزاد",self.baseline_irt_available),("IRT مسدود",self.baseline_irt_locked)]:
+            baseline_row.addWidget(QLabel(title)); baseline_row.addWidget(widget)
+        box.addLayout(baseline_row)
+        self.baseline_save = QPushButton("ثبت غیرقابل‌ویرایش موجودی مبنا")
+        self.baseline_save.clicked.connect(self.save_local_baseline)
+        if self.account_ledger.has_opening_balances:
+            self.baseline_save.setEnabled(False)
+        box.addWidget(self.baseline_save)
         self.api_save.clicked.connect(self.save_credentials)
         self.api_test.clicked.connect(self.test_private_api)
         self.api_delete.clicked.connect(self.delete_credentials)
@@ -999,6 +1016,23 @@ class Workbench(QMainWindow):
             "برای API Key فقط مجوز READ بده. محدودیت IP را مطابق پنل نوبیتکس تنظیم کن."))
         box.addStretch()
         return page
+
+    def save_local_baseline(self):
+        if self.account_ledger.has_opening_balances:
+            self.api_state.setText("موجودی مبنا قبلاً ثبت شده و قابل بازنویسی نیست.")
+            return
+        try:
+            values = [Decimal(w.text()) for w in (self.baseline_btc_available,self.baseline_btc_locked,self.baseline_irt_available,self.baseline_irt_locked)]
+            if any(not x.is_finite() or x < 0 for x in values):
+                raise ValueError("مقادیر باید متناهی و غیرمنفی باشند.")
+            answer = QMessageBox.question(self, "ثبت موجودی مبنا", "این مقادیر به‌عنوان وضعیت مستقل اولیه ذخیره و غیرقابل بازنویسی می‌شوند. منبع آن‌ها را بررسی کرده‌اید؟", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if answer != QMessageBox.Yes:
+                return
+            self.account_ledger.set_opening_balances((BalanceSnapshot("btc",values[0],values[1]),BalanceSnapshot("rls",values[2],values[3])), operator_confirmed=True)
+            self.baseline_save.setEnabled(False)
+            self.api_state.setText("موجودی مبنا در دفتر مستقل ثبت شد؛ اکنون اتصال فقط‌خواندنی را اجرا کنید.")
+        except Exception as exc:
+            self.api_state.setText("ثبت موجودی مبنا ناموفق: " + str(exc))
 
     def save_credentials(self):
         try:
@@ -1051,6 +1085,20 @@ class Workbench(QMainWindow):
             self.risk.emergency_stop("private_snapshot_validation_failed")
             self.api_state.setText("Snapshot نامعتبر؛ توقف اضطراری فعال شد: " + str(exc))
             return
+        reconciliation_text = "تطبیق انجام نشد: دفتر محلی موجودی مبنا ندارد."
+        if self.account_ledger.has_opening_balances:
+            try:
+                report = reconcile_account_snapshot(snapshot, local_balances=self.account_ledger.balances(), local_orders=self.account_ledger.orders(), local_trades=self.account_ledger.trades())
+                self.reconciliation_store.record(report, observed_at_ms=snapshot.observed_at_ms, risk_guard=self.risk)
+                reconciliation_text = f"تطبیق موجودی: consistent={report.consistent}; balances={report.checked_balances}; orders={report.checked_orders}; trades={report.checked_trades}"
+                if not report.checked_orders or not report.checked_trades:
+                    reconciliation_text += "؛ سفارش/معامله بدون رکورد محلی مستقل، تأییدنشده است."
+                if not report.consistent:
+                    reconciliation_text += "؛ اختلاف ثبت شد و توقف اضطراری پایدار فعال است."
+            except Exception as exc:
+                self.risk.emergency_stop("account_reconciliation_failed")
+                reconciliation_text = "خطای تطبیق؛ توقف اضطراری فعال شد: " + str(exc)
+        self.api_state.setText(self.api_state.text() + " | " + reconciliation_text)
         wallet_lines = []
         for wallet in snapshot.wallets:
             currency = str(wallet.get("currency", "")).upper()
@@ -1086,6 +1134,7 @@ class Workbench(QMainWindow):
                     return
         self.paper.close()
         self.paper_matching.close()
+        self.account_ledger.close()
         self.order_manager.close()
         self.reconciliation_store.close()
         self.risk.close()
