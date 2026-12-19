@@ -579,6 +579,31 @@ class Workbench(QMainWindow):
         box.addWidget(self.paper_enable)
         box.addWidget(self.paper_order)
         box.addWidget(self.paper_kill)
+        box.addWidget(QLabel("Position Sizing خرید Spot — مقادیر حداقل سفارش/گام حجم را فقط از مشخصات معتبر بازار وارد کنید."))
+        sizing_row = QHBoxLayout()
+        self.sizing_stop = QLineEdit("")
+        self.sizing_risk_fraction = QLineEdit("0.005")
+        self.sizing_quantity_step = QLineEdit("")
+        self.sizing_min_quantity = QLineEdit("")
+        self.sizing_min_notional = QLineEdit("")
+        self.sizing_round_trip_bps = QLineEdit("")
+        for title, widget in [
+            ("Stop IRT", self.sizing_stop),
+            ("Risk fraction", self.sizing_risk_fraction),
+            ("Qty step", self.sizing_quantity_step),
+            ("Min qty", self.sizing_min_quantity),
+            ("Min notional IRT", self.sizing_min_notional),
+            ("Round-trip cost bps", self.sizing_round_trip_bps),
+        ]:
+            sizing_row.addWidget(QLabel(title))
+            sizing_row.addWidget(widget)
+        box.addLayout(sizing_row)
+        self.sized_paper_buy = QPushButton("محاسبه حجم و اجرای خرید در Paper با تأیید انسانی")
+        self.sized_paper_buy.clicked.connect(self.execute_sized_paper_buy)
+        box.addWidget(self.sized_paper_buy)
+        self.sized_paper_state = QLabel("برای محاسبه، Stop و مشخصات واقعی حداقل سفارش BTCIRT را وارد کنید.")
+        self.sized_paper_state.setWordWrap(True)
+        box.addWidget(self.sized_paper_state)
         box.addWidget(QLabel("Paper Limit Matching — تأخیر ۳۵۰ms و مشارکت حداکثر ۲۰٪ از نقدینگی قابل مشاهده"))
         matching_row = QHBoxLayout()
         self.matching_qty = QLineEdit("0.0001")
@@ -977,6 +1002,57 @@ class Workbench(QMainWindow):
         self.matching_limit.setText(str(price))
         self.submit_matching_order()
         self.agent_bridge_state.setText(self.agent_bridge_state.text() + "\\nتصمیم به صف Paper Limit Matching ارسال شد؛ هنوز fill تضمین نشده است.")
+
+    def execute_sized_paper_buy(self):
+        if self.last_book is None:
+            self.sized_paper_state.setText("خرید مسدود شد: Order Book تازه در دسترس نیست.")
+            return
+        try:
+            values = {
+                "stop": Decimal(self.sizing_stop.text().strip()),
+                "risk_fraction": Decimal(self.sizing_risk_fraction.text().strip()),
+                "quantity_step": Decimal(self.sizing_quantity_step.text().strip()),
+                "min_quantity": Decimal(self.sizing_min_quantity.text().strip()),
+                "min_notional": Decimal(self.sizing_min_notional.text().strip()),
+                "round_trip_bps": Decimal(self.sizing_round_trip_bps.text().strip()),
+            }
+            if any(not value.is_finite() for value in values.values()):
+                raise ValueError("همه ورودی‌ها باید عدد متناهی باشند.")
+            if any(value <= 0 for key, value in values.items() if key != "round_trip_bps"):
+                raise ValueError("Stop، Risk fraction، گام حجم و حداقل‌ها باید مثبت باشند.")
+            if values["round_trip_bps"] < 0:
+                raise ValueError("هزینه رفت‌وبرگشت نمی‌تواند منفی باشد.")
+            if not (Decimal("0") < values["risk_fraction"] <= Decimal("1")):
+                raise ValueError("Risk fraction باید بین صفر و یک باشد.")
+        except Exception as exc:
+            self.sized_paper_state.setText("ورودی Position Sizing نامعتبر است: " + str(exc))
+            return
+        answer = QMessageBox.question(
+            self, "تأیید خرید اندازه‌گذاری‌شده Paper",
+            "حجم خرید با موجودی مجازی، فاصله Stop، کارمزد Paper و سقف‌های RiskGuard محاسبه و فقط در دفتر مجازی ثبت می‌شود. هیچ سفارش واقعی به نوبیتکس ارسال نمی‌شود. ادامه؟",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer != QMessageBox.Yes:
+            return
+        try:
+            result = self.paper_controller.sized_buy(
+                self.last_book,
+                stop_price=values["stop"],
+                risk_fraction=values["risk_fraction"],
+                quantity_step=values["quantity_step"],
+                min_quantity=values["min_quantity"],
+                min_notional_quote=values["min_notional"],
+                round_trip_cost_bps=values["round_trip_bps"],
+            )
+            account = self.paper.account(self.last_book.last_trade_price)
+            self.paper_balance.setText("IRT %.0f | BTC %s | Equity %.0f" %
+                (account.quote_balance, account.base_balance, account.equity_quote))
+            self.sized_paper_state.setText(
+                f"Paper fill ثبت شد: {result.fill.quantity} BTC @ {result.fill.average_price} IRT | "
+                f"Notional: {result.sizing.notional_quote} | ریسک برآوردی تا Stop: "
+                f"{result.sizing.estimated_loss_at_stop_quote} IRT از بودجه "
+                f"{result.sizing.risk_budget_quote} IRT. Live خاموش است.")
+        except Exception as exc:
+            self.sized_paper_state.setText("خرید اندازه‌گذاری‌شده رد شد؛ هیچ سفارش واقعی ارسال نشد: " + str(exc))
 
     def enable_paper(self):
         book = self.last_book
