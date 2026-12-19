@@ -1,9 +1,9 @@
 """Order-book diagnostics for walk-forward backtest fills.
 
-This bridge replays only fills accepted by the OHLC simulator. It is a
-pre-trade, point-in-time visible-depth diagnostic, not a replacement fill model
-and not an adjustment to strategy PnL. Rejected signals are not represented
-because BacktestResult currently does not retain their side and quantity.
+This bridge replays accepted fills and rejected execution attempts separately.
+It is a point-in-time visible-depth diagnostic, not a replacement fill model
+and not an adjustment to strategy PnL. Scheduling rejections without an
+execution timestamp are counted but cannot be replayed.
 """
 from __future__ import annotations
 
