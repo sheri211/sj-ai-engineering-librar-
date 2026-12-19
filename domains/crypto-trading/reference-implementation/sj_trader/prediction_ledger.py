@@ -102,9 +102,17 @@ class PredictionLedger:
         labelled=int(row["labelled"] or 0)
         return {"total": total, "labelled": labelled, "pending": total-labelled}
 
-    def labelled_observations(self, *, model_version: str, limit: int=10000) -> tuple[DriftObservation,...]:
-        if not 1<=limit<=100000: raise ValueError("invalid limit")
-        rows=self._db.execute("SELECT * FROM forecasts WHERE model_version=? AND actual_class IS NOT NULL ORDER BY predicted_at_ms LIMIT ?",
-            (model_version,limit)).fetchall()
+    def labelled_observations(self, *, model_version: str, limit: int=10000,
+                               symbol: str | None=None) -> tuple[DriftObservation,...]:
+        if not model_version or not 1<=limit<=100000: raise ValueError("invalid model_version or limit")
+        query="SELECT * FROM forecasts WHERE model_version=? AND actual_class IS NOT NULL"
+        args=[model_version]
+        if symbol is not None:
+            if not symbol: raise ValueError("symbol cannot be empty")
+            query += " AND symbol=?"
+            args.append(symbol)
+        query += " ORDER BY predicted_at_ms,id LIMIT ?"
+        args.append(limit)
+        rows=self._db.execute(query,tuple(args)).fetchall()
         return tuple(DriftObservation(int(r["predicted_at_ms"]),tuple(json.loads(r["probabilities_json"])),
             int(r["actual_class"]),tuple(json.loads(r["features_json"]))) for r in rows)
