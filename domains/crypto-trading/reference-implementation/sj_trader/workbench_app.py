@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt, QThread, Signal, QTimer, QStandardPaths
 from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QTabWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QLineEdit, QComboBox, QMessageBox, QFrame, QListWidget, QTextEdit,
+    QLabel, QPushButton, QLineEdit, QComboBox, QMessageBox, QFrame, QListWidget, QTextEdit, QFileDialog,
 )
 
 from sj_trader.market_data import NobitexPublicMarketData, OrderBook, parse_order_book
@@ -1105,6 +1105,9 @@ class Workbench(QMainWindow):
         if self.account_ledger.has_opening_balances:
             self.baseline_save.setEnabled(False)
         box.addWidget(self.baseline_save)
+        self.ledger_import_button = QPushButton("واردکردن دفتر معاملات محلی از فایل JSON")
+        self.ledger_import_button.clicked.connect(self.import_local_ledger_bundle)
+        box.addWidget(self.ledger_import_button)
         self.reconciliation_reset = QPushButton("تأیید انسانی و آزادسازی قفل تطبیق پس از گزارش سازگار")
         self.reconciliation_reset.clicked.connect(self.reset_reconciliation_latch)
         box.addWidget(self.reconciliation_reset)
@@ -1124,6 +1127,22 @@ class Workbench(QMainWindow):
             "برای API Key فقط مجوز READ بده. محدودیت IP را مطابق پنل نوبیتکس تنظیم کن."))
         box.addStretch()
         return page
+
+    def import_local_ledger_bundle(self):
+        filename, _ = QFileDialog.getOpenFileName(self, "انتخاب فایل دفتر محلی", str(Path.home()), "JSON files (*.json)")
+        if not filename:
+            return
+        try:
+            target = Path(filename)
+            if target.stat().st_size > 5 * 1024 * 1024:
+                raise ValueError("حجم فایل از ۵ مگابایت بیشتر است.")
+            import json
+            bundle = json.loads(target.read_text(encoding="utf-8"))
+            result = self.account_ledger.import_bundle(bundle)
+            self.baseline_save.setEnabled(not self.account_ledger.has_opening_balances)
+            self.api_state.setText(f"دفتر محلی وارد شد: movements={result['movements']}, orders={result['orders']}, trades={result['trades']}. اکنون تطبیق فقط‌خواندنی را اجرا کنید.")
+        except Exception as exc:
+            self.api_state.setText("واردکردن دفتر محلی ناموفق؛ تراکنش اتمیک rollback شد: " + str(exc))
 
     def reset_reconciliation_latch(self):
         latest = self.reconciliation_store.latest()
