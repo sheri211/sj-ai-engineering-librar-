@@ -38,7 +38,7 @@ def parse_remote_balances(wallets: tuple[dict, ...]) -> tuple[BalanceSnapshot, .
         currency = str(row.get("currency", "")).casefold()
         if currency not in {"btc", "rls"}:
             continue
-        result.append(BalanceSnapshot(currency, _decimal(row, "balance"),
+        result.append(BalanceSnapshot(currency, _decimal(row, "activeBalance"),
                                       _decimal(row, "blockedBalance")))
     if not result:
         raise AccountSyncError("BTC/IRT wallet balances are absent")
