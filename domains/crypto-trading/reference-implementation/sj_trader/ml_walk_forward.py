@@ -21,6 +21,7 @@ class WalkForwardFold:
     accuracy: float
     balanced_accuracy: float
     always_flat_accuracy: float
+    majority_class_accuracy: float
     brier_score: float
     log_loss: float
     class_counts: tuple[int, int, int]
@@ -94,7 +95,8 @@ def evaluate_expanding_walk_forward(candles: Sequence[Candle], *, interval_ms: i
         loss = -sum(math.log(max(p[y], 1e-12)) for p, y in zip(probs, labels)) / len(labels)
         folds.append(WalkForwardFold(fit_data[-1].timestamp_ms, data[cursor].timestamp_ms,
             data[test_end - 1].timestamp_ms, fitted.train_samples, len(labels), acc,
-            sum(recalls) / len(recalls), labels.count(1) / len(labels), brier, loss,
+            sum(recalls) / len(recalls), labels.count(1) / len(labels),
+            max(counts) / len(labels), brier, loss,
             tuple(counts), calibration.samples, calibration.temperature))
         all_probs.extend(probs); all_labels.extend(labels); cursor = test_end
     if not folds:
@@ -105,6 +107,7 @@ def evaluate_expanding_walk_forward(candles: Sequence[Candle], *, interval_ms: i
     accuracy = sum(a == b for a, b in zip(pred, all_labels)) / len(all_labels)
     balanced = sum(recalls) / len(recalls)
     flat = all_labels.count(1) / len(all_labels)
+    majority = max(all_labels.count(k) for k in range(3)) / len(all_labels)
     brier = sum(sum((p[k] - (1.0 if y == k else 0.0)) ** 2 for k in range(3))
                 for p, y in zip(all_probs, all_labels)) / len(all_labels)
     loss = -sum(math.log(max(p[y], 1e-12)) for p, y in zip(all_probs, all_labels)) / len(all_labels)
