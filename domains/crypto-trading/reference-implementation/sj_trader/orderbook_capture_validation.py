@@ -1,6 +1,7 @@
 """Quality gate for forward-captured Nobitex order-book observations."""
 from __future__ import annotations
 from dataclasses import dataclass
+import hashlib
 from typing import Any
 
 class CaptureValidationError(ValueError):
@@ -58,7 +59,13 @@ def validate_orderbook_capture(store: Any, *, symbol: str, start_ms: int, end_ms
             intervals.append(delta)
         previous=captured
         digest=row["payload_sha256"]
-        if not isinstance(digest,str) or len(digest)!=64: raise CaptureValidationError("snapshot payload hash is malformed")
+        if not isinstance(digest,str) or len(digest)!=64:
+            raise CaptureValidationError("snapshot payload hash is malformed")
+        try: int(digest,16)
+        except ValueError: raise CaptureValidationError("snapshot payload hash is not hexadecimal") from None
+        raw_payload=row["raw_payload"]
+        if not isinstance(raw_payload,(bytes,bytearray)) or hashlib.sha256(raw_payload).hexdigest()!=digest:
+            raise CaptureValidationError("stored raw payload does not match its SHA-256 digest")
         hashes.append(digest)
         duration=row["request_duration_ms"]; started=row["request_started_at_ms"]
         if duration is not None and started is not None and int(duration)>0 and captured-int(started)==int(duration): measured+=1
