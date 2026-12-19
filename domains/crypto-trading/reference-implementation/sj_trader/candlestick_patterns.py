@@ -61,11 +61,10 @@ def _shape(c: Candle) -> tuple[Decimal, Decimal, Decimal, Decimal]:
 def detect_candlestick_patterns(candles: Sequence[Candle]) -> tuple[PatternMatch, ...]:
     """Return morphology matches on completed candles; never emit orders/signals.
 
-    Implemented patterns: doji, hammer, inverted_hammer, shooting_star,
-    hanging_man, bullish/bearish_engulfing, inside_bar, outside_bar,
-    bullish/bearish_marubozu. Hammer/hanging-man and inverted-hammer/
-    shooting-star share geometry; their context labels are intentionally
-    not inferred without an explicit trend/structure classifier.
+    Implemented patterns: doji, neutral long-lower/upper-shadow small-body
+    geometries, bullish/bearish_engulfing, inside_bar, outside_bar and
+    bullish/bearish_marubozu. Contextual reversal labels are intentionally not
+    inferred without an explicit trend/structure classifier.
     """
     _validate(candles)
     found: list[PatternMatch] = []
