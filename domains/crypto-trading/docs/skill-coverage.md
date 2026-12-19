@@ -5,9 +5,9 @@ Scope: `domains/crypto-trading/skills/` in this repository.
 
 ## Honest status
 
-The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit found **100 authored skill files** after the current expansion. They are all marked `draft`: presence is not the same as source review, behavioral evaluation, implementation, or production readiness.
+The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit found **101 authored skill files** after the current expansion. They are all marked `draft`: presence is not the same as source review, behavioral evaluation, implementation, or production readiness.
 
-- Authored skill files: 100
+- Authored skill files: 101
 - Reviewed/validated/stable skills: 0
 - Remaining roadmap slots: 0
 - Live trading authorization: disabled; no skill grants order authority.
@@ -25,6 +25,7 @@ The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit fou
 | strategy-validation | Robustness and performance evidence |
 | secure-exchange-credentials | Windows credential security and least privilege |
 | professional-strategy-research | Strategy families and regime-aware research |
+| candlestick-price-action | Candle anatomy, pattern definitions, context, confirmation and anti-look-ahead rules |
 | market-microstructure | Spread, liquidity, depth and adverse selection |
 | order-book-analysis | Causal order-book features |
 | event-driven-backtesting | Deterministic event-driven simulator |
@@ -100,9 +101,9 @@ The dedicated workflow validates skill metadata/sections and the 18-case routing
 - These documents and scenarios do not promote any skill automatically. All 39 remain `draft` until evidence and independent review are recorded.
 
 
-## Complete 100-skill catalog
+## Complete 101-skill catalog
 
-All 100 roadmap slots now have a corresponding `SKILL.md` file. They remain `draft`; this is catalog completeness, not independent review or application feature completeness.
+All 101 roadmap slots now have a corresponding `SKILL.md` file. They remain `draft`; this is catalog completeness, not independent review or application feature completeness.
 
 1. `adversarial-model-evaluation`
 2. `ai-agent-boundaries`
@@ -204,6 +205,7 @@ All 100 roadmap slots now have a corresponding `SKILL.md` file. They remain `dra
 98. `windows-desktop-release`
 99. `windows-packaging-signing`
 100. `windows-threat-modeling`
+101. `candlestick-price-action`
 
 ## Runtime integration status
 
