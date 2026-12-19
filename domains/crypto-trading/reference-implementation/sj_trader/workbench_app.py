@@ -585,8 +585,7 @@ class Workbench(QMainWindow):
             self.ai_state.setText("سیگنال معتبر و قابل اجرا وجود ندارد؛ ابتدا تحلیل تازه اجرا کن.")
             return
         answer = QMessageBox.question(self, "تأیید اجرای Paper",
-            f"تصمیم {decision.action} با حجم {self.ai_quantity.text()} BTC فقط در حساب مجازی اجرا شود؟
-هیچ سفارش واقعی به نوبیتکس ارسال نمی‌شود.",
+            f"تصمیم {decision.action} با حجم {self.ai_quantity.text()} BTC فقط در حساب مجازی اجرا شود؟\nهیچ سفارش واقعی به نوبیتکس ارسال نمی‌شود.",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer != QMessageBox.Yes:
             return
@@ -816,12 +815,8 @@ class Workbench(QMainWindow):
         username = str(snapshot.profile.get("username", "—"))
         self.api_state.setText("اتصال موفق؛ چهار endpoint فقط‌خواندنی پاسخ معتبر دادند. هیچ سفارشی ارسال نشده است.")
         self.api_summary.setText(
-            f"حساب: {username}
-" + "
-".join(wallet_lines) +
-            f"
-سفارش باز BTC/IRT: {observed}
-معاملات اخیر BTC/IRT: {len(snapshot.recent_trades)}")
+            f"حساب: {username}\n" + "\n".join(wallet_lines) +
+            f"\nسفارش باز BTC/IRT: {observed}\nمعاملات اخیر BTC/IRT: {len(snapshot.recent_trades)}")
 
     def account_failed(self, message):
         self.api_state.setText("اتصال ناموفق؛ سفارش‌گذاری همچنان غیرفعال است. خطا: " + message)
