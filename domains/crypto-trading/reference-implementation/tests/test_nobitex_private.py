@@ -34,6 +34,17 @@ class ReadOnlyClientTests(unittest.TestCase):
     def test_never_allows_mutating_route(self):
         with self.assertRaises(NobitexAPIError):
             self.client._get("/market/orders/add",{})
+
+    def test_rejects_oversized_transport_payload(self):
+        self.client.transport=lambda req, timeout:(200,b"x"*(2*1024*1024+1))
+        with self.assertRaisesRegex(NobitexAPIError,"2 MiB"):
+            self.client.profile()
+
+    def test_rejects_non_byte_transport_payload(self):
+        self.client.transport=lambda req, timeout:(200,"not-bytes")
+        with self.assertRaisesRegex(NobitexAPIError,"non-byte"):
+            self.client.profile()
+
     def test_rejects_bad_response(self):
         self.client.transport=lambda req, timeout:(200,b'{"status":"failed","code":"bad"}')
         with self.assertRaises(NobitexAPIError):
