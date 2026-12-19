@@ -12,10 +12,10 @@ from sj_trader.skill_registry import (
 
 
 class SkillRegistryTests(unittest.TestCase):
-    def test_repository_catalog_contains_one_hundred_draft_skills(self):
-        catalog = load_skill_catalog(expected_count=100)
-        self.assertEqual(len(catalog), 100)
-        self.assertEqual(len({item.name for item in catalog}), 100)
+    def test_repository_catalog_contains_one_hundred_and_one_draft_skills(self):
+        catalog = load_skill_catalog(expected_count=101)
+        self.assertEqual(len(catalog), 101)
+        self.assertEqual(len({item.name for item in catalog}), 101)
         self.assertTrue(all(item.status == "draft" for item in catalog))
         self.assertTrue(all(item.grants_order_authority is False for item in catalog))
 
