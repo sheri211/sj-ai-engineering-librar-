@@ -35,6 +35,7 @@ class WalkForwardReport:
     accuracy: float
     balanced_accuracy: float
     always_flat_accuracy: float
+    majority_class_accuracy: float
     brier_score: float
     log_loss: float
     dataset_sha256: str
