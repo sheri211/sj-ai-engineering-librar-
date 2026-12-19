@@ -574,8 +574,7 @@ class Workbench(QMainWindow):
                 f"تصمیم: {decision.action} | رژیم: {decision.regime} | دلیل: {decision.reason}\n"
                 f"نسبت رأی موافق: {decision.confidence:.0%} (احتمال سود نیست) | "
                 f"خرید: {decision.buy_votes} | فروش: {decision.sell_votes} | سکوت: {decision.abstain_votes}\n"
-                f"کندل بسته: {decision.candle_count} | رأی‌ها: {vote_text}
-"
+                f"کندل بسته: {decision.candle_count} | رأی‌ها: {vote_text}\n"
                 "تحلیل فقط انجام شد؛ هنوز هیچ Paper fill ایجاد نشده است.")
         except Exception as exc:
             self.ai_state.setText("تحلیل رد شد؛ هیچ سفارشی اجرا نشد: " + str(exc))
