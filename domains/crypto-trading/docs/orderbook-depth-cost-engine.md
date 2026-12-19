@@ -3,7 +3,7 @@
 ## What is implemented
 
 - `market_data.py` already provides a read-only public client for the documented current order-book endpoint `GET /v3/orderbook/{symbol}`.
-- `orderbook_cost.py` sweeps visible asks for a hypothetical buy and visible bids for a hypothetical sell. It calculates filled/unfilled base quantity, quote notional, VWAP, midpoint-relative implementation shortfall, and snapshot age using `Decimal` arithmetic.
+- `orderbook_cost.py` includes `estimate_stored_snapshot_cost`, which reconstructs the saved depth, reparses the retained raw payload, and rejects any mismatch before estimating cost. It also sweeps visible asks for a hypothetical buy and visible bids for a hypothetical sell. It calculates filled/unfilled base quantity, quote notional, VWAP, midpoint-relative implementation shortfall, and snapshot age using `Decimal` arithmetic.
 - The estimator rejects stale/future snapshots and never extrapolates beyond visible depth. Insufficient liquidity is reported as an unfilled remainder.
 - SQLite schema v4 stores raw book payloads, exchange update time, local capture time, and each visible bid/ask level. Exact payload repeats at different capture times remain separate observations; same payload and same capture timestamp are idempotent.
 - `scripts/capture_nobitex_orderbook.py` collects forward-in-time BTCIRT snapshots. It is read-only and uses a conservative minimum polling interval of five seconds.
@@ -29,4 +29,4 @@ The database is created locally. Do not commit it; it contains market observatio
 
 ## Validation
 
-Automated tests cover multi-level buy/sell sweeps, VWAP and shortfall arithmetic, insufficient depth, stale/future snapshots, invalid quantities, persistence, replay idempotency, and schema migration.
+Automated tests cover multi-level buy/sell sweeps, VWAP and shortfall arithmetic, insufficient depth, stale/future snapshots, invalid quantities, estimates from persisted integrity-checked snapshots, persistence, replay idempotency, and schema migration.
