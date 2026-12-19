@@ -54,11 +54,13 @@ def main(argv=None) -> int:
             while time.monotonic() < deadline:
                 started = time.monotonic()
                 try:
+                    request_started_at_ms = time.time_ns() // 1_000_000
                     raw = client.order_book_payload(args.symbol)
-                    book = parse_order_book(args.symbol, raw)
                     captured_at_ms = time.time_ns() // 1_000_000
+                    book = parse_order_book(args.symbol, raw)
                     store.store_orderbook_snapshot(
-                        book=book, raw_payload=raw, captured_at_ms=captured_at_ms)
+                        book=book, raw_payload=raw, captured_at_ms=captured_at_ms,
+                        request_started_at_ms=request_started_at_ms)
                     captured += 1
                 except MarketDataRateLimitError as exc:
                     failed += 1
