@@ -181,7 +181,7 @@ def analyze_market_structure(
                         events.append(StructureEvent(event_type, bar_close_time_ms,
                                                      confirmation_index, point.price, candle.close))
                 events.append(StructureEvent(StructureEventType.SWING_HIGH,
-                                             candle.timestamp_ms, confirmation_index,
+                                             bar_close_time_ms, confirmation_index,
                                              point.price, candle.close))
                 previous_high = last_high = point
                 buffer = point.price * zone_buffer_bps / D(10000)
@@ -192,20 +192,20 @@ def analyze_market_structure(
             if is_low:
                 point = SwingPoint(
                     SwingKind.LOW, pivot.low, origin_index, confirmation_index,
-                    pivot.timestamp_ms, candle.timestamp_ms,
+                    pivot.timestamp_ms, bar_close_time_ms,
                 )
                 swings.append(point)
                 if previous_low is not None:
                     if point.price > previous_low.price:
                         events.append(StructureEvent(StructureEventType.HIGHER_LOW,
-                                                     candle.timestamp_ms, confirmation_index,
+                                                     bar_close_time_ms, confirmation_index,
                                                      point.price, candle.close))
                     elif point.price < previous_low.price:
                         events.append(StructureEvent(StructureEventType.LOWER_LOW,
-                                                     candle.timestamp_ms, confirmation_index,
+                                                     bar_close_time_ms, confirmation_index,
                                                      point.price, candle.close))
                 events.append(StructureEvent(StructureEventType.SWING_LOW,
-                                             candle.timestamp_ms, confirmation_index,
+                                             bar_close_time_ms, confirmation_index,
                                              point.price, candle.close))
                 previous_low = last_low = point
                 buffer = point.price * zone_buffer_bps / D(10000)
@@ -225,7 +225,7 @@ def analyze_market_structure(
                 broken_highs.add(reference_high.origin_index)
             elif candle.high > reference_high.price and candle.close <= reference_high.price:
                 events.append(StructureEvent(StructureEventType.LIQUIDITY_SWEEP_HIGH,
-                                             candle.timestamp_ms, confirmation_index,
+                                             bar_close_time_ms, confirmation_index,
                                              reference_high.price, candle.close))
 
         if reference_low is not None and confirmation_index > reference_low.confirmation_index:
@@ -239,7 +239,7 @@ def analyze_market_structure(
                 broken_lows.add(reference_low.origin_index)
             elif candle.low < reference_low.price and candle.close >= reference_low.price:
                 events.append(StructureEvent(StructureEventType.LIQUIDITY_SWEEP_LOW,
-                                             candle.timestamp_ms, confirmation_index,
+                                             bar_close_time_ms, confirmation_index,
                                              reference_low.price, candle.close))
 
     return MarketStructureReport(
