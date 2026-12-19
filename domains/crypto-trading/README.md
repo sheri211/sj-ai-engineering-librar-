@@ -1,5 +1,7 @@
 # SJ Quant Trading Domain
 
+> **Current status (2026-12-19):** The authoritative end-to-end implementation audit is [audit-0-100-2026-12-19.md](docs/audit-0-100-2026-12-19.md). This README contains historical snapshots below that may describe earlier implementation states. Current baseline: 100 draft skills, research Workbench and local Paper simulation implemented, private API reads mock-tested only, full reconciliation incomplete, no live order router, and no signed production release. The repository is not yet a production-ready autonomous trading bot.
+
 Reusable engineering, research and operational knowledge for **SJ Autonomous Crypto Trader**, initially targeting Nobitex spot markets.
 
 ## Product baseline
