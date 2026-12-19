@@ -20,6 +20,7 @@ class OrderFlowReport:
     spread_bps: Decimal
     signal: str
     reasons: tuple[str, ...]
+    trade_side_semantics_verified: bool = False
 
 class OrderFlowAgent:
     """Summarize aggressor flow and visible depth with strict freshness checks."""
@@ -57,9 +58,18 @@ class OrderFlowAgent:
         best_imbalance=(bq-aq)/(bq+aq) if bq+aq else Decimal(0)
         micro=(book.best_ask*bq+book.best_bid*aq)/(bq+aq) if bq+aq else (book.best_bid+book.best_ask)/2
         reasons=[]
-        if imbalance >= self.threshold and depth_imbalance > 0: signal="BUY_PRESSURE"; reasons.append("buy_side_trade_flow_and_bid_depth")
-        elif imbalance <= -self.threshold and depth_imbalance < 0: signal="SELL_PRESSURE"; reasons.append("sell_side_trade_flow_and_ask_depth")
-        else: signal="NEUTRAL"; reasons.append("flow_and_depth_not_aligned")
+        # Nobitex public trade "type" is retained as a raw exchange category,
+        # but its aggressor/maker interpretation is not independently verified.
+        # Therefore it must not drive directional pressure or Meta-Agent votes.
+        if not self.trade_side_semantics_verified:
+            signal="NEUTRAL"
+            reasons.append("trade_type_side_semantics_unverified")
+        elif imbalance >= self.threshold and depth_imbalance > 0:
+            signal="BUY_PRESSURE"; reasons.append("buy_side_trade_flow_and_bid_depth")
+        elif imbalance <= -self.threshold and depth_imbalance < 0:
+            signal="SELL_PRESSURE"; reasons.append("sell_side_trade_flow_and_ask_depth")
+        else:
+            signal="NEUTRAL"; reasons.append("flow_and_depth_not_aligned")
         if best_imbalance*imbalance < 0: reasons.append("top_level_depth_conflicts_with_trade_flow")
         return OrderFlowReport("BTCIRT",max([book.last_update_ms]+[t.timestamp_ms for t in rows]),
             len(rows),buy,sell,imbalance,vwap,best_imbalance,depth_imbalance,micro,
