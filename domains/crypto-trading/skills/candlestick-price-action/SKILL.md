@@ -47,8 +47,8 @@ Thresholds below are explicit starting conventions for research, not universal t
 
 ### Single-candle morphology
 - Doji: body fraction <= 0.10. Neutral by itself; context and following confirmation matter.
-- Hammer geometry: body fraction <= 0.35, lower shadow >= max(2 × body, 55% of range), upper shadow <= 15% of range. Bullish reversal hypothesis only after a decline and support test; geometry alone does not establish a hammer trade.
-- Inverted-hammer geometry: body fraction <= 0.35, upper shadow >= max(2 × body, 55% of range), lower shadow <= 15%. Context after decline may be called inverted hammer; context after advance may be shooting star. Do not assign both contextual names as independent evidence.
+- Long-lower-shadow small-body geometry: body fraction <= 0.35, lower shadow >= max(2 × body, 55% of range), upper shadow <= 15% of range. Label as hammer after a decline or hanging man after an advance; the detector must not guess context.
+- Long-upper-shadow small-body geometry: body fraction <= 0.35, upper shadow >= max(2 × body, 55% of range), lower shadow <= 15%. Context after decline may be called inverted hammer; context after advance may be shooting star. The detector emits one neutral geometry feature, not two opposing labels.
 - Bullish/bearish marubozu: body fraction >= 0.90, matching candle direction, both shadows <= 5% of range.
 - Spinning top: small body and meaningful shadows on both sides; keep separate from doji and do not infer direction.
 - Long-legged doji, dragonfly doji and gravestone doji are doji subtypes distinguished by shadow geometry; require a non-zero range.
@@ -119,7 +119,7 @@ A reversal candle in the middle of a range is lower-context evidence than the sa
 ## Implemented code contract
 
 The reference implementation module `sj_trader.candlestick_patterns` currently detects:
-doji, hammer geometry, inverted-hammer/shooting-star geometry, bullish/bearish engulfing, inside/outside bars and bullish/bearish marubozu. It returns morphology metadata only. It does not infer trend context, pivots, support/resistance, volume confirmation, trade probability or order intent. Remaining patterns above are research scope, not implemented features.
+doji, neutral long-lower/upper-shadow small-body geometries, bullish/bearish engulfing, inside/outside bars and bullish/bearish marubozu. It returns morphology metadata only. It does not infer trend context, pivots, support/resistance, volume confirmation, trade probability or order intent. Remaining patterns above are research scope, not implemented features.
 
 ## Sources and evidence
 
