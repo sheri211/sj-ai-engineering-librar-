@@ -1,0 +1,60 @@
+{
+  "report_date": "2026-12-19",
+  "venue": "Nobitex",
+  "symbol": "BTCIRT",
+  "resolution": "1h",
+  "workflow": {
+    "run_id": 50502799957,
+    "job_id": 155829661254,
+    "conclusion": "success",
+    "commit": "022d5eca446aff985a7ecaa5e1c452179b160413",
+    "artifact_id": 17315851843,
+    "artifact_name": "sj-trader-real-btcirt-oos-report"
+  },
+  "data": {
+    "candles_received": 8760,
+    "closed_candles": 8759,
+    "observed_coverage_ratio": 1.0,
+    "dataset_sha256": "44e69f581433d0f8808d1692b078288315b0f160e7f9ccecee3950d85a8666be",
+    "caveat": "Observed coverage is based on the public API response and is not independent certification that the exchange history is complete."
+  },
+  "nested_model_selection": {
+    "candidate_count": 15,
+    "outer_folds": 5,
+    "oos_predictions": 2500,
+    "accuracy": 0.3988,
+    "balanced_accuracy": 0.3647180758307671,
+    "majority_accuracy": 0.404,
+    "always_flat_accuracy": 0.1612,
+    "momentum_accuracy": 0.3848,
+    "log_loss": 1.2103558784366446,
+    "brier_score": 0.6832914405022383,
+    "paired_moving_block_bootstrap_one_sided_lower_bounds": {
+      "majority": -0.046,
+      "always_flat": 0.2048,
+      "momentum": -0.0224
+    },
+    "eligible": false,
+    "blockers": [
+      "no_robust_accuracy_edge_vs_majority",
+      "no_robust_accuracy_edge_vs_momentum"
+    ],
+    "interpretation": "The selected nested model did not demonstrate a robust accuracy advantage over the majority or momentum baselines. Its aggregate accuracy was below the majority baseline."
+  },
+  "eligibility": {
+    "nested_research_eligible": false,
+    "research_eligible": true,
+    "research_eligible_semantics": "This top-level flag belongs to the separate non-nested expanding walk-forward experiment. It must not be interpreted as nested model-selection eligibility or production readiness.",
+    "promotion_eligible": false,
+    "promotion_blockers": [
+      "exchange_history_completeness_not_independently_certified"
+    ],
+    "live_trading_authorized": false
+  },
+  "limitations": [
+    "No fee-, spread-, slippage-, liquidity- or market-impact-adjusted strategy PnL was established by this classifier accuracy experiment.",
+    "No drawdown, capital-growth or risk-adjusted return claim is supported by these metrics.",
+    "The block bootstrap is a conservative screening method, not proof that market observations are independent; block-length sensitivity remains to be studied.",
+    "No private Nobitex account, fee-currency response, live order endpoint or real execution was tested by this workflow."
+  ]
+}
