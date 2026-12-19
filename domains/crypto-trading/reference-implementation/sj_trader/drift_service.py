@@ -1,5 +1,6 @@
 """Rebuild model-drift diagnostics from the durable, delayed-label forecast ledger."""
 from __future__ import annotations
+from dataclasses import dataclass
 from .model_drift import ModelDriftMonitor, DriftReport
 from .prediction_ledger import PredictionLedger
 from .regimes import RegimePoint
@@ -16,7 +17,7 @@ def evaluate_persisted_drift(ledger: PredictionLedger, *, model_version: str,
     reference=rows[:baseline_size]
     current=rows[baseline_size:baseline_size+current_size]
     for row in reference: monitor.add_reference(row)
-    if len(current)<baseline_size:
+    if len(current)<current_size:
         return monitor.report()
     report=None
     for row in current: report=monitor.add_observation(row)
