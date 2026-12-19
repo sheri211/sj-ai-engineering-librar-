@@ -9,6 +9,7 @@ import math
 from typing import Sequence
 from .indicators import Candle
 from .ml_forecaster import ForecastError, train_chronological_model, _dataset_digest, _features
+from .probability_calibration import fit_temperature, apply_temperature
 
 @dataclass(frozen=True)
 class WalkForwardFold:
@@ -23,6 +24,8 @@ class WalkForwardFold:
     brier_score: float
     log_loss: float
     class_counts: tuple[int, int, int]
+    calibration_samples: int
+    calibration_temperature: float
 
 @dataclass(frozen=True)
 class WalkForwardReport:
@@ -64,8 +67,21 @@ def evaluate_expanding_walk_forward(candles: Sequence[Candle], *, interval_ms: i
             edge_bps=edge_bps, train_fraction=0.85, epochs=epochs, max_training_samples=10000)
         probs, labels, counts = [], [], [0, 0, 0]
         threshold = edge_bps / 10000.0
+        calibration_probs, calibration_labels = [], []
+        calibration_split = int(len(fit_data) * 0.85)
+        for calibration_index in range(calibration_split, len(fit_data) - horizon):
+            calibration_probs.append(fitted.model.probabilities_for_features(
+                _features(fit_data, calibration_index)))
+            calibration_return = math.log(
+                float(fit_data[calibration_index + horizon].close) /
+                float(fit_data[calibration_index].close))
+            calibration_labels.append(0 if calibration_return < -threshold else
+                                      2 if calibration_return > threshold else 1)
+        calibration = fit_temperature(
+            calibration_probs, calibration_labels, min_samples=30, bins=10)
         for i in range(cursor, test_end):
-            p = fitted.model.probabilities_for_features(_features(data, i))
+            raw_probability = fitted.model.probabilities_for_features(_features(data, i))
+            p = apply_temperature((raw_probability,), calibration.temperature)[0]
             future_return = math.log(float(data[i + horizon].close) / float(data[i].close))
             label = 0 if future_return < -threshold else 2 if future_return > threshold else 1
             probs.append(p); labels.append(label); counts[label] += 1
@@ -78,7 +94,8 @@ def evaluate_expanding_walk_forward(candles: Sequence[Candle], *, interval_ms: i
         loss = -sum(math.log(max(p[y], 1e-12)) for p, y in zip(probs, labels)) / len(labels)
         folds.append(WalkForwardFold(fit_data[-1].timestamp_ms, data[cursor].timestamp_ms,
             data[test_end - 1].timestamp_ms, fitted.train_samples, len(labels), acc,
-            sum(recalls) / len(recalls), labels.count(1) / len(labels), brier, loss, tuple(counts)))
+            sum(recalls) / len(recalls), labels.count(1) / len(labels), brier, loss,
+            tuple(counts), calibration.samples, calibration.temperature))
         all_probs.extend(probs); all_labels.extend(labels); cursor = test_end
     if not folds:
         raise ForecastError("no valid outer walk-forward folds were produced")
