@@ -36,6 +36,8 @@ class WorkbenchSmokeTests(unittest.TestCase):
             self.assertTrue(hasattr(window, "matching_process"))
             self.assertTrue(hasattr(window, "agent_bridge_button"))
             self.assertFalse(window.agent_bridge_submit.isEnabled())
+            self.assertTrue(hasattr(window, "agent_price_action_state"))
+            self.assertIn("رأی مستقل", window.agent_price_action_state.text())
             self.assertTrue(hasattr(window, "account_ledger"))
             self.assertTrue(hasattr(window, "baseline_save"))
             self.assertTrue(hasattr(window, "ledger_import_button"))
