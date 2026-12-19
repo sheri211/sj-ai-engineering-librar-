@@ -45,7 +45,7 @@ def main(argv=None):
         "live_order_execution_tested":False,
     }
     roaming = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming")))
-    app_data = roaming / "SJ" / "SJTrader"
+    app_data = roaming / "SJTrader"
     ledger_path = app_data / "local-account-ledger.sqlite3"
     if ledger_path.exists():
         ledger = LocalAccountLedger(ledger_path)
