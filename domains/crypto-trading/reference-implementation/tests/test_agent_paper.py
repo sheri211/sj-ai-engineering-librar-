@@ -1,0 +1,62 @@
+import tempfile
+import unittest
+from pathlib import Path
+from decimal import Decimal as D
+
+from sj_trader.agent_paper import AgentPaperBridge
+from sj_trader.meta_agent import AgentEvidence, MetaAgent
+from sj_trader.market_data import BookLevel, OrderBook
+from sj_trader.paper import PaperTradingEngine
+from sj_trader.paper_controller import PaperExecutionController
+from sj_trader.risk import RiskGuard, RiskRejected
+
+
+class AgentPaperBridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.engine = PaperTradingEngine(Path(self.tmp.name)/"paper.sqlite",
+                                         initial_quote="1000000")
+        self.risk = RiskGuard()
+        self.controller = PaperExecutionController(self.engine, self.risk)
+        self.council = MetaAgent({"technical":"1","flow":"1","ml":"1"},
+                                 min_agents=3,min_confidence="0.5",min_agreement="0.7")
+        self.bridge = AgentPaperBridge(self.council,self.controller,quantity="0.001")
+        self.now = 1700000000000
+        self.book = OrderBook("BTCIRT",self.now,D("100"),
+            (BookLevel(D("99"),D("2")),),(BookLevel(D("101"),D("2")),))
+        self.evidence = [
+            AgentEvidence("technical","bullish",D("0.9"),D("1"),self.now,5),
+            AgentEvidence("flow","bullish",D("0.8"),D("1"),self.now,10),
+            AgentEvidence("ml","bullish",D("0.85"),D("1"),self.now,200),
+        ]
+
+    def tearDown(self):
+        self.engine.close()
+        self.tmp.cleanup()
+
+    def test_analysis_is_side_effect_free(self):
+        result = self.bridge.evaluate(self.evidence,self.book,now_ms=self.now)
+        self.assertEqual(result.council.action,"BULLISH_BIAS")
+        self.assertFalse(result.executed)
+        self.assertIsNone(result.paper_fill)
+        self.assertEqual(self.engine.account("100").fills,())
+
+    def test_execution_is_only_paper_and_requires_risk_unlock(self):
+        with self.assertRaises(RiskRejected):
+            self.bridge.evaluate(self.evidence,self.book,now_ms=self.now,execute=True)
+        self.risk.reset(operator_confirmed=True,health_checks_passed=True)
+        result = self.bridge.evaluate(self.evidence,self.book,now_ms=self.now,execute=True)
+        self.assertTrue(result.executed)
+        self.assertEqual(result.paper_fill.side,"buy")
+        self.assertEqual(len(self.engine.account("100").fills),1)
+
+    def test_stale_agent_evidence_abstains_without_execution(self):
+        stale = [AgentEvidence(x.name,x.direction,x.score,x.reliability,
+                               self.now-100000,x.evidence_count) for x in self.evidence]
+        result = self.bridge.evaluate(stale,self.book,now_ms=self.now,execute=True)
+        self.assertEqual(result.council.action,"ABSTAIN")
+        self.assertFalse(result.executed)
+
+
+if __name__ == "__main__":
+    unittest.main()
