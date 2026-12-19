@@ -5,10 +5,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
     from PySide6.QtWidgets import QApplication
-    from sj_trader.workbench_app import Workbench
+    from sj_trader.workbench_app import Workbench, append_new_trade_batch_prices
 except ImportError:
     QApplication = None
     Workbench = None
+    append_new_trade_batch_prices = None
 
 
 @unittest.skipIf(QApplication is None, "PySide6 desktop dependency is not installed")
@@ -50,6 +51,38 @@ class WorkbenchSmokeTests(unittest.TestCase):
             self.assertTrue(window.api_private.echoMode() != 0)
         finally:
             window.close()
+
+
+
+class WorkbenchChartBatchTests(unittest.TestCase):
+    def test_exact_replayed_payload_does_not_duplicate_chart_prices(self):
+        from decimal import Decimal
+        from types import SimpleNamespace
+        first = SimpleNamespace(
+            ingestion=SimpleNamespace(inserted=True),
+            trades=(SimpleNamespace(price=Decimal("100")), SimpleNamespace(price=Decimal("101"))),
+        )
+        replay = SimpleNamespace(
+            ingestion=SimpleNamespace(inserted=False),
+            trades=(SimpleNamespace(price=Decimal("100")), SimpleNamespace(price=Decimal("101"))),
+        )
+        initial = append_new_trade_batch_prices([], first)
+        result = append_new_trade_batch_prices(initial, replay)
+        self.assertEqual(initial, [Decimal("100"), Decimal("101")])
+        self.assertEqual(result, initial)
+
+    def test_chart_batch_is_bounded_to_latest_500_prices(self):
+        from decimal import Decimal
+        from types import SimpleNamespace
+        batch = SimpleNamespace(
+            ingestion=SimpleNamespace(inserted=True),
+            trades=tuple(SimpleNamespace(price=Decimal(str(i))) for i in range(600)),
+        )
+        result = append_new_trade_batch_prices([], batch)
+        self.assertEqual(len(result), 500)
+        self.assertEqual(result[0], Decimal("100"))
+        self.assertEqual(result[-1], Decimal("599"))
+
 
 
 if __name__ == "__main__":
