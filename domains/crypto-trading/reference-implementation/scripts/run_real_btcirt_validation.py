@@ -8,6 +8,7 @@ import argparse
 import json
 import time
 from datetime import datetime, timezone
+from dataclasses import asdict
 from pathlib import Path
 import sys
 
@@ -19,6 +20,7 @@ from sj_trader.historical_data import NobitexHistoricalCandleClient, RESOLUTIONS
 from sj_trader.storage import NobitexMarketStore
 from sj_trader.research_runner import load_candles
 from sj_trader.ml_walk_forward import evaluate_expanding_walk_forward
+from sj_trader.ml_model_selection import evaluate_nested_model_selection
 
 
 def main():
@@ -34,6 +36,9 @@ def main():
     parser.add_argument("--horizon", type=int, default=3)
     parser.add_argument("--edge-bps", type=float, default=12.0)
     parser.add_argument("--epochs", type=int, default=80)
+    parser.add_argument("--nested-selection", action="store_true",
+                        help="Run nested inner-train-only hyperparameter selection on outer OOS folds")
+    parser.add_argument("--nested-max-training-samples", type=int, default=2500)
     parser.add_argument("--output", default="reports/real-btcirt-validation.json")
     args = parser.parse_args()
     if args.to_seconds <= args.from_seconds:
@@ -54,6 +59,15 @@ def main():
             edge_bps=args.edge_bps, min_train_candles=args.min_train_candles,
             test_block_candles=args.test_block_candles, max_folds=args.folds,
             epochs=args.epochs)
+        nested_result = None
+        if args.nested_selection:
+            nested_result = evaluate_nested_model_selection(
+                candles, interval_ms=interval_ms, horizon=args.horizon,
+                edge_bps=args.edge_bps,
+                min_train_candles=max(500, args.min_train_candles),
+                test_block_candles=args.test_block_candles,
+                max_folds=args.folds,
+                max_training_samples=args.nested_max_training_samples)
 
     coverage = float(manifest.coverage_ratio)
     blockers = list(result.blockers)
@@ -79,6 +93,9 @@ def main():
         "folds_beating_majority_class_baseline": sum(
             fold.accuracy > fold.majority_class_accuracy for fold in result.folds),
         "brier_score": result.brier_score, "log_loss": result.log_loss,
+        "nested_model_selection": asdict(nested_result) if nested_result is not None else None,
+        "nested_research_eligible": nested_result.eligible if nested_result is not None else False,
+        "nested_research_blockers": list(nested_result.blockers) if nested_result is not None else ["nested_selection_not_requested"],
         "research_eligible": result.eligible and not blockers,
         "research_blockers": blockers,
         "promotion_eligible": False, "promotion_blockers": promotion_blockers,
