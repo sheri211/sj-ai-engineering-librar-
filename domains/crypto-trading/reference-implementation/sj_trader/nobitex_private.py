@@ -98,29 +98,74 @@ class NobitexReadOnlyClient:
             raise NobitexAPIError("wallet response has unexpected shape")
         return tuple(value)
 
-    def open_orders(self) -> tuple[dict, ...]:
-        data = self._get("/market/orders/list", {
-            "srcCurrency": "btc", "dstCurrency": "rls", "details": "2", "status": "open"
-        })
-        value = data.get("orders")
-        if not isinstance(value, list) or any(not isinstance(x, dict) for x in value):
-            raise NobitexAPIError("orders response has unexpected shape")
-        # Hard-filter to BTC/IRT spot; no margin/other market records enter the engine.
-        return tuple(x for x in value
+    @staticmethod
+    def _spot_btcirt(rows: list[dict]) -> tuple[dict, ...]:
+        return tuple(x for x in rows
                      if str(x.get("srcCurrency", "")).casefold() in {"btc", "bitcoin"}
                      and str(x.get("dstCurrency", "")).casefold() in {"rls", "﷼", "rial"}
                      and str(x.get("tradeType", "Spot")).casefold() == "spot")
 
-    def recent_trades(self) -> tuple[dict, ...]:
-        data = self._get("/market/trades/list", {
-            "srcCurrency": "btc", "dstCurrency": "rls", "myTradesOnly": "yes"
-        })
-        value = data.get("trades")
-        if not isinstance(value, list) or any(not isinstance(x, dict) for x in value):
-            raise NobitexAPIError("trades response has unexpected shape")
-        return tuple(x for x in value
+    def _paged_records(self, path: str, *, record_key: str, params: dict,
+                       page_size: int, max_pages: int) -> tuple[dict, ...]:
+        if not 1 <= page_size <= 1000 or not 1 <= max_pages <= 1000:
+            raise ValueError("pagination bounds are invalid")
+        collected: dict[str, dict] = {}
+        previous_cursor = None
+        for page in range(1, max_pages + 1):
+            query = dict(params)
+            query.update({"page": page, "pageSize": page_size})
+            if previous_cursor is not None and path == "/market/trades/list":
+                query["fromId"] = previous_cursor
+            data = self._get(path, query)
+            rows = data.get(record_key)
+            if not isinstance(rows, list) or any(not isinstance(x, dict) for x in rows):
+                raise NobitexAPIError(record_key + " response has unexpected shape")
+            for row in rows:
+                identity = row.get("id")
+                if identity is None:
+                    raise NobitexAPIError(record_key + " row is missing stable id")
+                key = str(identity)
+                prior = collected.get(key)
+                if prior is not None and prior != row:
+                    raise NobitexAPIError(record_key + " pagination returned conflicting duplicate id")
+                collected[key] = row
+            if not rows:
+                break
+            cursor = rows[-1].get("id")
+            if cursor is None or str(cursor) == str(previous_cursor):
+                raise NobitexAPIError(record_key + " pagination cursor did not advance")
+            previous_cursor = cursor
+            has_next = data.get("hasNext")
+            if has_next is False:
+                break
+            if has_next is None and len(rows) < page_size:
+                break
+        else:
+            raise NobitexAPIError(record_key + " pagination exceeded max_pages safety bound")
+        return tuple(collected[k] for k in sorted(collected, key=lambda x: (not x.isdigit(), int(x) if x.isdigit() else x)))
+
+    def order_history(self, *, status: str = "all", page_size: int = 1000,
+                      max_pages: int = 100) -> tuple[dict, ...]:
+        if status not in {"all", "open", "done", "close"}:
+            raise ValueError("status must be all/open/done/close")
+        rows = self._paged_records("/market/orders/list", record_key="orders",
+            params={"srcCurrency": "btc", "dstCurrency": "rls", "details": "2",
+                    "status": status}, page_size=page_size, max_pages=max_pages)
+        return self._spot_btcirt(list(rows))
+
+    def trade_history(self, *, page_size: int = 100, max_pages: int = 100) -> tuple[dict, ...]:
+        rows = self._paged_records("/market/trades/list", record_key="trades",
+            params={"srcCurrency": "btc", "dstCurrency": "rls", "myTradesOnly": "yes"},
+            page_size=page_size, max_pages=max_pages)
+        return tuple(x for x in rows
                      if str(x.get("srcCurrency", "")).casefold() in {"btc", "bitcoin"}
                      and str(x.get("dstCurrency", "")).casefold() in {"rls", "﷼", "rial"})
+
+    def open_orders(self) -> tuple[dict, ...]:
+        return self.order_history(status="open")
+
+    def recent_trades(self) -> tuple[dict, ...]:
+        return self.trade_history()
 
     def account_snapshot(self) -> ReadOnlyAccountSnapshot:
         # Each operation is independently read-only. Partial failures fail the whole snapshot.
