@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .news_agent import NewsIntelligenceAgent, NewsReport
-from .news_sources import NewsFeed, NewsIngestionReport, PersistentNewsCollector
+from .news_sources import NewsFeed, NewsIngestionReport, PersistentNewsCollector\nfrom .news_lineage import StoryLineage, build_story_lineages
 
 
 # Publisher domains and RSS endpoints are configuration defaults, not a claim
@@ -30,7 +30,7 @@ DEFAULT_SOURCE_WEIGHTS = {
 class NewsPipelineReport:
     ingestion: NewsIngestionReport
     analysis: NewsReport
-    trading_authorized: bool = False
+    trading_authorized: bool = False\n    story_lineages: tuple[StoryLineage, ...] = ()
 
 
 class NewsResearchPipeline:
@@ -45,7 +45,7 @@ class NewsResearchPipeline:
 
     def run(self, *, now_ms: int) -> NewsPipelineReport:
         ingested = self.collector.collect(now_ms=now_ms)
-        analyzed = self.analyzer.analyze(list(ingested.items), now_ms=now_ms)
+        analyzed = self.analyzer.analyze(list(ingested.items), now_ms=now_ms)\n        lineages = build_story_lineages(ingested.items)
         # A feed outage, thin sample or low source diversity must not be
         # converted into a directional trading instruction.
-        return NewsPipelineReport(ingested, analyzed, False)
+        return NewsPipelineReport(ingested, analyzed, False, lineages)
