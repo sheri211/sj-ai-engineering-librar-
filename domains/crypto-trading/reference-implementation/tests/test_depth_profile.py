@@ -29,10 +29,9 @@ class DepthProfileTests(unittest.TestCase):
             base_quantities=(Decimal("2"),),
         )
         self.assertEqual(report.snapshot_count, 2)
-        buy_small, buy_large, sell_small, sell_large = report.results
-        self.assertEqual((buy_small.side, buy_small.fully_filled, buy_small.partial), ("buy", 1, 1))
-        self.assertEqual((buy_large.fully_filled, buy_large.partial), (1, 1))
-        self.assertEqual((sell_small.side, sell_small.fully_filled, sell_small.partial), ("sell", 1, 1))
+        buy_result, sell_result = report.results
+        self.assertEqual((buy_result.side, buy_result.fully_filled, buy_result.partial), ("buy", 1, 1))
+        self.assertEqual((sell_result.side, sell_result.fully_filled, sell_result.partial), ("sell", 1, 1))
         self.assertTrue(report.hypothetical_only)
         self.assertFalse(report.actual_fills_verified)
     def test_stale_exchange_book_is_counted_not_priced(self):
