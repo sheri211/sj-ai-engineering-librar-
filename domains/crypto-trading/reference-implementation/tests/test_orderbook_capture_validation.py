@@ -24,6 +24,11 @@ class CaptureValidationTests(unittest.TestCase):
         rows=[row(1000+i*100,"a") for i in range(5)]
         result=validate_orderbook_capture(FakeStore(rows),symbol="BTCIRT",start_ms=1,end_ms=5000,minimum_snapshots=5,maximum_duplicate_ratio=0.5)
         self.assertFalse(result.eligible_for_research); self.assertIn("excessive_repeated_payloads",result.blockers)
+    def test_raw_payload_hash_mismatch_is_rejected(self):
+        item=row(1000,"tamper")
+        item["raw_payload"]=b"modified"
+        with self.assertRaises(CaptureValidationError):
+            validate_orderbook_capture(FakeStore([item]),symbol="BTCIRT",start_ms=1,end_ms=5000,minimum_snapshots=2)
     def test_invalid_range_rejected(self):
         with self.assertRaises(CaptureValidationError):
             validate_orderbook_capture(FakeStore([]),symbol="BTCIRT",start_ms=0,end_ms=10)
