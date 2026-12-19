@@ -13,7 +13,7 @@ This skill converts candle geometry and price-action context into deterministic,
 
 ## Workflow
 
-1. Validate strictly ordered OHLC candles and completed-bar availability.
+1. Treat Candle.timestamp_ms as interval start; require explicit interval_ms, strictly contiguous bars, and completed-bar availability.
 2. Calculate candle anatomy with Decimal ratios.
 3. Detect only versioned, explicitly specified patterns.
 4. Attach higher-timeframe regime, confirmed structure, location, volume, volatility and liquidity context separately.
@@ -39,7 +39,7 @@ For each completed OHLC candle define:
 - Upper/lower shadow fractions = corresponding shadow / range.
 - Close location value (CLV) = ((Close-Low) - (High-Close)) / range, in [-1,+1].
 
-A zero-range candle has undefined proportions and must not be assigned a shape. All ratios must be scale invariant. Use Decimal arithmetic for financial price inputs.
+A pattern's availability timestamp is the current candle's exclusive end (timestamp_ms + interval_ms); a zero-range candle has undefined proportions and must not be assigned a shape. All ratios must be scale invariant. Use Decimal arithmetic for financial price inputs.
 
 ## Pattern taxonomy and deterministic definitions
 
@@ -82,7 +82,7 @@ A reversal candle in the middle of a range is lower-context evidence than the sa
 - Higher timeframe establishes regime and major structure.
 - Setup timeframe identifies location and pattern.
 - Entry timeframe refines timing only after higher-timeframe alignment.
-- All bars must be aligned by UTC end time and completed status; no partial higher-timeframe candle may leak into a lower-timeframe decision.
+- All bars must be aligned by UTC end time and completed status; no partial higher-timeframe candle may leak into a lower-timeframe decision. Convert stored start times to availability using the declared interval.
 - Record each feature's source timestamp and availability watermark.
 - Conflicting timeframes reduce confidence or cause NO_TRADE; do not average contradictory labels into false certainty.
 
