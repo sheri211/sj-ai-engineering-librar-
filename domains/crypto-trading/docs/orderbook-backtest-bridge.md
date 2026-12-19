@@ -3,7 +3,8 @@
 ## Purpose
 
 The BTCIRT research runner can now attach locally captured order-book depth
-observations to accepted fills from each out-of-sample walk-forward fold.
+observations to accepted fills and rejected execution attempts from each
+out-of-sample walk-forward fold.
 This retains the strategy's signal decision timestamp and requested base
 quantity, but selects the latest snapshot locally captured no later than the
 simulated next-bar execution timestamp. The replay still checks exchange
@@ -13,6 +14,9 @@ timestamp and both freshness limits.
 
 For each strategy and fold, the report records:
 - accepted OHLC-backtest fills submitted to the replay;
+- rejected execution attempts replayed separately, without treating them as fills;
+- all rejected signal counts, including scheduling rejections that have no valid
+  execution timestamp and therefore cannot be replayed;
 - full-depth estimates, partial-depth estimates, missing snapshots, stale
   snapshots, and invalid snapshots;
 - full-fill coverage, calculated against accepted fills only;
@@ -42,10 +46,15 @@ or place orders.
    position, or actual matching-engine fills. The next-open timestamp is a
    simulation reference, not proof the user's order could have reached the
    exchange at that exact instant.
-3. **Accepted fills only.** The current `BacktestResult` retains rejected
-   signal reasons but not their side and requested quantity. Rejected signals
-   are therefore excluded from this bridge's denominator. Coverage must not
-   be interpreted as coverage of every strategy signal.
+3. **Rejected signals are separate.** `BacktestResult` retains each rejected
+   signal's side, requested quantity, reason, stage, and (for execution-stage
+   rejections) simulated execution timestamp. These execution attempts receive
+   a separate order-book replay and separate full/partial/missing/stale/invalid
+   counts; they are never merged into accepted-fill coverage or PnL. Scheduling
+   rejections such as `no_next_candle` and `next_candle_gap` have no valid
+   execution timestamp, so they are counted but not replayed. A hypothetical
+   depth estimate for a rejected attempt does not mean the order would have
+   been accepted by the exchange or that the rejection reason is resolved.
 4. **No double counting.** Order-book shortfall is not added to backtest PnL.
    Existing fee, spread, and slippage assumptions remain separate scenario
    inputs. Do not add the reported shortfall to those costs without designing
