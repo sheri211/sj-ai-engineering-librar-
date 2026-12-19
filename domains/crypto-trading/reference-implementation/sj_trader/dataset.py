@@ -87,8 +87,13 @@ def build_dataset_manifest(
     starts = [x.start_ms for x in selected]
     if len(starts) != len(set(starts)):
         raise DatasetError("duplicate candle start timestamps are not allowed")
-    if any(ts % interval_ms for ts in starts):
-        raise DatasetError("candle timestamps must align to the requested interval")
+    # Exchange OHLC boundaries can follow the venue's local timezone. Infer
+    # the phase from observed bars instead of assuming Unix-epoch alignment.
+    phase = starts[0] % interval_ms if starts else 0
+    if requested_start_ms % interval_ms != phase or requested_end_ms % interval_ms != phase:
+        raise DatasetError("requested boundaries must align to the observed candle phase")
+    if any(ts % interval_ms != phase for ts in starts):
+        raise DatasetError("candle timestamps do not share one interval phase")
 
     present = set(starts)
     missing = [ts for ts in range(requested_start_ms, requested_end_ms, interval_ms) if ts not in present]
