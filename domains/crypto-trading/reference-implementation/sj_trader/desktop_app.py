@@ -1,7 +1,7 @@
 """Persian-first Windows desktop shell for SJ Trader.
 
 The current shell is deliberately read-only. It displays verified implementation
-status and the 100-skill knowledge catalog; it does not fabricate market data or
+status and the 101-skill knowledge catalog; it does not fabricate market data or
 expose live order actions.
 """
 from __future__ import annotations
@@ -117,7 +117,7 @@ class MainWindow(QMainWindow):
             ("market", "بازار"),
             ("strategies", "استراتژی‌ها"),
             ("backtest", "بک‌تست و تحقیق"),
-            ("skills", "کتابخانه ۱۰۰ مهارت"),
+            ("skills", "کتابخانه ۱۰۱ مهارت"),
             ("risk", "مدیریت ریسک"),
             ("orders", "سفارش‌ها"),
             ("logs", "گزارش رویدادها"),
@@ -199,7 +199,7 @@ class MainWindow(QMainWindow):
         cards.addWidget(_card("حالت اجرا", "RESEARCH", "هیچ سفارش واقعی مجاز نیست."))
         cards.addWidget(_card("اتصال صرافی", "قطع", "اتصال حساب یا API فعال نیست."))
         cards.addWidget(_card("داده بازار", "ناموجود", "قیمت زنده یا ساختگی نمایش داده نمی‌شود."))
-        cards.addWidget(_card("کتابخانه مهارت", "۱۰۰ مهارت", "درجه بلوغ همه موارد: Draft"))
+        cards.addWidget(_card("کتابخانه مهارت", "۱۰۱ مهارت", "درجه بلوغ همه موارد: Draft"))
         layout.addLayout(cards)
         layout.addWidget(_notice("وضعیت توسعه", "موتور مرجع داده عمومی، ذخیره‌سازی، اندیکاتورها، بک‌تست و Walk-Forward در مخزن موجود است. پوسته دسکتاپ به‌تازگی اضافه شده؛ اتصال API خصوصی، Paper execution، مدیریت سفارش و انتشار نهایی هنوز کامل نیست."))
         layout.addWidget(_notice("دروازه ایمنی", "Live Trading به‌صورت پیش‌فرض خاموش است. هیچ مهارت، مدل هوش مصنوعی یا استراتژی اجازه دور زدن کنترل ریسک و تأیید انسانی را ندارد."))
@@ -299,7 +299,7 @@ class MainWindow(QMainWindow):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.addWidget(_label("کتابخانه مهارت‌های SJ Trader", "PageTitle"))
-        layout.addWidget(_label("۱۰۰ مهارت به‌صورت دارایی متنی در بسته Python قرار می‌گیرند. متن مهارت‌ها راهنمای غیرقابل‌اعتماد است و هیچ مجوز اجرایی ایجاد نمی‌کند.", "Muted"))
+        layout.addWidget(_label("۱۰۱ مهارت به‌صورت دارایی متنی در بسته Python قرار می‌گیرند. متن مهارت‌ها راهنمای غیرقابل‌اعتماد است و هیچ مجوز اجرایی ایجاد نمی‌کند.", "Muted"))
         self.skill_search = QLineEdit()
         self.skill_search.setPlaceholderText("جست‌وجوی مهارت به فارسی یا انگلیسی...")
         layout.addWidget(self.skill_search)
@@ -312,7 +312,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.skill_detail, 2)
         layout.addLayout(row, 1)
         try:
-            self.skill_catalog = load_skill_catalog(expected_count=100)
+            self.skill_catalog = load_skill_catalog(expected_count=101)
             self._populate_skills(self.skill_catalog)
         except SkillCatalogError as exc:
             self.skill_catalog = ()
