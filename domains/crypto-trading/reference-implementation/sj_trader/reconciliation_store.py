@@ -22,6 +22,9 @@ class ReconciliationStore:
             checked_balances INTEGER NOT NULL,
             checked_orders INTEGER NOT NULL,
             differences_json TEXT NOT NULL)""")
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(reconciliation_runs)")}
+        if "checked_trades" not in columns:
+            self.db.execute("ALTER TABLE reconciliation_runs ADD COLUMN checked_trades INTEGER NOT NULL DEFAULT 0")
         self.db.execute("""CREATE TABLE IF NOT EXISTS reconciliation_latch(
             singleton INTEGER PRIMARY KEY CHECK(singleton=1),
             halted INTEGER NOT NULL,
@@ -58,10 +61,10 @@ class ReconciliationStore:
         ]
         with self.db:
             cur = self.db.execute("""INSERT INTO reconciliation_runs
-                (observed_at_ms,consistent,checked_balances,checked_orders,differences_json)
-                VALUES(?,?,?,?,?)""",
+                (observed_at_ms,consistent,checked_balances,checked_orders,differences_json,checked_trades)
+                VALUES(?,?,?,?,?,?)""",
                 (observed_at_ms, int(report.consistent), report.checked_balances,
-                 report.checked_orders, json.dumps(differences, sort_keys=True)))
+                 report.checked_orders, json.dumps(differences, sort_keys=True), report.checked_trades))
             run_id = int(cur.lastrowid)
             if not report.consistent:
                 reason = "reconciliation_mismatch"
@@ -86,10 +89,10 @@ class ReconciliationStore:
 
     def latest(self) -> dict | None:
         row = self.db.execute("""SELECT run_id,observed_at_ms,consistent,
-            checked_balances,checked_orders,differences_json
+            checked_balances,checked_orders,differences_json,checked_trades
             FROM reconciliation_runs ORDER BY run_id DESC LIMIT 1""").fetchone()
         if row is None:
             return None
         return {"run_id": row[0], "observed_at_ms": row[1],
                 "consistent": bool(row[2]), "checked_balances": row[3],
-                "checked_orders": row[4], "differences": json.loads(row[5])}
+                "checked_orders": row[4], "differences": json.loads(row[5]), "checked_trades": row[6]}
