@@ -6,7 +6,9 @@ from decimal import Decimal
 from .meta_agent import AgentEvidence, MetaAgent, MetaDecision
 from .paper_controller import PaperExecutionController
 from .market_data import OrderBook
-from .agent_adapters import order_flow_evidence, news_evidence, news_pipeline_evidence, unverified_news_evidence, ml_evidence
+from .agent_adapters import (order_flow_evidence, news_evidence, news_pipeline_evidence,
+                             unverified_news_evidence, ml_evidence, price_action_evidence)
+from .price_action_context import MultiTimeframePriceActionReport
 from .news_pipeline import NewsPipelineReport
 from .market_state import MarketStateReport
 
@@ -50,6 +52,7 @@ class AgentPaperBridge:
 
     def evaluate_specialists(self, flow_report, news_report, forecast, book: OrderBook, *,
                              market_state_report: MarketStateReport | None = None,
+                             price_action_report: MultiTimeframePriceActionReport | None = None,
                              now_ms: int, reliability: Decimal | str = "0.75",
                              execute: bool = False) -> AgentPaperResult:
         """Adapt specialist reports; displayed-liquidity state is a fail-closed risk gate."""
@@ -60,6 +63,8 @@ class AgentPaperBridge:
              else unverified_news_evidence(news_report, reliability=reliability)),
             ml_evidence(forecast, observed_at_ms=now_ms, reliability=reliability),
         ]
+        if price_action_report is not None:
+            evidence.append(price_action_evidence(price_action_report))
         return self.evaluate(
             evidence, book, now_ms=now_ms, execute=execute,
             market_state_report=market_state_report)
