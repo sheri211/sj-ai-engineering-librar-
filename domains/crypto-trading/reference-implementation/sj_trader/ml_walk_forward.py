@@ -118,6 +118,10 @@ def evaluate_expanding_walk_forward(candles: Sequence[Candle], *, interval_ms: i
     if balanced <= 1 / 3: blockers.append("balanced_accuracy_not_above_chance")
     if accuracy <= flat: blockers.append("does_not_beat_always_flat_accuracy")
     if accuracy <= majority: blockers.append("does_not_beat_majority_class_accuracy")
+    folds_beating_majority = sum(f.accuracy > f.majority_class_accuracy for f in folds)
+    minimum_folds_beating_majority = max(2, math.ceil(len(folds) * 0.60))
+    if folds_beating_majority < minimum_folds_beating_majority:
+        blockers.append("too_few_folds_beat_majority_class_baseline")
     digest = _dataset_digest(data)
     return WalkForwardReport(tuple(folds), len(all_labels), accuracy, balanced, flat,
         majority, brier, loss, digest, not blockers, tuple(blockers))
