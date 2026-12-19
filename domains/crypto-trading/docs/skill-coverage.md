@@ -7,7 +7,7 @@ Scope: `domains/crypto-trading/skills/` in this repository.
 
 The earlier 0–100 roadmap was a plan, not 100 completed skills. This audit found **102 authored skill files** after the current expansion. They are all marked `draft`: presence is not the same as source review, behavioral evaluation, implementation, or production readiness.
 
-- Authored skill files: 101
+- Authored skill files: 102
 - Reviewed/validated/stable skills: 0
 - Remaining roadmap slots: 0
 - Live trading authorization: disabled; no skill grants order authority.
@@ -102,9 +102,9 @@ The dedicated workflow validates skill metadata/sections and the 18-case routing
 - These documents and scenarios do not promote any skill automatically. All 39 remain `draft` until evidence and independent review are recorded.
 
 
-## Complete 101-skill catalog
+## Complete 102-skill catalog
 
-All 101 roadmap slots now have a corresponding `SKILL.md` file. They remain `draft`; this is catalog completeness, not independent review or application feature completeness.
+All 102 roadmap slots now have a corresponding `SKILL.md` file. They remain `draft`; this is catalog completeness, not independent review or application feature completeness.
 
 1. `adversarial-model-evaluation`
 2. `ai-agent-boundaries`
