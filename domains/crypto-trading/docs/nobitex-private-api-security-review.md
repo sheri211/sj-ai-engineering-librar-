@@ -19,7 +19,7 @@ Review date: 2026-12-19. This document is a design gate, not evidence of a succe
 
 ## Local credential storage
 
-`sj_trader.windows_credentials` stores the public/private API key pair in the current user's Windows Credential Manager. It is Windows-only and is not yet wired to an authenticated HTTP client. This module does not validate exchange signatures or make a network request.
+Current code state (2026-12-19): `sj_trader.windows_credentials` stores the public/private API key pair in the current user's Windows Credential Manager; the Workbench UI loads the credential and calls `NobitexReadOnlyClient` for four allow-listed GET routes. The signer and client have mocked unit tests only. No official Nobitex signing test vector or successful real account response has been recorded. This integration is therefore implemented as a read-only code path but is not production-validated.
 
 ## Environment/network restrictions
 
@@ -28,8 +28,9 @@ The current user environment has previously been identified as Germany. Nobitex 
 ## Release blockers
 
 - Retrieve and review the current official API-key guide's signing specification and key serialization.
-- Add cryptographic signature test vectors from official documentation.
-- Implement a GET-only authenticated adapter first.
-- Validate API permission denial behavior and redact credentials at transport/log boundaries.
-- Reconcile account balances, open orders and fills using independent REST reads before considering any trade permission.
+- Add cryptographic signature test vectors from the current official API-key guide and confirm the exact private-key serialization.
+- Verify the four existing read routes against official API-key permissions and a real READ-only account from an eligible network.
+- Implement pagination for order/trade reads and a narrowly allow-listed read-only order-status operation if its documented POST contract is confirmed.
+- Validate permission-denial behavior, redirects, response-size limits and redaction at transport/log boundaries.
+- Integrate durable balance/order/fill reconciliation and halt on unexplained differences before considering any trade permission.
 - Keep live order submission disabled pending separate explicit approval and security review.
