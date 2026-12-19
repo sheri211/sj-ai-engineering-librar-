@@ -7,6 +7,20 @@ status: draft
 
 # Candlestick and Price Action Analysis
 
+## Purpose
+
+This skill converts candle geometry and price-action context into deterministic, testable research features. It must not be interpreted as a standalone trading system.
+
+## Workflow
+
+1. Validate strictly ordered OHLC candles and completed-bar availability.
+2. Calculate candle anatomy with Decimal ratios.
+3. Detect only versioned, explicitly specified patterns.
+4. Attach higher-timeframe regime, confirmed structure, location, volume, volatility and liquidity context separately.
+5. Require close confirmation and next-available execution simulation.
+6. Evaluate chronologically with costs, baselines, coverage and uncertainty.
+7. Abstain on stale, incomplete or contradictory inputs.
+
 ## Objective and boundary
 
 Provide a precise, reproducible vocabulary for candle anatomy, single/multi-candle formations and price-action context. A pattern is an observation, not a probability guarantee, buy/sell instruction or evidence of edge. The skill grants no exchange access or order authority.
@@ -82,6 +96,13 @@ A reversal candle in the middle of a range is lower-context evidence than the sa
 - Do not optimize dozens of thresholds on one sample and report only the winner.
 - Include fees, spread, slippage, latency, partial fills, minimum notional and market impact.
 - No martingale, loss chasing, unbounded averaging down or leverage.
+
+## Validation
+
+- Unit tests cover every implemented pattern, invalid OHLC input, zero-range candles, duplicate timestamps, multi-candle indexing and direction labels.
+- Integration tests prove only completed candles are consumed and all multi-timeframe features are point-in-time aligned.
+- Walk-forward tests use frozen definitions, no look-ahead, transaction costs and an untouched holdout.
+- No skill is promoted to validated until the application behavior and negative cases pass CI.
 
 ## Research and acceptance protocol
 
