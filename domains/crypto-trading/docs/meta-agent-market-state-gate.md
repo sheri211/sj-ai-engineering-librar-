@@ -24,7 +24,9 @@ Displayed bid/ask depth is not signed aggressive trade flow and is not treated a
 ## Evidence and remaining limitations
 
 - The Meta-Agent still uses configured deterministic weights; these are not statistically calibrated.
-- Evidence provenance and correlated-source independence are not yet cryptographically bound to immutable datasets.
+- Evidence must carry a provenance-verification flag, exact independence-group ID and evidence fingerprint. The group ID must also appear in the Meta-Agent's explicit trusted-independence allowlist; the Workbench currently configures no trusted groups, so it safely abstains until a reviewed registry is populated.
+- Multiple agents using the same independence group are all excluded, and reused fingerprints across different groups are rejected. This prevents multiple models trained on the same underlying source from being counted as independent votes.
+- The current provenance mechanism is an application-level trust gate, not a cryptographic signature over immutable data artifacts. Dataset/model artifact binding remains future work.
 - The Market State report is supplied by the caller; this bridge does not fetch it or independently prove that the local capture process was uninterrupted.
 - Paper execution remains governed by the existing Paper controller and RiskGuard.
 - Live trading remains unavailable and must not be inferred from Paper success.
