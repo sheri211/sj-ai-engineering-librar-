@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from .ml_walk_forward import WalkForwardReport
 from .model_drift import DriftReport
+from .quality_monitor import ModelQualityReport, promotion_quality_blockers
 
 @dataclass(frozen=True)
 class PromotionEvidence:
@@ -17,7 +18,7 @@ class PromotionEvidence:
     ci_commit_sha: str
     experiment_days: int
     market_regimes_observed: int
-    quality_guard_passed: bool = False
+    quality_report: ModelQualityReport | None = None
 
 @dataclass(frozen=True)
 class PromotionDecision:
@@ -37,7 +38,10 @@ class PaperPromotionGate:
         if wf.balanced_accuracy<=1/3: blockers.append("balanced_accuracy_not_above_chance")
         if wf.brier_score>0.60: blockers.append("probability_quality_brier_above_0.60")
         if drift.status!="no_drift_detected": blockers.append("drift_not_clear")
-        if evidence.quality_guard_passed is not True: blockers.append("multi_window_quality_guard_not_passed")
+        if evidence.quality_report is None:
+            blockers.append("multi_window_quality_report_missing")
+        else:
+            blockers.extend("quality:" + item for item in promotion_quality_blockers(evidence.quality_report))
         if drift.observations<100: blockers.append("requires_100_or_more_recent_labelled_drift_observations")
         if evidence.dataset_is_real_nobitex is not True: blockers.append("real_nobitex_dataset_not_verified")
         if evidence.manifest_complete is not True: blockers.append("dataset_manifest_or_provenance_incomplete")
