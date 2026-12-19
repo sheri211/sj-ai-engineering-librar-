@@ -33,7 +33,7 @@ jobs:
         run: |
           $installer = ".\domains\crypto-trading\packaging\windows\Output\SJTrader-Setup-0.2.0.exe"
           $target = Join-Path $env:RUNNER_TEMP "SJTrader-Install-Smoke"
-          $appData = Join-Path $env:APPDATA "SJ\SJTrader"
+          $appData = Join-Path $env:APPDATA "SJTrader"
           & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$target"
           if ($LASTEXITCODE -ne 0) { throw "Initial installer run failed." }
           if (-not (Test-Path (Join-Path $target "SJTrader.exe"))) { throw "Installed executable missing." }
