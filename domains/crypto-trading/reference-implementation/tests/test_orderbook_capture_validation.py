@@ -1,12 +1,14 @@
-import unittest
+import unittest, hashlib
 from sj_trader.orderbook_capture_validation import validate_orderbook_capture, CaptureValidationError
 class FakeStore:
     def __init__(self,rows): self.rows=rows
     def orderbook_snapshot_rows_by_capture(self,symbol,start_ms,end_ms):
         return tuple(x for x in self.rows if start_ms<=x["captured_at_ms"]<end_ms)
 def row(t,digest,exchange=None,duration=8):
+    raw=str(digest).encode("utf-8")
     return {"captured_at_ms":t,"exchange_update_ms":exchange if exchange is not None else t-100,
-            "payload_sha256":digest*64,"request_duration_ms":duration,"request_started_at_ms":t-duration if duration else t}
+            "payload_sha256":hashlib.sha256(raw).hexdigest(),"raw_payload":raw,
+            "request_duration_ms":duration,"request_started_at_ms":t-duration if duration else t}
 class CaptureValidationTests(unittest.TestCase):
     def test_valid_capture_passes_quality_gate(self):
         rows=[row(1000+i*100,chr(97+i)) for i in range(10)]
