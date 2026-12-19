@@ -76,12 +76,15 @@ def _metrics(labels, predictions, probabilities):
 
 def evaluate_nested_model_selection(candles: Sequence[Candle], *, interval_ms: int,
         horizon: int = 3, edge_bps: float = 12.0, min_train_candles: int = 500,
-        test_block_candles: int = 100, max_folds: int = 5) -> NestedSelectionReport:
+        test_block_candles: int = 100, max_folds: int = 5,
+        max_training_samples: int = 2500) -> NestedSelectionReport:
     data = tuple(candles)
     if interval_ms <= 0 or not 1 <= horizon <= 12 or not 0 < edge_bps <= 500:
         raise ForecastError("invalid interval, horizon or edge")
     if min_train_candles < 350 or test_block_candles < 30 or max_folds < 3:
         raise ForecastError("nested selection requires >=350 train candles, >=30 test candles and 3 folds")
+    if isinstance(max_training_samples, bool) or not isinstance(max_training_samples, int) or max_training_samples < 100:
+        raise ForecastError("max_training_samples must be an integer >=100")
     if len(data) < min_train_candles + max_folds * test_block_candles + horizon:
         raise ForecastError("insufficient candles for nested outer folds")
     if any(b.timestamp_ms - a.timestamp_ms != interval_ms for a, b in zip(data, data[1:])):
@@ -109,7 +112,7 @@ def evaluate_nested_model_selection(candles: Sequence[Candle], *, interval_ms: i
             fitted = train_chronological_model(train, interval_ms=interval_ms,
                 horizon=horizon, edge_bps=edge_bps, train_fraction=0.80,
                 epochs=160, learning_rate=learning_rate, l2=l2,
-                max_training_samples=10000)
+                max_training_samples=max_training_samples)
             score = CandidateScore(
                 f"softmax_lr{learning_rate:g}_l2{l2:g}", learning_rate, l2, 160,
                 fitted.balanced_accuracy, fitted.log_loss)
