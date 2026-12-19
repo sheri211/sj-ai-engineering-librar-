@@ -64,7 +64,8 @@ class RiskTests(unittest.TestCase):
         guard.validate(side="buy",quantity=D("1"),price=D("10"),current_position_quote=D("0"),daily_pnl_quote=D("0"),spread_bps=D("1"),book_age_ms=1)
 
     def test_kill_switch_survives_restart(self):
-        path=Path(self.tmp.name)/"risk.sqlite"
+        tmp=tempfile.TemporaryDirectory()
+        path=Path(tmp.name)/"risk.sqlite"
         guard=RiskGuard(database=path)
         guard.emergency_stop("reconciliation_mismatch")
         guard.close()
@@ -78,6 +79,7 @@ class RiskTests(unittest.TestCase):
         again=RiskGuard(database=path)
         self.assertFalse(again.halted)
         again.close()
+        tmp.cleanup()
 
     def test_daily_loss_trips_emergency_stop(self):
         guard=RiskGuard(); guard.reset(operator_confirmed=True,health_checks_passed=True)
