@@ -88,11 +88,17 @@ def parse_historical_ohlc(payload:bytes|str|dict)->tuple[Candle,...]:
 class NobitexHistoricalCandleClient:
     """Public unauthenticated OHLC history. One request per >=1.05s, max 500 rows/page."""
     def __init__(self,base_url=BASE_URL,timeout=10.0,transport:Transport=_http_get,
-                 monotonic:Callable[[],float]=time.monotonic,sleep:Callable[[float],None]=time.sleep):
+                 monotonic:Callable[[],float]=time.monotonic,sleep:Callable[[float],None]=time.sleep,
+                 max_retries=2,retry_base_seconds=1.0):
         if not base_url.startswith("https://"):raise ValueError("base_url must use HTTPS")
         if timeout<=0:raise ValueError("timeout must be positive")
+        if isinstance(max_retries,bool) or not isinstance(max_retries,int) or not 0<=max_retries<=5:
+            raise ValueError("max_retries must be between 0 and 5")
+        if isinstance(retry_base_seconds,bool) or not isinstance(retry_base_seconds,(int,float)) or retry_base_seconds<=0:
+            raise ValueError("retry_base_seconds must be positive")
         self.base_url=base_url.rstrip("/");self.timeout=timeout;self.transport=transport
         self.monotonic=monotonic;self.sleep=sleep;self.last_request=None
+        self.max_retries=max_retries;self.retry_base_seconds=float(retry_base_seconds)
     def fetch_page(self,*,symbol="BTCIRT",resolution="1",from_seconds,to_seconds,page=1):
         if symbol!="BTCIRT":raise ValueError("initial historical backfill scope is BTCIRT only")
         if resolution not in RESOLUTIONS:raise ValueError("unsupported Nobitex resolution")
