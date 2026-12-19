@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 from decimal import Decimal as D
 
-from sj_trader.market_data import BookLevel, OrderBook
+from sj_trader.market_data import BookLevel, OrderBook, parse_order_book
 from sj_trader.orderbook_cost import (OrderBookCostError, estimate_depth_cost,\n                                       estimate_stored_snapshot_cost)\nfrom sj_trader.storage import NobitexMarketStore
 
 
@@ -54,7 +54,7 @@ class OrderBookCostTests(unittest.TestCase):
     def test_estimates_from_persisted_integrity_checked_snapshot(self):
         payload=(b'{"status":"ok","lastUpdate":10000,"lastTradePrice":"100",'
                  b'"bids":[["99","1"],["98","2"]],"asks":[["101","1"],["102","2"]]}')
-        parsed = __import__("sj_trader.market_data", fromlist=["parse_order_book"]).parse_order_book("BTCIRT", payload)
+        parsed = parse_order_book("BTCIRT", payload)
         with tempfile.TemporaryDirectory() as directory:
             with NobitexMarketStore(Path(directory) / "book.sqlite3") as store:
                 snapshot_id = store.store_orderbook_snapshot(
