@@ -59,8 +59,12 @@ class MarketStateTests(unittest.TestCase):
             baseline_window=10, minimum_baseline=2)
         self.assertEqual(report.observations[-1].directional_samples, 1)
         self.assertIsNone(report.observations[-1].persistence_ratio)
-        self.assertEqual(report.observations[-1].composite_state,
-                         "INSUFFICIENT_DIRECTIONAL_HISTORY")
+        # The snapshot is valid, but the liquidity-regime classifier is
+        # still warming up after the gap. Composite state therefore remains
+        # UNKNOWN rather than implying a fully classified market condition.
+        self.assertEqual(report.observations[-1].composite_state, "UNKNOWN")
+        self.assertIn("snapshot_valid_but_liquidity_regime_not_classified",
+                      report.observations[-1].reasons)
 
     def test_balanced_depth_does_not_create_directional_persistence(self):
         for i in range(7):
