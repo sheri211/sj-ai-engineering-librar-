@@ -105,13 +105,24 @@ class NobitexHistoricalCandleClient:
         for name,value in (("from_seconds",from_seconds),("to_seconds",to_seconds),("page",page)):
             if isinstance(value,bool) or not isinstance(value,int) or value<=0:raise ValueError(f"{name} must be positive integer")
         if to_seconds<=from_seconds:raise ValueError("to_seconds must exceed from_seconds")
-        if self.last_request is not None:
-            wait=MIN_REQUEST_INTERVAL_SECONDS-(self.monotonic()-self.last_request)
-            if wait>0:self.sleep(wait)
-        self.last_request=self.monotonic()
         query=urllib.parse.urlencode({"symbol":symbol,"resolution":resolution,"from":from_seconds,"to":to_seconds,"page":page})
         url=f"{self.base_url}/market/udf/history?{query}"
-        raw=self.transport(url,self.timeout)
+        raw=None
+        for attempt in range(self.max_retries+1):
+            if self.last_request is not None:
+                wait=MIN_REQUEST_INTERVAL_SECONDS-(self.monotonic()-self.last_request)
+                if wait>0:self.sleep(wait)
+            self.last_request=self.monotonic()
+            try:
+                raw=self.transport(url,self.timeout)
+                break
+            except HistoricalRateLimitError:
+                # A 429 is an explicit stop signal; do not hammer the endpoint.
+                raise
+            except HistoricalTransientError:
+                if attempt>=self.max_retries: raise
+                self.sleep(self.retry_base_seconds*(2**attempt))
+        if raw is None: raise HistoricalDataError("Nobitex OHLC request returned no payload")
         candles=parse_historical_ohlc(raw)
         interval=RESOLUTIONS[resolution]
         # Candle boundaries may be anchored to the exchange's local session timezone
