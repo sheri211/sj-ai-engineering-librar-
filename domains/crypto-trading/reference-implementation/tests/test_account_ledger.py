@@ -98,5 +98,34 @@ class LocalAccountLedgerTests(unittest.TestCase):
         self.assertEqual(self.ledger.trades(), (trade,))
 
 
+    def test_fee_currency_is_persisted_with_independent_provenance(self):
+        trade = TradeSnapshot("fee-t1", "o1", "BTCIRT", "buy",
+            D("0.1"), D("200000"), D("0.0001"), 1700000000000)
+        self.ledger.record_trade(trade, source="local-fill-export",
+            fee_currency="BTC", fee_source_ref="account-statement-row-77",
+            fee_recorded_at_ms=1700000001000)
+        self.assertEqual(self.ledger.fee_currency("fee-t1"), "btc")
+        self.assertEqual(self.ledger.trades_missing_fee_currency(), ())
+
+    def test_nonzero_fee_without_currency_remains_unresolved(self):
+        trade = TradeSnapshot("fee-t2", "o1", "BTCIRT", "buy",
+            D("0.1"), D("200000"), D("0.0001"), 1700000000000)
+        self.ledger.record_trade(trade, source="legacy-export")
+        self.assertEqual(self.ledger.fee_currency("fee-t2"), None)
+        self.assertEqual(self.ledger.trades_missing_fee_currency(), ("fee-t2",))
+
+    def test_fee_currency_requires_source_and_rejects_conflicting_replay(self):
+        trade = TradeSnapshot("fee-t3", "o1", "BTCIRT", "buy",
+            D("0.1"), D("200000"), D("0.0001"), 1700000000000)
+        with self.assertRaises(LocalLedgerError):
+            self.ledger.record_trade(trade, source="export",
+                fee_currency="btc", fee_recorded_at_ms=1700000001000)
+        self.assertEqual(self.ledger.trades(), ())
+        self.ledger.record_trade(trade, source="export", fee_currency="btc",
+            fee_source_ref="statement-1", fee_recorded_at_ms=1700000001000)
+        with self.assertRaises(LocalLedgerError):
+            self.ledger.record_trade(trade, source="export", fee_currency="rls",
+                fee_source_ref="statement-2", fee_recorded_at_ms=1700000002000)
+
 if __name__ == "__main__":
     unittest.main()
