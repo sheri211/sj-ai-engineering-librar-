@@ -6,7 +6,7 @@ def add_observations(ledger, count=300):
     for i in range(count):
         ts=1_000_000+i*1000
         actual=i%3
-        predicted=actual if i<200 else (actual+1)%3
+        predicted=actual if i<count-100 else (actual+1)%3
         probs=tuple(0.8 if k==predicted else 0.1 for k in range(3))
         pid=ledger.record(symbol="BTCIRT",predicted_at_ms=ts,horizon_ms=100,
             probabilities=probs,features=(0.0,),model_version="frozen-v1",
@@ -17,7 +17,7 @@ def add_observations(ledger, count=300):
 class ModelQualityMonitorTests(unittest.TestCase):
     def test_comparison_detects_recent_accuracy_and_probability_degradation(self):
         with PredictionLedger(":memory:") as ledger:
-            add_observations(ledger)
+            add_observations(ledger,400)
             report=evaluate_model_quality(ledger,model_version="frozen-v1",
                 window_size=100,windows=3)
             self.assertEqual([w.samples for w in report.windows],[100,100,100])
