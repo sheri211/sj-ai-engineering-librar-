@@ -14,7 +14,7 @@ if (-not $Iscc) {
 if (-not $IsccPath) { throw "Inno Setup 6 ISCC.exe not found. Install Inno Setup 6 first." }
 & $IsccPath (Join-Path $Packaging "SJTrader.iss")
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
-$Installer = Join-Path $Packaging "Output\SJTrader-Setup-0.1.0.exe"
+$Installer = Join-Path $Packaging "Output\SJTrader-Setup-0.2.0.exe"
 if (-not (Test-Path $Installer)) { throw "Installer output missing." }
 Get-FileHash -Algorithm SHA256 -LiteralPath $Installer
 Write-Warning "Installer is unsigned unless a separately verified Authenticode signing step has been completed."
