@@ -67,8 +67,10 @@ class AgentPaperBridgeTests(unittest.TestCase):
                                    trained_samples=500)
         result = self.bridge.evaluate_specialists(flow,news,forecast,self.book,
                                                     now_ms=self.now)
-        self.assertEqual(result.council.action,"BULLISH_BIAS")
+        self.assertEqual(result.council.action,"ABSTAIN")
         self.assertFalse(result.executed)
+        self.assertTrue(any("news:invalid_or_unavailable" == reason
+                            for reason in result.council.abstentions))
 
     def test_conflicted_news_lineage_forces_council_abstention(self):
         flow = SimpleNamespace(signal="BUY_PRESSURE", volume_imbalance=D("0.8"),
