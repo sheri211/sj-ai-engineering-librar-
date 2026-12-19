@@ -111,12 +111,15 @@ class NobitexReadOnlyClient:
         if not 1 <= page_size <= 1000 or not 1 <= max_pages <= 1000:
             raise ValueError("pagination bounds are invalid")
         collected: dict[str, dict] = {}
-        previous_cursor = None
+        trade_cursor = 1
         for page in range(1, max_pages + 1):
             query = dict(params)
-            query.update({"page": page, "pageSize": page_size})
-            if previous_cursor is not None and path == "/market/trades/list":
-                query["fromId"] = previous_cursor
+            query["pageSize"] = page_size
+            if path == "/market/orders/list":
+                # Nobitex explicitly forbids using page and fromId together.
+                query["page"] = page
+            elif path == "/market/trades/list":
+                query["fromId"] = trade_cursor
             data = self._get(path, query)
             rows = data.get(record_key)
             if not isinstance(rows, list) or any(not isinstance(x, dict) for x in rows):
@@ -132,14 +135,18 @@ class NobitexReadOnlyClient:
                 collected[key] = row
             if not rows:
                 break
-            cursor = rows[-1].get("id")
-            if cursor is None or str(cursor) == str(previous_cursor):
-                raise NobitexAPIError(record_key + " pagination cursor did not advance")
-            previous_cursor = cursor
-            has_next = data.get("hasNext")
-            if has_next is False:
-                break
-            if has_next is None and len(rows) < page_size:
+            if path == "/market/trades/list":
+                ids = [row.get("id") for row in rows]
+                if any(isinstance(x, bool) or not str(x).isdigit() for x in ids):
+                    raise NobitexAPIError("trade pagination requires integer IDs")
+                next_cursor = max(int(x) for x in ids) + 1
+                if next_cursor <= trade_cursor:
+                    raise NobitexAPIError("trade pagination cursor did not advance")
+                trade_cursor = next_cursor
+                has_next = data.get("hasNext")
+                if has_next is False or (has_next is None and len(rows) < page_size):
+                    break
+            elif len(rows) < page_size:
                 break
         else:
             raise NobitexAPIError(record_key + " pagination exceeded max_pages safety bound")
