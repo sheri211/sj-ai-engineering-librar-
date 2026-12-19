@@ -49,6 +49,15 @@ def news_pipeline_evidence(report: NewsPipelineReport, *, reliability: Decimal |
     )
     if blocked:
         return replace(evidence, reliability=Decimal(0), status="conflicted")
+    source_reports = [assessment for _, assessment in report.story_source_assessments]
+    # The pipeline path is stricter than the legacy raw-report adapter:
+    # domain diversity alone is not proof of independent ownership/editorial origin.
+    if not source_reports or not any(
+        assessment.status == "independently_corroborated"
+        and assessment.corroboration_count >= 2
+        for assessment in source_reports
+    ):
+        return replace(evidence, reliability=Decimal(0), status="unverified_sources")
     return evidence
 
 
