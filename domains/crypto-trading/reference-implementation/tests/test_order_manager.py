@@ -76,6 +76,25 @@ class OrderManagerTests(unittest.TestCase):
         with self.assertRaises(OrderStateError):
             self.manager.apply_remote_snapshot(older, observed_at_ms=2000)
 
+    def test_remote_order_identity_and_original_amount_are_immutable(self):
+        original = OrderSnapshot("7", "client-7", "BTCIRT", "buy", "Active", D("1"), D("0"), D("0"))
+        changed_client = OrderSnapshot("7", "other-client", "BTCIRT", "buy", "Active", D("1"), D("0"), D("0"))
+        changed_amount = OrderSnapshot("7", "client-7", "BTCIRT", "buy", "Active", D("2"), D("0"), D("0"))
+        self.manager.apply_remote_snapshot(original, observed_at_ms=1000)
+        for changed in (changed_client, changed_amount):
+            with self.subTest(changed=changed):
+                with self.assertRaises(OrderStateError):
+                    self.manager.apply_remote_snapshot(changed, observed_at_ms=2000)
+        self.assertEqual(len(self.manager.order_events("7")), 1)
+
+    def test_cumulative_fee_cannot_decrease(self):
+        first = OrderSnapshot("8", "client-8", "BTCIRT", "buy", "PartiallyDone", D("1"), D("0.5"), D("0.002"))
+        lower_fee = OrderSnapshot("8", "client-8", "BTCIRT", "buy", "PartiallyDone", D("1"), D("0.5"), D("0.001"))
+        self.manager.apply_remote_snapshot(first, observed_at_ms=1000)
+        with self.assertRaises(OrderStateError):
+            self.manager.apply_remote_snapshot(lower_fee, observed_at_ms=2000)
+        self.assertEqual(len(self.manager.order_events("8")), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
