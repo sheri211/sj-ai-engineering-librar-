@@ -163,6 +163,8 @@ class PersistentNewsCollector:
                 if not entries:
                     entries = root.findall("{http://www.w3.org/2005/Atom}entry")
                 feed_items = 0
+                feed_duplicates = 0
+                feed_accepted = []
                 for entry in entries[:self.max_items_per_feed]:
                     title = _text(entry, ("title", "{http://www.w3.org/2005/Atom}title"))
                     link = _text(entry, ("link",))
@@ -184,15 +186,17 @@ class PersistentNewsCollector:
                     exists = self.db.execute("SELECT 1 FROM news_seen WHERE content_hash=? OR canonical_url=?",
                                               (digest, canonical)).fetchone()
                     if exists:
-                        duplicates += 1
+                        feed_duplicates += 1
                         continue
                     self.db.execute("INSERT INTO news_seen VALUES(?,?,?,?,?)",
                                     (digest, canonical, feed.source_id, published, now_ms))
-                    accepted.append(NewsItem(canonical, title, published,
+                    feed_accepted.append(NewsItem(canonical, title, published,
                         datetime.fromtimestamp(now_ms / 1000, timezone.utc).isoformat(),
                         feed.source_id, description))
                     feed_items += 1
                 self.db.commit()
+                accepted.extend(feed_accepted)
+                duplicates += feed_duplicates
                 self._record_health(feed.source_id, now_ms, success=True, item_count=feed_items)
                 fetched += 1
             except Exception as exc:
