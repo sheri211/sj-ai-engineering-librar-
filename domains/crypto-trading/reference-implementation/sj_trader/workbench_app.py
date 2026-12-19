@@ -694,9 +694,17 @@ class Workbench(QMainWindow):
                 f"| {window.start_ms}..{window.end_ms}")
         lines.extend(["", "Drift به تفکیک رژیم:"])
         for item in report.regime_drift.slices:
-            lines.append(
-                f"{item.regime}: status={item.status} | labelled={item.labelled_samples} "
-                f"| baseline={item.baseline_samples} | current={item.current_samples}")
+            if item.report is None:
+                lines.append(
+                    f"{item.regime}: status={item.status} | labelled={item.labelled_samples} "
+                    f"| baseline={item.baseline_samples} | current={item.current_samples} | metrics=warming-up")
+            else:
+                lines.append(
+                    f"{item.regime}: status={item.status} | labelled={item.labelled_samples} "
+                    f"| baseline={item.baseline_samples} | current={item.current_samples} "
+                    f"| accuracy={item.report.accuracy:.3f} | baseline_accuracy={item.report.baseline_accuracy:.3f} "
+                    f"| Brier={item.report.brier_score:.4f} | log-loss={item.report.log_loss:.4f} "
+                    f"| alerts={','.join(item.report.alerts) or 'none'}")
         if not report.regime_drift.slices:
             lines.append("رژیم ثبت‌شده کافی وجود ندارد؛ داده‌های قدیمی بدون metadata به‌صورت خودکار برچسب‌گذاری نمی‌شوند.")
         lines.extend(["", "هشدارها:"])
