@@ -134,8 +134,7 @@ class ReconciliationStore:
     def reset(self, *, operator_confirmed: bool, health_checks_passed: bool,
               history_coverage_attested: bool = False):
         row = self.db.execute("""SELECT consistent,checked_balances,checked_orders,checked_trades,
-            fee_audit_complete,fee_audit_total_fills,fee_audit_checked_fills,fee_audit_unresolved_fills,
-            fee_currency_remote_verified
+            fee_audit_complete,fee_audit_total_fills,fee_audit_checked_fills,fee_audit_unresolved_fills
             FROM reconciliation_runs ORDER BY run_id DESC LIMIT 1""").fetchone()
         # A balance-only comparison, or an empty-vs-empty order/trade comparison,
         # is not sufficient evidence to release the durable safety latch.
@@ -150,7 +149,8 @@ class ReconciliationStore:
     def latest(self) -> dict | None:
         row = self.db.execute("""SELECT run_id,observed_at_ms,consistent,
             checked_balances,checked_orders,differences_json,checked_trades,
-            fee_audit_complete,fee_audit_total_fills,fee_audit_checked_fills,fee_audit_unresolved_fills
+            fee_audit_complete,fee_audit_total_fills,fee_audit_checked_fills,fee_audit_unresolved_fills,
+            fee_currency_remote_verified
             FROM reconciliation_runs ORDER BY run_id DESC LIMIT 1""").fetchone()
         if row is None:
             return None
