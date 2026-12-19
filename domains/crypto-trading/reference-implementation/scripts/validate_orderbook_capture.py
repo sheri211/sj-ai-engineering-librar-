@@ -15,11 +15,13 @@ def main(argv=None):
     p.add_argument("--end-ms",type=int,default=None)
     p.add_argument("--minimum-snapshots",type=int,default=100)
     p.add_argument("--maximum-gap-ms",type=int,default=30000)
+    p.add_argument("--maximum-duplicate-ratio",type=float,default=0.95)
     p.add_argument("--output",default=None)
     a=p.parse_args(argv); end=a.end_ms or (time.time_ns()//1_000_000+1)
     with NobitexMarketStore(Path(a.database).expanduser()) as store:
         report=validate_orderbook_capture(store,symbol=a.symbol,start_ms=a.start_ms,end_ms=end,
-            minimum_snapshots=a.minimum_snapshots,maximum_gap_ms=a.maximum_gap_ms)
+            minimum_snapshots=a.minimum_snapshots,maximum_gap_ms=a.maximum_gap_ms,
+            maximum_duplicate_ratio=a.maximum_duplicate_ratio)
     payload=json.dumps(report.__dict__,ensure_ascii=False,indent=2)
     if a.output: Path(a.output).expanduser().write_text(payload+"\n",encoding="utf-8")
     print(payload)
