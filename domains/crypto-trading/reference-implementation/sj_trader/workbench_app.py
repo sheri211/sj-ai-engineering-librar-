@@ -23,7 +23,7 @@ from sj_trader.research_runner import run_research, load_candles
 from sj_trader.ai_paper import AIPaperOrchestrator, AIPaperError
 from sj_trader.ml_forecaster import train_chronological_model
 from sj_trader.prediction_ledger import PredictionLedger
-from sj_trader.forecast_tracking import record_latest_forecast, resolve_matured_forecasts
+from sj_trader.forecast_service import (save_active_model_snapshot, run_forecast_cycle)
 from sj_trader.paper import PaperTradingEngine, PaperTradingError
 from sj_trader.paper_controller import PaperExecutionController
 from sj_trader.risk import RiskGuard, RiskRejected
@@ -48,6 +48,12 @@ def market_db() -> Path:
 
 def prediction_ledger_db() -> Path:
     return app_dir() / "prediction-ledger.sqlite3"
+
+
+def model_snapshot_dir() -> Path:
+    path = app_dir() / "model-snapshots"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 class Chart(QWidget):
@@ -191,26 +197,44 @@ class MLResearchWorker(QThread):
             report = train_chronological_model(
                 candles, interval_ms=interval_ms,
                 horizon=3, edge_bps=12.0, train_fraction=0.70, epochs=300)
+            snapshot = save_active_model_snapshot(
+                report.model, model_snapshot_dir(), interval_ms=interval_ms)
             ledger = PredictionLedger(prediction_ledger_db())
-            ledger_model_version = f"{report.model.VERSION}-r{interval_ms}"
-            now_ms = candles[-1].timestamp_ms + interval_ms
-            resolved, waiting = resolve_matured_forecasts(
-                ledger, candles, interval_ms=interval_ms, now_ms=now_ms,
-                edge_bps=report.model.edge_bps, symbol="BTCIRT",
-                model_version=ledger_model_version)
-            recorded = True
-            try:
-                record_latest_forecast(ledger, report.model, candles,
-                    interval_ms=interval_ms, symbol="BTCIRT",
-                    model_version=ledger_model_version)
-            except sqlite3.IntegrityError:
-                # The same model version and candle were already recorded.
-                recorded = False
-            summary = ledger.counts(model_version=ledger_model_version)
-            self.succeeded.emit({
-                "report": report, "recorded": recorded, "resolved": resolved,
-                "waiting": waiting, "ledger": summary,
-            })
+            cycle = run_forecast_cycle(
+                ledger, model_snapshot_dir(), candles,
+                interval_ms=interval_ms,
+                now_ms=max(int(time.time() * 1000), candles[-1].timestamp_ms + interval_ms),
+                symbol="BTCIRT")
+            self.succeeded.emit({"report": report, "snapshot": snapshot, "cycle": cycle})
+        except Exception as exc:
+            self.failed.emit(str(exc))
+        finally:
+            if ledger is not None:
+                ledger.close()
+            if store is not None:
+                store.close()
+
+
+class ForecastCycleWorker(QThread):
+    succeeded = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, interval_ms):
+        super().__init__()
+        self.interval_ms = interval_ms
+
+    def run(self):
+        store = None
+        ledger = None
+        try:
+            store = NobitexMarketStore(market_db())
+            candles = load_candles(store, interval_ms=self.interval_ms)
+            ledger = PredictionLedger(prediction_ledger_db())
+            result = run_forecast_cycle(
+                ledger, model_snapshot_dir(), candles,
+                interval_ms=self.interval_ms, now_ms=int(time.time() * 1000),
+                symbol="BTCIRT")
+            self.succeeded.emit(result)
         except Exception as exc:
             self.failed.emit(str(exc))
         finally:
@@ -246,6 +270,11 @@ class Workbench(QMainWindow):
         self.research_worker = None
         self.account_worker = None
         self.ml_worker = None
+        self.forecast_worker = None
+        self.active_model_interval = None
+        self.forecast_timer = QTimer(self)
+        self.forecast_timer.setInterval(30000)
+        self.forecast_timer.timeout.connect(self.run_scheduled_forecast_cycle)
         self.order_manager = OrderManager(app_dir() / "observed-orders.sqlite3")
         self.prices = []
         self.risk = RiskGuard()
@@ -475,14 +504,23 @@ class Workbench(QMainWindow):
         self.ml_resolution.setCurrentText("60")
         self.ml_train_button = QPushButton("آموزش و ارزیابی زمانی مدل")
         self.ml_train_button.clicked.connect(self.train_ml_model)
+        self.ml_start_scheduler_button = QPushButton("شروع پایش خودکار مدل ذخیره‌شده")
+        self.ml_start_scheduler_button.setEnabled(False)
+        self.ml_start_scheduler_button.clicked.connect(self.start_forecast_scheduler)
+        self.ml_stop_scheduler_button = QPushButton("توقف پایش")
+        self.ml_stop_scheduler_button.setEnabled(False)
+        self.ml_stop_scheduler_button.clicked.connect(self.stop_forecast_scheduler)
         row.addWidget(QLabel("بازه کندل"))
         row.addWidget(self.ml_resolution)
         row.addWidget(self.ml_train_button)
+        row.addWidget(self.ml_start_scheduler_button)
+        row.addWidget(self.ml_stop_scheduler_button)
         box.addLayout(row)
         self.ml_state = QLabel("مدل هنوز آموزش ندیده است. حداقل ۲۵۰ کندل بسته و پیوسته لازم است.")
         self.ml_state.setWordWrap(True)
         box.addWidget(self.ml_state)
         box.addWidget(QLabel("تقسیم داده به ترتیب زمان انجام می‌شود؛ افق برچسب از مرز آموزش عبور نمی‌کند و مقیاس‌سازی فقط روی داده آموزش است. معیارها روی بخش زمانی دست‌نخورده محاسبه می‌شوند."))
+        box.addWidget(QLabel("مدل پس از آموزش به‌صورت JSON داده‌ای و نسخه‌دار ذخیره می‌شود. پایش خودکار فقط هر ۳۰ ثانیه SQLite محلی را بررسی می‌کند؛ داده جدید را از اینترنت دریافت یا مدل را دوباره آموزش نمی‌دهد."))
         box.addWidget(QLabel("این نسخه مدل پایه پژوهشی است؛ احتمال‌ها کالیبره‌شده نیستند و هیچ سیگنالی به Paper یا Live ارسال نمی‌شود."))
         box.addStretch()
         return page
@@ -501,18 +539,58 @@ class Workbench(QMainWindow):
     def ml_training_succeeded(self, result):
         self.ml_train_button.setEnabled(True)
         report = result["report"]
-        ledger = result["ledger"]
-        record_state = ("پیش‌بینی جدید در دفتر دائمی ثبت شد." if result["recorded"]
-                        else "این کندل و نسخه مدل قبلاً ثبت شده بود.")
+        snapshot = result["snapshot"]
+        cycle = result["cycle"]
+        self.active_model_interval = snapshot.interval_ms
+        self.ml_start_scheduler_button.setEnabled(True)
         self.ml_state.setText(
             f"آموزش و ارزیابی تمام شد — Train: {report.train_samples} | Test: {report.test_samples}\n"
             f"Accuracy: {report.accuracy:.3f} | Balanced Accuracy: {report.balanced_accuracy:.3f}\n"
             f"Multiclass Brier: {report.multiclass_brier:.4f} | Log-loss: {report.log_loss:.4f}\n"
             f"بازه آزمون: {report.test_start_ms} تا {report.test_end_ms}\n"
             f"SHA-256 دیتاست: {report.dataset_sha256}\n"
-            f"{record_state} برچسب‌های تازه ارزیابی‌شده: {result['resolved']} | در انتظار کندل: {result['waiting']}\n"
-            f"دفتر پیش‌بینی — کل: {ledger['total']} | برچسب‌خورده: {ledger['labelled']} | در انتظار: {ledger['pending']}\n"
-            "نتیجه فقط پژوهشی است؛ مدل به موتور تصمیم یا Paper متصل نشده است.")
+            f"مدل ثابت ذخیره شد: {snapshot.path.name}\n"
+            f"پیش‌بینی جدید: {'ثبت شد' if cycle.recorded else 'قبلاً ثبت شده'} | برچسب‌های بالغ: {cycle.resolved} | در انتظار داده: {cycle.waiting}\n"
+            f"دفتر پیش‌بینی — کل: {cycle.total} | برچسب‌خورده: {cycle.labelled} | در انتظار: {cycle.pending}\n"
+            "مدل فقط پژوهشی است؛ به موتور تصمیم یا Paper متصل نشده است.")
+
+    def start_forecast_scheduler(self):
+        if self.active_model_interval is None:
+            self.ml_state.setText("ابتدا باید یک مدل پژوهشی آموزش و ذخیره شود.")
+            return
+        self.forecast_timer.start()
+        self.ml_start_scheduler_button.setEnabled(False)
+        self.ml_stop_scheduler_button.setEnabled(True)
+        self.run_scheduled_forecast_cycle()
+        self.ml_state.setText("پایش محلی مدل فعال شد؛ هر ۳۰ ثانیه دفتر کندل‌های بسته بررسی می‌شود.")
+
+    def stop_forecast_scheduler(self):
+        self.forecast_timer.stop()
+        self.ml_start_scheduler_button.setEnabled(self.active_model_interval is not None)
+        self.ml_stop_scheduler_button.setEnabled(False)
+        self.ml_state.setText("پایش خودکار متوقف شد. مدل و دفتر پیش‌بینی حفظ شده‌اند.")
+
+    def run_scheduled_forecast_cycle(self):
+        if self.active_model_interval is None:
+            return
+        if self.forecast_worker is not None and self.forecast_worker.isRunning():
+            return
+        self.forecast_worker = ForecastCycleWorker(self.active_model_interval)
+        self.forecast_worker.succeeded.connect(self.forecast_cycle_succeeded)
+        self.forecast_worker.failed.connect(self.forecast_cycle_failed)
+        self.forecast_worker.start()
+
+    def forecast_cycle_succeeded(self, cycle):
+        self.ml_state.setText(
+            f"پایش محلی — مدل: {cycle.model_version}\n"
+            f"کندل بسته اخیر: {cycle.latest_closed_candle_ms}\n"
+            f"پیش‌بینی: {'جدید ثبت شد' if cycle.recorded else 'بدون تکرار'} | "
+            f"برچسب بالغ: {cycle.resolved} | منتظر داده: {cycle.waiting}\n"
+            f"دفتر — کل: {cycle.total} | برچسب‌خورده: {cycle.labelled} | در انتظار: {cycle.pending}\n"
+            "این چرخه فقط از SQLite محلی استفاده می‌کند؛ هیچ سفارش یا دریافت شبکه‌ای انجام نشده است.")
+
+    def forecast_cycle_failed(self, message):
+        self.ml_state.setText("چرخه پایش اجرا نشد؛ داده یا مدل معتبر در دسترس نیست: " + message)
 
     def ml_training_failed(self, message):
         self.ml_train_button.setEnabled(True)
@@ -832,7 +910,8 @@ class Workbench(QMainWindow):
 
     def closeEvent(self, event):
         self.timer.stop()
-        for worker in (self.market_worker, self.dataset_worker, self.research_worker, self.account_worker, self.ml_worker):
+        self.forecast_timer.stop()
+        for worker in (self.market_worker, self.dataset_worker, self.research_worker, self.account_worker, self.ml_worker, self.forecast_worker):
             if worker is not None and worker.isRunning():
                 worker.wait(30000)
                 if worker.isRunning():
