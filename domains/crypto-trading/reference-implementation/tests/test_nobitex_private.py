@@ -103,14 +103,14 @@ class ReadOnlyClientTests(unittest.TestCase):
         self.assertEqual(req.method,"POST")
         self.assertEqual(urlsplit(req.full_url).path,"/market/orders/status")
         self.assertEqual(json.loads(req.data),{"id":7})
-        self.assertIn("Nobitex-Signature",req.headers)
+        self.assertIn("Nobitex-signature",{key.lower(): value for key,value in req.headers.items()})
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
         from sj_trader.nobitex_auth import decode_private_seed
         seed=decode_private_seed("A"*43)
         public=Ed25519PrivateKey.from_private_bytes(seed).public_key()
-        timestamp=req.headers["Nobitex-Timestamp"]
+        timestamp=next(value for key,value in req.headers.items() if key.lower()=="nobitex-timestamp")
         message=timestamp.encode()+b"POST/market/orders/status"+req.data
-        signature=req.headers["Nobitex-Signature"]
+        signature=next(value for key,value in req.headers.items() if key.lower()=="nobitex-signature")
         signature_bytes=__import__("base64").urlsafe_b64decode(
             signature+"="*((4-len(signature)%4)%4))
         public.verify(signature_bytes,message)
