@@ -62,6 +62,8 @@ class ReadOnlyClientTests(unittest.TestCase):
         self.assertEqual([x["id"] for x in rows],[1,2])
         self.assertEqual([x["status"] for x in rows],["Done","Done"])
         self.assertTrue(all(q["status"]==["all"] for q in seen))
+        self.assertEqual([q["page"] for q in seen], [["1"],["2"],["3"]])
+        self.assertTrue(all("fromId" not in q for q in seen))
 
     def test_trade_history_uses_from_id_cursor_and_deduplicates(self):
         seen=[]
@@ -77,7 +79,9 @@ class ReadOnlyClientTests(unittest.TestCase):
         self.client.transport=transport
         rows=self.client.trade_history(page_size=1,max_pages=3)
         self.assertEqual([x["id"] for x in rows],[10,11])
-        self.assertEqual(seen[1]["fromId"],["10"])
+        self.assertEqual(seen[0]["fromId"],["1"])
+        self.assertEqual(seen[1]["fromId"],["11"])
+        self.assertTrue(all("page" not in q for q in seen))
 
     def test_pagination_requires_stable_ids(self):
         self.client.transport=lambda req,timeout:(200,json.dumps(
