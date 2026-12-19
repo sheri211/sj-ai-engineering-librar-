@@ -13,7 +13,7 @@ from .candles import AggregatedCandle
 from .indicators import Candle
 from .dataset import HistoricalDatasetManifest, DatasetGap, build_dataset_manifest
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 class StoreError(RuntimeError):
     pass
@@ -201,6 +201,17 @@ class NobitexMarketStore:
             COMMIT;
             """)
 
+        if version < 6:
+            self._conn.executescript("""
+            BEGIN IMMEDIATE;
+            ALTER TABLE orderbook_snapshots ADD COLUMN request_started_at_ms INTEGER;
+            ALTER TABLE orderbook_snapshots ADD COLUMN request_duration_ms INTEGER;
+            UPDATE orderbook_snapshots
+               SET request_started_at_ms=captured_at_ms, request_duration_ms=0;
+            UPDATE schema_meta SET version=6 WHERE id=1;
+            COMMIT;
+            """)
+
     def schema_version(self) -> int:
         return int(self._conn.execute("SELECT version FROM schema_meta WHERE id=1").fetchone()[0])
 
@@ -225,6 +236,14 @@ class NobitexMarketStore:
         rows=tuple(trades)
         if any(not isinstance(x,PublicTrade) for x in rows):
             raise StoreError("trades must contain PublicTrade records")
+        if request_started_at_ms is None:
+            request_started_at_ms = captured_at_ms
+        if (isinstance(request_started_at_ms, bool)
+                or not isinstance(request_started_at_ms, int)
+                or request_started_at_ms <= 0
+                or request_started_at_ms > captured_at_ms):
+            raise StoreError("request_started_at_ms must be positive and no later than captured_at_ms")
+        request_duration_ms = captured_at_ms - request_started_at_ms
         digest=hashlib.sha256(raw_payload).hexdigest()
         self._conn.execute("BEGIN IMMEDIATE")
         try:
@@ -272,7 +291,8 @@ class NobitexMarketStore:
             raise
 
     def store_orderbook_snapshot(self, *, book: OrderBook, raw_payload: bytes,
-                                  captured_at_ms: int) -> int:
+                                  captured_at_ms: int,
+                                  request_started_at_ms: int | None = None) -> int:
         """Persist a timestamped public order-book snapshot and its visible levels.
 
         Identical payload bytes may be referenced by multiple capture timestamps;
@@ -297,14 +317,18 @@ class NobitexMarketStore:
                      book.last_update_ms,digest,sqlite3.Binary(raw_payload)))
                 batch_id=int(cur.lastrowid)
             prior=self._conn.execute(
-                "SELECT id FROM orderbook_snapshots WHERE raw_batch_id=? AND captured_at_ms=?",
+                "SELECT id,request_started_at_ms,request_duration_ms FROM orderbook_snapshots WHERE raw_batch_id=? AND captured_at_ms=?",
                 (batch_id,captured_at_ms)).fetchone()
             if prior:
+                if (prior["request_started_at_ms"] != request_started_at_ms
+                        or prior["request_duration_ms"] != request_duration_ms):
+                    raise StoreError("duplicate snapshot timestamp has conflicting request timing")
                 self._conn.execute("COMMIT")
                 return int(prior["id"])
             cur=self._conn.execute(
-                "INSERT INTO orderbook_snapshots(raw_batch_id,symbol,exchange_update_ms,captured_at_ms) VALUES(?,?,?,?)",
-                (batch_id,book.symbol,book.last_update_ms,captured_at_ms))
+                "INSERT INTO orderbook_snapshots(raw_batch_id,symbol,exchange_update_ms,captured_at_ms,request_started_at_ms,request_duration_ms) VALUES(?,?,?,?,?,?)",
+                (batch_id,book.symbol,book.last_update_ms,captured_at_ms,
+                 request_started_at_ms,request_duration_ms))
             snapshot_id=int(cur.lastrowid)
             self._conn.executemany(
                 "INSERT INTO orderbook_levels(snapshot_id,side,level_index,price,quantity) VALUES(?,?,?,?,?)",
