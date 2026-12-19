@@ -40,7 +40,7 @@ class MarketStateTests(unittest.TestCase):
             imbalance_window=5, minimum_directional_samples=4,
             persistence_threshold="0.8", minimum_abs_imbalance="0.1",
             maximum_snapshot_gap_ms=2000, maximum_exchange_age_ms=100,
-            baseline_window=20, minimum_baseline=5)
+            baseline_window=10, minimum_baseline=2)
         last = report.observations[-1]
         self.assertEqual(last.imbalance_direction, "BID_DEPTH_DOMINANT")
         self.assertEqual(last.persistent_direction, "BID_DEPTH_DOMINANT")
