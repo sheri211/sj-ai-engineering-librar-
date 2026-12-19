@@ -7,13 +7,15 @@ from sj_trader.meta_agent import AgentEvidence,MetaAgent
 from sj_trader.model_drift import DriftObservation,ModelDriftMonitor
 
 class ResearchAgentTests(unittest.TestCase):
-    def test_order_flow_uses_trade_and_depth_evidence(self):
+    def test_order_flow_abstains_until_trade_side_semantics_are_verified(self):
         now=1766000000000
         book=OrderBook("BTCIRT",now,D("100"),(BookLevel(D("99"),D("8")),),(BookLevel(D("101"),D("2")),))
         trades=(PublicTrade(now,D("100"),D("3"),"buy"),PublicTrade(now,D("100"),D("1"),"sell"))
         result=OrderFlowAgent().analyze(book,trades,now_ms=now)
-        self.assertEqual(result.signal,"BUY_PRESSURE")
+        self.assertEqual(result.signal,"NEUTRAL")
         self.assertEqual(result.volume_imbalance,D("0.5"))
+        self.assertFalse(result.trade_side_semantics_verified)
+        self.assertIn("trade_type_side_semantics_unverified",result.reasons)
 
     def test_news_rejects_untrusted_domain_and_accepts_fresh_verified_source(self):
         now="2026-12-19T00:00:00+00:00"
