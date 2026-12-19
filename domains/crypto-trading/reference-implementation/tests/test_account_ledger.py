@@ -171,5 +171,52 @@ class LocalAccountLedgerTests(unittest.TestCase):
         with self.assertRaises(LocalLedgerError):
             self.ledger.verify_recorded_trade_asset_movements("unresolved-t1")
 
+    def test_fee_reconciliation_status_requires_currency_and_statement_movements(self):
+        trade = TradeSnapshot("audit-t1", "audit-o1", "BTCIRT", "buy",
+            D("0.1"), D("1000"), D("0.001"), 1700000000000)
+        self.ledger.record_trade(trade, source="local-fill-export")
+        status = self.ledger.fee_reconciliation_status()
+        self.assertFalse(status["complete"])
+        self.assertEqual(status["unresolved_fee_currency_trade_ids"], ("audit-t1",))
+        self.assertFalse(status["exchange_fee_currency_independently_verified"])
+
+        self.ledger.record_trade(trade, source="local-fill-export",
+            fee_currency="btc", fee_source_ref="statement-fee-row",
+            fee_recorded_at_ms=1700000001000)
+        self.ledger.post_movement(transaction_id="audit-t1", currency="btc",
+            bucket="available", delta="0.099", kind="net_fill_fee",
+            source_ref="statement-btc-row", created_at_ms=1700000001000)
+        self.ledger.post_movement(transaction_id="audit-t1", currency="rls",
+            bucket="available", delta="-100", kind="fill_settlement",
+            source_ref="statement-rls-row", created_at_ms=1700000001000)
+        status = self.ledger.fee_reconciliation_status()
+        self.assertTrue(status["complete"])
+        self.assertEqual(status["checked_fills"], 1)
+        self.assertEqual(status["unmatched_asset_movement_trade_ids"], ())
+
+    def test_fee_reconciliation_status_fails_on_mismatched_asset_flow(self):
+        trade = TradeSnapshot("audit-t2", "audit-o2", "BTCIRT", "buy",
+            D("0.1"), D("1000"), D("0.001"), 1700000000000)
+        self.ledger.record_trade(trade, source="local-fill-export",
+            fee_currency="btc", fee_source_ref="statement-fee-row",
+            fee_recorded_at_ms=1700000001000)
+        self.ledger.post_movement(transaction_id="audit-t2", currency="btc",
+            bucket="available", delta="0.099", kind="net_fill_fee",
+            source_ref="statement-btc-row", created_at_ms=1700000001000)
+        self.ledger.post_movement(transaction_id="audit-t2", currency="rls",
+            bucket="available", delta="-99", kind="fill_settlement",
+            source_ref="statement-rls-row", created_at_ms=1700000001000)
+        status = self.ledger.fee_reconciliation_status()
+        self.assertFalse(status["complete"])
+        self.assertEqual(status["unmatched_asset_movement_trade_ids"], ("audit-t2",))
+
+    def test_zero_fee_fill_still_requires_explicit_currency(self):
+        trade = TradeSnapshot("audit-t3", "audit-o3", "BTCIRT", "buy",
+            D("0.1"), D("1000"), D("0"), 1700000000000)
+        self.ledger.record_trade(trade, source="local-fill-export")
+        status = self.ledger.fee_reconciliation_status()
+        self.assertFalse(status["complete"])
+        self.assertEqual(status["zero_fee_missing_currency_trade_ids"], ("audit-t3",))
+
 if __name__ == "__main__":
     unittest.main()
