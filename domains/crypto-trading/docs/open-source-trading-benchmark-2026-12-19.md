@@ -59,7 +59,7 @@ SJ Trader already has chronological and nested Walk-Forward, OOS model selection
 ### Hummingbot — execution lifecycle
 Verified mechanisms include strategy/connector separation, dedicated order executors, retry and shutdown handling, active/cached/lost/partially-filled/canceled/failed order tracking, retention of orders for late fill updates, encrypted local key storage and paper trading against public market data.
 
-SJ Trader already has a persistent OrderManager, explicit order-state transitions, idempotent Paper fills, partial-fill matching, SQLite ledger and Windows Credential Manager. The next parity gap is a durable append-only execution-event history and explicit late/duplicate fill handling before any live order route is considered.
+SJ Trader already has a persistent OrderManager, explicit order-state transitions, idempotent Paper fills, partial-fill matching, SQLite ledger and Windows Credential Manager. SJ now adds a durable append-only observed-order event journal with snapshot hashes, idempotent duplicate suppression, monotonic cumulative-fill checks and late fill updates after cancellation. It is still an observed-snapshot journal, not a live execution event stream; exchange-specific event ordering must be verified before live use.
 
 ### NautilusTrader — deterministic engine boundaries
 Verified mechanisms include one event-driven architecture for research, simulation and live operation; an explicit risk engine before execution; matching-engine fill models; and clear documentation that live venue, transport, timing, persistence and reconciliation differ from simulation.
@@ -80,6 +80,16 @@ The dedicated SJ client remains preferable to a general exchange abstraction bec
 The nbtrend project has an interesting conceptual decomposition of IRT price into global crypto price, FX conversion and local basis. Its README reports +52.4% in Rial but -53.9% in USD for its stated window. This warns that nominal IRT return can mislead. Its repository has no license file in the reviewed tree and its market-unit assumptions are not independently validated; neither code nor strategy is imported. A future SJ implementation must first verify Nobitex's exact IRT/RLS denomination, global reference source and timestamp alignment.
 
 ## Implemented in SJ Trader from this benchmark
+
+### Durable observed-order event journal
+
+The OrderManager now persists each accepted remote snapshot as an append-only event in SQLite. Events include observed timestamp, status, cumulative fill, fee and a SHA-256 fingerprint of the full normalized snapshot. Identical observations are idempotent; stale timestamps, decreasing cumulative fills and illegal status transitions are rejected atomically. A canceled order may still receive a later cumulative-fill update while retaining Canceled status.
+
+Commits:
+- implementation: 6b4e3e917c953c3ba715eea1dc20f8c94db0bc7e
+- tests: 0aab2c595c2b495adf98eed44622c8af8247fbbc
+
+This remains a read-only observation journal. It does not submit, cancel or amend exchange orders, and it does not prove that the remote API's event ordering is complete.
 
 ### Moving-block Monte Carlo equity stress test
 
@@ -127,7 +137,7 @@ Before any future code import:
 - Run the new Monte Carlo unit tests in Windows and Ubuntu CI.
 - Execute the integrated OOS Monte Carlo report on the corrected real BTCIRT dataset and inspect every fold result.
 - Implement and test a perturbation-based look-ahead audit for SJ strategy interfaces.
-- Add durable execution-event history and late/duplicate fill reconciliation.
+- Verify observed-order event history against a permitted live read-only account, including exchange-side late/duplicate fill behavior.
 - Verify Nobitex API key signing with an official test vector and then a real read-only account response from the user's local Windows installation.
 - Collect at least one hour of forward BTCIRT order-book data and validate capture quality.
 - No live order route until exchange-side order/fill lifecycle, independent fee-currency accounting, kill-switch recovery and installer operations are separately validated.
