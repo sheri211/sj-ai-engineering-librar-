@@ -5,10 +5,16 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, HTTPRedirectHandler
 from .nobitex_auth import sign_request, NobitexAuthenticationError
 
 BASE_URL = "https://apiv2.nobitex.ir"
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+
+class _RejectRedirects(HTTPRedirectHandler):
+    """Never forward signed API requests or credentials to a redirect target."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 _ALLOWED = {
     ("GET", "/users/profile"),
     ("GET", "/users/wallets/list"),
@@ -40,8 +46,13 @@ class NobitexReadOnlyClient:
 
     @staticmethod
     def _transport(request: Request, timeout: float):
-        with urlopen(request, timeout=timeout) as response:
-            return response.status, response.read()
+        # Redirects are rejected: a signed request must never be replayed to another host.
+        opener = build_opener(_RejectRedirects())
+        with opener.open(request, timeout=timeout) as response:
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_RESPONSE_BYTES:
+                raise NobitexAPIError("Nobitex response exceeded the 2 MiB safety limit")
+            return response.status, raw
 
     def _get(self, path: str, params: dict | None = None) -> dict:
         if ("GET", path) not in _ALLOWED:
@@ -60,6 +71,10 @@ class NobitexReadOnlyClient:
             raise NobitexAPIError(f"Nobitex network error: {type(exc).__name__}") from None
         if status != 200:
             raise NobitexAPIError(f"Nobitex returned HTTP {status}")
+        if not isinstance(raw, (bytes, bytearray)):
+            raise NobitexAPIError("Nobitex transport returned a non-byte response")
+        if len(raw) > MAX_RESPONSE_BYTES:
+            raise NobitexAPIError("Nobitex response exceeded the 2 MiB safety limit")
         try:
             payload = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
