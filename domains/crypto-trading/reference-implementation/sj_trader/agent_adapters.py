@@ -1,9 +1,11 @@
 """Typed adapters from specialist research reports into the Meta-Agent evidence contract."""
 from __future__ import annotations
+from dataclasses import replace
 from decimal import Decimal
 from .meta_agent import AgentEvidence
 from .ml_forecaster import Forecast
 from .news_agent import NewsReport
+from .news_pipeline import NewsPipelineReport
 from .order_flow_agent import OrderFlowReport
 
 def _unit(value: Decimal | float | str) -> Decimal:
@@ -34,6 +36,21 @@ def news_evidence(report: NewsReport, *, reliability: Decimal | str) -> AgentEvi
     effective_reliability=rel*source_quality
     status="ok" if report.status=="validated_news_available" and count>=2 else "insufficient_news"
     return AgentEvidence("news",direction,score,effective_reliability,latest,count,status)
+
+def news_pipeline_evidence(report: NewsPipelineReport, *, reliability: Decimal | str) -> AgentEvidence:
+    """Fail closed when persistent lineage flags corrections or contradictory claims."""
+    if not isinstance(report, NewsPipelineReport):
+        raise TypeError("news pipeline evidence requires a NewsPipelineReport")
+    evidence = news_evidence(report.analysis, reliability=reliability)
+    blocked = any(
+        item.polarity_conflict
+        or bool(set(item.revision_types) & {"correction", "retraction", "denial"})
+        for item in report.story_lineages
+    )
+    if blocked:
+        return replace(evidence, reliability=Decimal(0), status="conflicted")
+    return evidence
+
 
 def ml_evidence(forecast: Forecast, *, observed_at_ms: int, reliability: Decimal | str) -> AgentEvidence:
     rel=_unit(reliability)
