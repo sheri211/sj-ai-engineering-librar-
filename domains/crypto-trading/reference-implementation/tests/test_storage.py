@@ -22,7 +22,7 @@ class StorageTests(unittest.TestCase):
         self.store.close()
         upgraded=NobitexMarketStore(self.path)
         try:
-            self.assertEqual(upgraded.schema_version(),5)
+            self.assertEqual(upgraded.schema_version(),6)
             names={row[0] for row in upgraded._conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertIn("dataset_manifests",names)
         finally:
