@@ -29,6 +29,7 @@ class NobitexAPIError(RuntimeError):
 class ReadOnlyAccountSnapshot:
     profile: dict
     wallets: tuple[dict, ...]
+    orders: tuple[dict, ...]
     open_orders: tuple[dict, ...]
     recent_trades: tuple[dict, ...]
     observed_at_ms: int
@@ -171,6 +172,7 @@ class NobitexReadOnlyClient:
         # Each operation is independently read-only. Partial failures fail the whole snapshot.
         profile = self.profile()
         wallets = self.wallets()
-        orders = self.open_orders()
+        orders = self.order_history(status="all")
+        open_orders = tuple(x for x in orders if str(x.get("status", "")).casefold() in {"active", "partiallydone"})
         trades = self.recent_trades()
-        return ReadOnlyAccountSnapshot(profile, wallets, orders, trades, int(time.time()*1000))
+        return ReadOnlyAccountSnapshot(profile, wallets, orders, open_orders, trades, int(time.time()*1000))
