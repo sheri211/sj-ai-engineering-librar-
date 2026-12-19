@@ -136,14 +136,18 @@ def evaluate_market_state(
 
     for item in regimes.observations:
         reasons: list[str] = []
-        if item.regime == "UNKNOWN":
+        hard_invalid = any(reason in {
+            "exchange_timestamp_future_or_stale",
+            "invalid_or_inconsistent_snapshot",
+        } for reason in item.reasons)
+        if hard_invalid:
             history.clear()
             previous_valid_capture = None
             close_episode()
             output.append(MarketStateObservation(
-                item.snapshot_id, item.captured_at_ms, item.regime,
+                item.snapshot_id, item.captured_at_ms, "UNKNOWN",
                 Decimal(0), "UNKNOWN", 0, None, None, "UNKNOWN",
-                ("invalid_stale_or_insufficient_baseline",)))
+                ("stale_or_invalid_snapshot_reset_persistence_window",)))
             continue
 
         if (previous_valid_capture is not None
@@ -183,7 +187,10 @@ def evaluate_market_state(
         )
         persistent = direction if persistence is not None and persistence >= threshold else None
 
-        if item.regime in {"SPREAD_WIDENING", "THIN_BOOK", "DEPTH_CONTRACTION"}:
+        if item.regime == "UNKNOWN":
+            composite = "UNKNOWN"
+            reasons.append("snapshot_valid_but_liquidity_regime_not_classified")
+        elif item.regime in {"SPREAD_WIDENING", "THIN_BOOK", "DEPTH_CONTRACTION"}:
             composite = "LIQUIDITY_STRESS"
             reasons.append("liquidity_regime_flags_market_depth_or_spread_stress")
         elif persistent == "BID_DEPTH_DOMINANT":
