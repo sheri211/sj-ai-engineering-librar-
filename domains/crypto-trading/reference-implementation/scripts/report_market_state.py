@@ -45,6 +45,7 @@ def main(argv=None) -> int:
     parser.add_argument("--minimum-abs-imbalance", default="0.10")
     parser.add_argument("--maximum-snapshot-gap-ms", type=positive_int, default=15000)
     parser.add_argument("--maximum-exchange-age-ms", type=positive_int, default=2000)
+    parser.add_argument("--depth-contraction-threshold", default="0.40")
     parser.add_argument("--baseline-window", type=positive_int, default=20)
     parser.add_argument("--minimum-baseline", type=positive_int, default=5)
     args = parser.parse_args(argv)
@@ -63,6 +64,7 @@ def main(argv=None) -> int:
                 minimum_abs_imbalance=args.minimum_abs_imbalance,
                 maximum_snapshot_gap_ms=args.maximum_snapshot_gap_ms,
                 maximum_exchange_age_ms=args.maximum_exchange_age_ms,
+                depth_contraction_threshold=args.depth_contraction_threshold,
                 baseline_window=args.baseline_window,
                 minimum_baseline=args.minimum_baseline)
         print(json.dumps(asdict(report), ensure_ascii=False, sort_keys=True,
