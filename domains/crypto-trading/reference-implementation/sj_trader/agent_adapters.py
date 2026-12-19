@@ -55,16 +55,30 @@ def news_pipeline_evidence(report: NewsPipelineReport, *, reliability: Decimal |
     )
     if blocked:
         return replace(evidence, reliability=Decimal(0), status="conflicted")
-    source_reports = [assessment for _, assessment in report.story_source_assessments]
-    # The pipeline path is stricter than the legacy raw-report adapter:
-    # domain diversity alone is not proof of independent ownership/editorial origin.
-    if not source_reports or not any(
-        assessment.status == "independently_corroborated"
-        and assessment.corroboration_count >= 2
-        for assessment in source_reports
-    ):
+    # Only sentiment items belonging to a lineage with verified independent
+    # corroboration may influence the news vote. A separate verified story must
+    # never "launder" unrelated or unverified headlines into the aggregate.
+    assessment_by_story = dict(report.story_source_assessments)
+    eligible_urls = set()
+    for lineage in report.story_lineages:
+        assessment = assessment_by_story.get(lineage.story_id)
+        if (assessment is not None
+                and assessment.status == "independently_corroborated"
+                and assessment.corroboration_count >= 2):
+            eligible_urls.update(lineage.urls)
+    accepted = tuple(item for item in report.analysis.accepted
+                     if item.canonical_url in eligible_urls)
+    if len(accepted) < 2:
         return replace(evidence, reliability=Decimal(0), status="unverified_sources")
-    return evidence
+    total_weight = sum((Decimal(str(item.credibility_weight)) for item in accepted), Decimal(0))
+    if total_weight <= 0:
+        return replace(evidence, reliability=Decimal(0), status="unverified_sources")
+    aggregate = sum((Decimal(str(item.sentiment_score)) * Decimal(str(item.credibility_weight))
+                     for item in accepted), Decimal(0)) / total_weight
+    filtered_report = replace(report.analysis, accepted=accepted,
+                               aggregate_sentiment=float(aggregate),
+                               status="validated_news_available")
+    return news_evidence(filtered_report, reliability=reliability)
 
 
 def ml_evidence(forecast: Forecast, *, observed_at_ms: int, reliability: Decimal | str) -> AgentEvidence:
