@@ -8,7 +8,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 choco install innosetup --yes
 & .\domains\crypto-trading\reference-implementation\scripts\build_windows_installer.ps1
 
-The installer output is written to domains/crypto-trading/packaging/windows/Output/SJTrader-Setup-0.1.0.exe.
+The installer output is written to domains/crypto-trading/packaging/windows/Output/SJTrader-Setup-0.2.0.exe.
 
 ## Authenticode signing
 
@@ -23,3 +23,12 @@ Without the certificate secrets, the artifact is explicitly unsigned. Do not dis
 ## Important status
 
 The packaging workflow does not prove that the private Nobitex API is integrated, that live trading is safe, or that performance is profitable. Live trading remains disabled.
+
+
+## Upgrade, backup and recovery
+
+The stable Inno Setup AppId supports in-place upgrades. The installer prompts before closing the running application and does not own or delete the user's Qt AppDataLocation. Use the scripts in packaging/windows to make a pre-upgrade backup and restore a SHA-256-verified copy. Close SJ Trader before file-level backup/restore; the scripts abort if the desktop process is still running.
+
+GitHub Actions now installs the generated installer, runs an in-place upgrade, verifies a user-data sentinel survives, uninstalls the application, and verifies that the user-data directory remains. This is an installer lifecycle smoke test, not a full real-database recovery test.
+
+The artifact remains unsigned unless protected signing secrets and a genuine certificate are configured. A Windows installer build and CI smoke test do not establish production trust or account API eligibility.
