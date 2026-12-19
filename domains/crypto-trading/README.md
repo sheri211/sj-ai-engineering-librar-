@@ -160,3 +160,8 @@ The research package now includes `sj_trader.prediction_ledger.PredictionLedger`
 - The engine timestamps pivots only after right-side confirmation bars close, compares HH/LH/HL/LL, detects close-confirmed BOS/CHoCH, wick-and-close liquidity sweeps, and pivot-centered price zones.
 - These are descriptive research features. They do not infer actual institutional intent or independently authorize a trade.
 - Unit coverage: `reference-implementation/tests/test_market_structure.py`.
+
+
+### Point-in-time price-action context
+
+sj_trader.price_action_context combines candlestick morphology and confirmed market structure across explicitly declared timeframes. Candle timestamps are interval starts; each feature becomes available only at start_ms + interval_ms. The engine rejects gaps and excludes unfinished higher-timeframe bars at each as-of timestamp. Walk-forward context snapshots are descriptive OHLCV-derived features only; they are not independent evidence, trade signals, or order permissions.
