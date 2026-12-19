@@ -53,6 +53,33 @@ jobs:
             [void][scriptblock]::Create($source)
             Write-Host "PowerShell syntax OK: $script"
           }
+
+          $data = Join-Path $env:RUNNER_TEMP "SJTrader-Backup-Test-Data"
+          $backups = Join-Path $env:RUNNER_TEMP "SJTrader-Backup-Test-Archives"
+          New-Item -ItemType Directory -Force -Path (Join-Path $data "nested") | Out-Null
+          "original-ledger-content" | Set-Content -LiteralPath (Join-Path $data "nested\ledger.sqlite3")
+          & "..\packaging\windows\backup-user-data.ps1" -DataDirectory $data -BackupDirectory $backups
+          if ($LASTEXITCODE -ne 0) { throw "Backup script failed." }
+          $backup = Get-ChildItem -LiteralPath $backups -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $backup) { throw "Backup directory was not created." }
+          "modified-content" | Set-Content -LiteralPath (Join-Path $data "nested\ledger.sqlite3")
+          & "..\packaging\windows\restore-user-data.ps1" -BackupPath $backup.FullName -DataDirectory $data
+          if ($LASTEXITCODE -ne 0) { throw "Restore script failed." }
+          $restored = Get-Content -LiteralPath (Join-Path $data "nested\ledger.sqlite3") -Raw
+          if ($restored.Trim() -ne "original-ledger-content") { throw "Backup/restore round trip failed." }
+
+          $manifest = @(Get-Content -LiteralPath (Join-Path $backup.FullName "manifest.json") -Raw | ConvertFrom-Json)
+          $backupFile = Join-Path $backup.FullName $manifest[0].Path
+          "tampered" | Set-Content -LiteralPath $backupFile
+          $tamperRejected = $false
+          try {
+            & "..\packaging\windows\restore-user-data.ps1" -BackupPath $backup.FullName -DataDirectory $data
+          } catch {
+            if ($_.Exception.Message -like "*Backup hash mismatch*") { $tamperRejected = $true } else { throw }
+          }
+          if (-not $tamperRejected) { throw "Tampered backup was not rejected." }
+          $stillRestored = Get-Content -LiteralPath (Join-Path $data "nested\ledger.sqlite3") -Raw
+          if ($stillRestored.Trim() -ne "original-ledger-content") { throw "Failed restore modified current data." }
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Build distributable wheel with all skill assets
