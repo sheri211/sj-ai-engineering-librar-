@@ -91,10 +91,15 @@ def reconcile_account_snapshot(snapshot, *, local_balances, local_orders, local_
                                balance_tolerance: Decimal = Decimal("0")) -> ReconciliationReport:
     """Compare a single read-only remote snapshot to independently persisted local records."""
     remote_balances = parse_remote_balances(snapshot.wallets)
-    remote_orders = parse_remote_orders(snapshot.orders)
-    remote_trades = parse_remote_trades(snapshot.recent_trades)
+    local_order_rows = tuple(local_orders)
+    local_trade_rows = tuple(local_trades)
+    # An empty independent local ledger is not evidence that the exchange has
+    # zero orders/trades. Skip those dimensions until local records are imported;
+    # callers must display the resulting zero checked-count as unverified.
+    remote_orders = parse_remote_orders(snapshot.orders) if local_order_rows else ()
+    remote_trades = parse_remote_trades(snapshot.recent_trades) if local_trade_rows else ()
     return reconcile_snapshots(
-        local_balances, remote_balances, local_orders, remote_orders,
-        local_trades=local_trades, remote_trades=remote_trades,
+        local_balances, remote_balances, local_order_rows, remote_orders,
+        local_trades=local_trade_rows, remote_trades=remote_trades,
         balance_tolerance=balance_tolerance,
     )
