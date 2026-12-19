@@ -136,6 +136,7 @@ def evaluate_liquidity_regimes(
 
         reasons: list[str] = []
         depth_change: Decimal | None = None
+        midpoint_comparable = True
         adjacent = previous is not None and captured - previous[0] <= maximum_snapshot_gap_ms
         if previous is not None and not adjacent:
             skipped_gaps += 1
@@ -152,6 +153,7 @@ def evaluate_liquidity_regimes(
                 else:
                     regime = "NORMAL"
             else:
+                midpoint_comparable = False
                 regime = "UNKNOWN"
                 reasons.append("midpoint_repricing_makes_depth_comparison_ambiguous")
         else:
@@ -165,7 +167,8 @@ def evaluate_liquidity_regimes(
             if metrics.spread_bps >= spread_baseline * spread_mult:
                 regime = "SPREAD_WIDENING"
                 reasons.append("spread_exceeds_prior_rolling_median_multiple")
-            elif depth <= depth_baseline * thin_ratio:
+            elif (midpoint_comparable and regime != "DEPTH_CONTRACTION"
+                  and depth <= depth_baseline * thin_ratio):
                 regime = "THIN_BOOK"
                 reasons.append("displayed_depth_below_prior_rolling_median_ratio")
             elif regime == "UNKNOWN":
