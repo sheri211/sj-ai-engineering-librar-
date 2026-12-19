@@ -65,6 +65,30 @@ class OrderSnapshot:
 
 
 @dataclass(frozen=True)
+class TradeSnapshot:
+    trade_id: str
+    order_id: str
+    symbol: str
+    side: str
+    quantity: Decimal
+    price: Decimal
+    fee: Decimal
+    timestamp_ms: int
+
+    def __post_init__(self):
+        if not self.trade_id or not self.order_id or self.symbol != "BTCIRT" or self.side not in {"buy", "sell"}:
+            raise ReconciliationError("invalid trade identity, symbol or side")
+        quantity, price, fee = (_money(self.quantity, "trade_quantity"),
+                                _money(self.price, "trade_price"),
+                                _money(self.fee, "trade_fee"))
+        if quantity <= 0 or price <= 0 or fee < 0 or self.timestamp_ms <= 0:
+            raise ReconciliationError("invalid trade quantity, price, fee or timestamp")
+        object.__setattr__(self, "quantity", quantity)
+        object.__setattr__(self, "price", price)
+        object.__setattr__(self, "fee", fee)
+
+
+@dataclass(frozen=True)
 class ReconciliationDifference:
     category: str
     identity: str
@@ -79,6 +103,7 @@ class ReconciliationReport:
     differences: tuple[ReconciliationDifference, ...]
     checked_balances: int
     checked_orders: int
+    checked_trades: int = 0
 
 
 def reconcile_snapshots(
@@ -87,6 +112,8 @@ def reconcile_snapshots(
     local_orders: Iterable[OrderSnapshot],
     remote_orders: Iterable[OrderSnapshot],
     *,
+    local_trades: Iterable[TradeSnapshot] = (),
+    remote_trades: Iterable[TradeSnapshot] = (),
     balance_tolerance: Decimal = Decimal("0"),
 ) -> ReconciliationReport:
     """Compare independent snapshots; never mutates balances or submits orders."""
@@ -102,6 +129,15 @@ def reconcile_snapshots(
         if item.currency in rb:
             raise ReconciliationError("duplicate remote balance currency")
         rb[item.currency] = item
+    lt, rt = {}, {}
+    for item in local_trades:
+        if item.trade_id in lt:
+            raise ReconciliationError("duplicate local trade id")
+        lt[item.trade_id] = item
+    for item in remote_trades:
+        if item.trade_id in rt:
+            raise ReconciliationError("duplicate remote trade id")
+        rt[item.trade_id] = item
     lo, ro = {}, {}
     for item in local_orders:
         if item.order_id in lo:
@@ -137,5 +173,18 @@ def reconcile_snapshots(
                 diffs.append(ReconciliationDifference(
                     "order_" + field, order_id, str(lv), str(rv), "high"))
 
+    for trade_id in sorted(set(lt) | set(rt)):
+        local, remote = lt.get(trade_id), rt.get(trade_id)
+        if local is None or remote is None:
+            diffs.append(ReconciliationDifference(
+                "trade_missing", trade_id, str(local), str(remote), "critical"))
+            continue
+        for field in ("order_id", "symbol", "side", "quantity", "price", "fee", "timestamp_ms"):
+            lv, rv = getattr(local, field), getattr(remote, field)
+            if lv != rv:
+                severity = "critical" if field in {"order_id", "quantity", "fee"} else "high"
+                diffs.append(ReconciliationDifference(
+                    "trade_" + field, trade_id, str(lv), str(rv), severity))
+
     return ReconciliationReport(not diffs, tuple(diffs), len(set(lb) | set(rb)),
-                                len(set(lo) | set(ro)))
+                                len(set(lo) | set(ro)), len(set(lt) | set(rt)))
