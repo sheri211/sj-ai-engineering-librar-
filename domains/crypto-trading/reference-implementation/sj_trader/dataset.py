@@ -69,8 +69,6 @@ def build_dataset_manifest(
             raise DatasetError(f"{name} must be a positive integer")
     if interval_ms <= 0 or requested_end_ms <= requested_start_ms:
         raise DatasetError("invalid interval or requested time range")
-    if requested_start_ms % interval_ms or requested_end_ms % interval_ms:
-        raise DatasetError("requested boundaries must align to candle interval")
     if isinstance(collection_batch_count, bool) or not isinstance(collection_batch_count, int) or collection_batch_count < 0:
         raise DatasetError("collection_batch_count must be a non-negative integer")
 
