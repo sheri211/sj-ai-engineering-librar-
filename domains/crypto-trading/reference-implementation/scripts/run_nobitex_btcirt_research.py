@@ -118,18 +118,20 @@ def main() -> int:
         latency_values = sorted(set(int(value.strip()) for value in args.latency_grid_ms.split(",")))
         if not latency_values or any(value < 0 for value in latency_values) or len(latency_values) > 20:
             parser.error("--latency-grid-ms must contain 1..20 unique non-negative integers")
-        latency_intents = tuple(
-            DelayedOrderIntent(fill.decision_time_ms, fill.side.value, fill.quantity)
-            for evaluation in ranking.evaluations
-            for fold in evaluation.walk_forward.folds
-            for fill in fold.result.fills
-        )
-        latency_report = evaluate_latency_scenarios(
-            store, symbol="BTCIRT", intents=latency_intents,
-            scenarios=tuple(LatencyScenario(f"stress_{value}ms", 0, value, 0) for value in latency_values),
-            maximum_capture_age_ms=args.orderbook_max_capture_age_ms,
-            maximum_exchange_age_ms=args.orderbook_max_exchange_age_ms,
-        )
+        latency_reports = []
+        for evaluation in ranking.evaluations:
+            latency_intents = tuple(
+                DelayedOrderIntent(fill.decision_time_ms, fill.side.value, fill.quantity)
+                for fold in evaluation.walk_forward.folds
+                for fill in fold.result.fills
+            )
+            latency_report = evaluate_latency_scenarios(
+                store, symbol="BTCIRT", intents=latency_intents,
+                scenarios=tuple(LatencyScenario(f"stress_{value}ms", 0, value, 0) for value in latency_values),
+                maximum_capture_age_ms=args.orderbook_max_capture_age_ms,
+                maximum_exchange_age_ms=args.orderbook_max_exchange_age_ms,
+            )
+            latency_reports.append((evaluation.name, latency_report))
 
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -171,27 +173,30 @@ def main() -> int:
         "live_trading_enabled": False,
         "strategies": records,
         "latency_stress_diagnostics": {
-            "intent_count": latency_report.intent_count,
-            "hypothetical_only": latency_report.hypothetical_only,
-            "actual_fills_verified": latency_report.actual_fills_verified,
-            "execution_acceptance_verified": latency_report.execution_acceptance_verified,
+            "hypothetical_only": True,
+            "actual_fills_verified": False,
+            "execution_acceptance_verified": False,
             "latency_values_are_measured": False,
-            "interpretation": "Signal-to-arrival stress replay against locally captured visible depth. These assumed delays do not modify backtest PnL and do not prove order acceptance or actual fills.",
-            "scenarios": [{
-                "name": item.scenario.name,
-                "processing_ms": item.scenario.processing_ms,
-                "network_ms_assumption": item.scenario.network_ms,
-                "exchange_arrival_ms_assumption": item.scenario.exchange_arrival_ms,
-                "requested": item.replay.requested_count,
-                "fully_filled_depth_estimates": item.replay.fully_filled_count,
-                "partial_depth_estimates": item.replay.partial_count,
-                "missing": item.replay.missing_count,
-                "stale": item.replay.stale_count,
-                "invalid": item.replay.invalid_count,
-                "full_fill_coverage": str(item.replay.full_fill_coverage),
-                "median_shortfall_bps": None if item.replay.median_shortfall_bps is None else str(item.replay.median_shortfall_bps),
-                "p95_shortfall_bps": None if item.replay.p95_shortfall_bps is None else str(item.replay.p95_shortfall_bps),
-            } for item in latency_report.scenarios],
+            "interpretation": "Per-strategy signal-to-arrival stress replay against locally captured visible depth. Assumed delays do not modify backtest PnL and do not prove order acceptance or actual fills.",
+            "strategies": [{
+                "strategy": strategy_name,
+                "intent_count": report.intent_count,
+                "scenarios": [{
+                    "name": item.scenario.name,
+                    "processing_ms": item.scenario.processing_ms,
+                    "network_ms_assumption": item.scenario.network_ms,
+                    "exchange_arrival_ms_assumption": item.scenario.exchange_arrival_ms,
+                    "requested": item.replay.requested_count,
+                    "fully_filled_depth_estimates": item.replay.fully_filled_count,
+                    "partial_depth_estimates": item.replay.partial_count,
+                    "missing": item.replay.missing_count,
+                    "stale": item.replay.stale_count,
+                    "invalid": item.replay.invalid_count,
+                    "full_fill_coverage": str(item.replay.full_fill_coverage),
+                    "median_shortfall_bps": None if item.replay.median_shortfall_bps is None else str(item.replay.median_shortfall_bps),
+                    "p95_shortfall_bps": None if item.replay.p95_shortfall_bps is None else str(item.replay.p95_shortfall_bps),
+                } for item in report.scenarios],
+            } for strategy_name, report in latency_reports],
         },
         "orderbook_diagnostics": {
             "symbol": orderbook_diagnostics.symbol,
