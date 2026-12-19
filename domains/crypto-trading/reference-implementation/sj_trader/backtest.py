@@ -24,9 +24,10 @@ class BacktestConfig:
     interval_ms: int
     fee_bps: Decimal = Decimal("10")
     slippage_bps: Decimal = Decimal("5")
+    spread_bps: Decimal = Decimal("0")
 
     def __post_init__(self):
-        for name in ("initial_quote_balance", "fee_bps", "slippage_bps"):
+        for name in ("initial_quote_balance", "fee_bps", "slippage_bps", "spread_bps"):
             value = getattr(self, name)
             if isinstance(value, (float, bool)):
                 raise BacktestError(f"{name} must use Decimal or string values")
@@ -43,6 +44,8 @@ class BacktestConfig:
             raise BacktestError("fee_bps must be between 0 and 10000")
         if self.slippage_bps < 0 or self.slippage_bps >= 10000:
             raise BacktestError("slippage_bps must be in [0, 10000)")
+        if self.spread_bps < 0 or self.spread_bps >= 20000:
+            raise BacktestError("spread_bps must be in [0, 20000)")
         if isinstance(self.interval_ms, bool) or not isinstance(self.interval_ms, int) or self.interval_ms <= 0:
             raise BacktestError("interval_ms must be a positive integer")
 
@@ -152,6 +155,7 @@ def run_backtest(
     base = Decimal(0)
     fee_rate = config.fee_bps / Decimal(10000)
     slip_rate = config.slippage_bps / Decimal(10000)
+    half_spread_rate = config.spread_bps / Decimal(20000)
     fills = []
     curve = []
     peak = config.initial_quote_balance
@@ -160,7 +164,8 @@ def run_backtest(
     for candle in candles:
         signal = scheduled.get(candle.timestamp_ms)
         if signal is not None:
-            direction = Decimal(1) + slip_rate if signal.side is SignalSide.BUY else Decimal(1) - slip_rate
+            adverse_cost = slip_rate + half_spread_rate
+            direction = Decimal(1) + adverse_cost if signal.side is SignalSide.BUY else Decimal(1) - adverse_cost
             execution_price = candle.open * direction
             notional = signal.quantity * execution_price
             fee = notional * fee_rate
