@@ -36,3 +36,32 @@ For each strategy, the report finds the first tested grid point in ascending eff
 The research CLI also accepts `--latency-grid-ms` (default 0, 250, 500, 1000, 2000). It replays each strategy's OOS signal intents against the locally captured book at signal time plus each assumed delay. Reports are kept per strategy and include visible-depth full-fill coverage, partial/missing/stale/invalid counts, median shortfall and p95 shortfall.
 
 These are hypothetical signal-to-arrival stress assumptions, not empirically measured one-way network or exchange latency. Client HTTP request round-trip samples are reported separately by the execution-quality tools. The latency stress output does not modify strategy PnL because current historical book snapshots do not establish order acceptance, queue position or actual fills. A measured latency distribution and independently verified execution events are still required before latency can be incorporated into an economic fill model.
+
+
+## OOS Monte Carlo equity stress
+
+The research CLI now runs a moving-block bootstrap separately on each chronological out-of-sample Walk-Forward fold equity curve. It is inspired by the statistical stress-testing workflows of Jesse, but implemented independently in SJ Trader.
+
+Defaults:
+- `--monte-carlo-iterations 1000`
+- `--monte-carlo-block-size 24` bars
+
+Example (Windows PowerShell, from the reference-implementation directory):
+
+```powershell
+python scripts/run_nobitex_btcirt_research.py --database data/nobitex_market.sqlite3 --from-ms <START_MS> --to-ms <END_MS> --monte-carlo-iterations 2000 --monte-carlo-block-size 24
+```
+
+The JSON report adds `oos_monte_carlo_stress`, with per-strategy, per-fold:
+- terminal-return 5th / 50th / 95th percentiles;
+- probability of ending at or below initial equity;
+- median and 95th-percentile maximum drawdown;
+- seed, block size, observation count and method metadata.
+
+Each fold is kept separate; the tool does not concatenate independent fold equity curves or invent a continuous account history. Use the stress results alongside the original fold metrics, not instead of them.
+
+Limitations:
+- Block bootstrap preserves some local serial dependence but assumes the sampled blocks represent the process being studied.
+- It does not model regime changes, exchange outages, changing market impact or strategy-selection bias.
+- It is a historical path stress diagnostic, not a probability forecast, strategy promotion gate, or proof of future profitability.
+- Only chronological OOS fold results are included by the research runner. In-sample optimization curves must not be presented as OOS evidence.
