@@ -263,6 +263,31 @@ class LocalAccountLedger:
             ORDER BY t.timestamp_ms""").fetchall()
         return tuple(trade_id for trade_id, fee in rows if Decimal(fee) > 0)
 
+    def fee_aware_fill(self, trade_id: str):
+        """Build a fee-aware fill only from a persisted local trade and sourced fee asset."""
+        from .fill_accounting import FeeAwareFill
+        row = self.db.execute("""SELECT t.trade_id,t.order_id,t.side,t.quantity,t.price,
+            t.fee,t.timestamp_ms,f.fee_currency,f.source_ref
+            FROM local_trades t LEFT JOIN trade_fee_assets f ON f.trade_id=t.trade_id
+            WHERE t.trade_id=?""", (trade_id,)).fetchone()
+        if row is None:
+            raise LocalLedgerError("local trade does not exist")
+        if Decimal(row[5]) > 0 and (not row[7] or not row[8]):
+            raise LocalLedgerError("nonzero trade fee has no independently sourced fee currency")
+        if not row[7]:
+            raise LocalLedgerError("fee currency must be explicitly recorded before asset reconciliation")
+        try:
+            return FeeAwareFill(row[0], row[1], row[2], Decimal(row[3]),
+                Decimal(row[4]), Decimal(row[5]), row[7], row[6], row[8])
+        except Exception as exc:
+            raise LocalLedgerError("local trade cannot be converted to fee-aware fill: " + str(exc)) from exc
+
+    def verify_recorded_trade_asset_movements(self, trade_id: str, *,
+                                               tolerance=Decimal("0")):
+        """Verify statement journal movements against the persisted local fill."""
+        fill = self.fee_aware_fill(trade_id)
+        return self.verify_fill_asset_movements(fill, tolerance=tolerance)
+
     def verify_fill_asset_movements(self, fill, *, tolerance=Decimal("0")):
         """Compare a typed fill with independently imported journal movements.
 
