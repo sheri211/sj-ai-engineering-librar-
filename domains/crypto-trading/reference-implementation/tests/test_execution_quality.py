@@ -34,7 +34,7 @@ class ExecutionQualityTests(unittest.TestCase):
         profile = measure_request_latency(self.store, symbol="BTCIRT",
             start_ms=1000, end_ms=1200, minimum_samples=30)
         self.assertFalse(profile.calibration_sufficient)
-        self.assertIsNone(profile.p99_ms)
+        self.assertEqual(profile.p99_ms, 8)
     def test_spread_profile_uses_best_visible_bid_ask(self):
         self.save(1100, 10, bid="99", ask="101")
         profile = measure_top_of_book_spread(self.store, symbol="BTCIRT",
