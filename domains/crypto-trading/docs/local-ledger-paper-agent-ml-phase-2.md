@@ -75,6 +75,20 @@ The API's hourly candle boundaries can follow the exchange's local timezone (UTC
 
 A completed network fetch is not equivalent to a completed ML validation. A report is accepted only when the workflow produces the JSON artifact and the metrics have been reviewed. The workflow never promotes a model or enables live trading. Exchange history completeness remains independently uncertified, so `promotion_eligible` stays false.
 
+### Measured 2026-12-19 result
+
+The reproducible run completed successfully (workflow run 50451004251):
+- 8,760 hourly candles received; 8,759 closed slots; observed coverage 100% across the aligned requested slots.
+- 2,500 sequential OOS predictions across five 500-sample folds.
+- Accuracy 45.24%; Balanced Accuracy 36.21%.
+- Always-flat accuracy baseline 16.12%; stronger majority-class baseline 43.48%.
+- Only 2 of 5 folds beat their own majority-class baseline. The fold-robustness gate therefore sets `research_eligible=false`.
+- Brier score 0.6218; Log Loss 1.0219.
+- Dataset SHA-256: `ccaeac56f23047c5667efd1f85b6e6d83548bb190851d0849fdb7fee7f8477d2`.
+
+This model does not meet the previously discussed 70% accuracy ambition. Its aggregate accuracy is only 1.76 percentage points above the majority-class baseline, and it loses to that baseline in three of five folds. These are three-class directional labels over a three-candle horizon, not realized trading returns. No fee/slippage-aware strategy PnL, drawdown or capital growth has been established. Do not use this model as a trading signal or promote it.
+
+
 ## 5. Safety invariants
 
 - No live order placement, cancellation, withdrawal or transfer route was added.
