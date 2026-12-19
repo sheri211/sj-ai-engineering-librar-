@@ -427,8 +427,12 @@ class Workbench(QMainWindow):
 
     def market_loaded(self, feed_result, book):
         self.last_book = book
-        self.prices.extend(t.price for t in feed_result.trades)
-        self.prices = self.prices[-500:]
+        # A repeated raw response is idempotent in SQLite; it must also be
+        # idempotent in the chart. The public trade payload has no stable trade
+        # ID, so do not guess at cross-response deduplication.
+        if feed_result.ingestion.inserted:
+            self.prices.extend(t.price for t in feed_result.trades)
+            self.prices = self.prices[-500:]
         self.chart.set_values(self.prices)
         self.last_price.setText("Last: " + format(book.last_trade_price, ",f"))
         self.best_bid.setText("Bid: " + format(book.best_bid, ",f"))
