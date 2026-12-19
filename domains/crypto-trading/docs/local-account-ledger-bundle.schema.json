@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SJ Trader independent local account ledger bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source",
+    "exported_at_ms",
+    "opening_balances",
+    "movements",
+    "orders",
+    "trades"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Provenance of the independent local export; not a remote snapshot copied from Nobitex."
+    },
+    "exported_at_ms": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "opening_balances": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currency",
+          "available",
+          "locked"
+        ],
+        "properties": {
+          "currency": {
+            "enum": [
+              "btc",
+              "rls"
+            ]
+          },
+          "available": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+          },
+          "locked": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+          }
+        }
+      }
+    },
+    "movements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "transaction_id",
+          "currency",
+          "bucket",
+          "delta",
+          "kind",
+          "source_ref",
+          "created_at_ms"
+        ],
+        "properties": {
+          "transaction_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "currency": {
+            "enum": [
+              "btc",
+              "rls"
+            ]
+          },
+          "bucket": {
+            "enum": [
+              "available",
+              "locked"
+            ]
+          },
+          "delta": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "orders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order_id",
+          "client_order_id",
+          "symbol",
+          "side",
+          "status",
+          "amount",
+          "filled",
+          "fee"
+        ],
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "client_order_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "symbol": {
+            "const": "BTCIRT"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ]
+          },
+          "status": {
+            "enum": [
+              "New",
+              "Active",
+              "Inactive",
+              "Done",
+              "Canceled",
+              "PartiallyDone",
+              "Rejected"
+            ]
+          },
+          "amount": {
+            "type": "string"
+          },
+          "filled": {
+            "type": "string"
+          },
+          "fee": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "trades": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "trade_id",
+          "order_id",
+          "symbol",
+          "side",
+          "quantity",
+          "price",
+          "fee",
+          "timestamp_ms"
+        ],
+        "properties": {
+          "trade_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "order_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "symbol": {
+            "const": "BTCIRT"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ]
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string"
+          },
+          "fee": {
+            "type": "string"
+          },
+          "timestamp_ms": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  }
+}
