@@ -1,0 +1,164 @@
+"""Bounded RSS/Atom ingestion with source allowlists and persistent deduplication.
+
+Feed URLs and trust weights are explicit configuration. The collector does not
+treat syndication as independent confirmation and never creates trade signals.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import sqlite3
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+
+from .news_agent import NewsItem
+
+
+class NewsIngestionError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class NewsFeed:
+    source_id: str
+    url: str
+    enabled: bool = True
+
+
+@dataclass(frozen=True)
+class NewsIngestionReport:
+    items: tuple[NewsItem, ...]
+    fetched_feeds: int
+    rejected_feeds: tuple[tuple[str, str], ...]
+    duplicates: int
+
+
+def _canonical_url(value: str) -> str:
+    parsed = urlparse(value.strip())
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise NewsIngestionError("article URL must be HTTPS without credentials")
+    query = [(k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True)
+             if not k.lower().startswith("utm_") and k.lower() not in {"fbclid", "gclid"}]
+    return urlunparse(("https", parsed.hostname.lower(), parsed.path or "/",
+                       "", urlencode(sorted(query)), ""))
+
+
+def _published(value: str) -> str:
+    value = (value or "").strip()
+    if not value:
+        raise NewsIngestionError("publication timestamp is absent")
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        try:
+            dt = parsedate_to_datetime(value)
+        except (TypeError, ValueError, OverflowError):
+            raise NewsIngestionError("publication timestamp is not parseable") from None
+    if dt.tzinfo is None:
+        raise NewsIngestionError("publication timestamp has no timezone")
+    return dt.astimezone(timezone.utc).isoformat()
+
+
+def _text(element, names):
+    for name in names:
+        found = element.find(name)
+        if found is not None and found.text:
+            return found.text.strip()
+    return ""
+
+
+class PersistentNewsCollector:
+    def __init__(self, database: str | Path, feeds: tuple[NewsFeed, ...], *,
+                 max_feed_bytes: int = 2_000_000, timeout_seconds: int = 8,
+                 max_items_per_feed: int = 100, fetcher=None):
+        if not feeds or not 1 <= max_feed_bytes <= 10_000_000:
+            raise ValueError("valid feeds and bounded response size are required")
+        self.feeds = tuple(feeds)
+        self.max_feed_bytes = max_feed_bytes
+        self.timeout_seconds = timeout_seconds
+        self.max_items_per_feed = max_items_per_feed
+        self.fetcher = fetcher or self._fetch
+        self.db = sqlite3.connect(str(database), timeout=15)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS news_seen(
+            content_hash TEXT PRIMARY KEY, canonical_url TEXT NOT NULL,
+            source_id TEXT NOT NULL, published_at TEXT NOT NULL,
+            first_seen_ms INTEGER NOT NULL)""")
+        self.db.execute("CREATE INDEX IF NOT EXISTS idx_news_url ON news_seen(canonical_url)")
+
+    def close(self):
+        self.db.close()
+
+    def _fetch(self, url: str) -> tuple[bytes, str]:
+        request = urllib.request.Request(url, headers={"User-Agent": "SJ-Trader-NewsResearch/1.0",
+                                                       "Accept": "application/rss+xml, application/atom+xml, application/xml"})
+        with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
+            final = response.geturl()
+            if urlparse(final).hostname != urlparse(url).hostname or urlparse(final).scheme != "https":
+                raise NewsIngestionError("feed redirected outside its configured publisher host")
+            data = response.read(self.max_feed_bytes + 1)
+            if len(data) > self.max_feed_bytes:
+                raise NewsIngestionError("feed exceeds configured size limit")
+            return data, final
+
+    def collect(self, *, now_ms: int | None = None) -> NewsIngestionReport:
+        now_ms = int(time.time() * 1000) if now_ms is None else now_ms
+        accepted, rejected, duplicates, fetched = [], [], 0, 0
+        for feed in self.feeds:
+            if not feed.enabled:
+                continue
+            try:
+                parsed = urlparse(feed.url)
+                if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+                    raise NewsIngestionError("feed URL must be HTTPS without credentials")
+                if not feed.source_id or len(feed.source_id) > 100:
+                    raise NewsIngestionError("invalid source identifier")
+                body, final_url = self.fetcher(feed.url)
+                if urlparse(final_url).hostname != parsed.hostname:
+                    raise NewsIngestionError("feed host changed after redirect")
+                root = ET.fromstring(body)
+                entries = root.findall("./channel/item")
+                if not entries:
+                    entries = root.findall("{http://www.w3.org/2005/Atom}entry")
+                feed_items = 0
+                for entry in entries[:self.max_items_per_feed]:
+                    title = _text(entry, ("title", "{http://www.w3.org/2005/Atom}title"))
+                    link = _text(entry, ("link",))
+                    if not link:
+                        atom_link = entry.find("{http://www.w3.org/2005/Atom}link")
+                        if atom_link is not None:
+                            link = atom_link.attrib.get("href", "")
+                    description = _text(entry, ("description", "summary",
+                        "{http://www.w3.org/2005/Atom}summary", "{http://www.w3.org/2005/Atom}content"))
+                    pub = _text(entry, ("pubDate", "published", "updated",
+                        "{http://www.w3.org/2005/Atom}published", "{http://www.w3.org/2005/Atom}updated",
+                        "{http://purl.org/dc/elements/1.1/}date"))
+                    canonical = _canonical_url(link)
+                    published = _published(pub)
+                    if not title or len(title) > 500 or len(description) > 50000:
+                        raise NewsIngestionError("feed item has invalid title or summary length")
+                    digest = hashlib.sha256((re.sub(r"\s+", " ", title).strip().casefold()
+                        + "\n" + re.sub(r"\s+", " ", description).strip().casefold()).encode()).hexdigest()
+                    exists = self.db.execute("SELECT 1 FROM news_seen WHERE content_hash=? OR canonical_url=?",
+                                              (digest, canonical)).fetchone()
+                    if exists:
+                        duplicates += 1
+                        continue
+                    self.db.execute("INSERT INTO news_seen VALUES(?,?,?,?,?)",
+                                    (digest, canonical, feed.source_id, published, now_ms))
+                    accepted.append(NewsItem(canonical, title, published,
+                        datetime.fromtimestamp(now_ms / 1000, timezone.utc).isoformat(),
+                        feed.source_id, description))
+                    feed_items += 1
+                self.db.commit()
+                fetched += 1
+            except Exception as exc:
+                self.db.rollback()
+                rejected.append((feed.source_id, str(exc)))
+        return NewsIngestionReport(tuple(accepted), fetched, tuple(rejected), duplicates)
