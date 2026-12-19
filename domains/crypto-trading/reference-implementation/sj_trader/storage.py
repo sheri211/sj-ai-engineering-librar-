@@ -320,6 +320,18 @@ class NobitexMarketStore:
                ORDER BY s.exchange_update_ms,s.captured_at_ms""",
             (symbol,start_ms,end_ms)).fetchall())
 
+    def orderbook_snapshot(self, snapshot_id: int):
+        """Return one snapshot's metadata and ordered levels, or None if absent."""
+        if isinstance(snapshot_id,bool) or not isinstance(snapshot_id,int) or snapshot_id < 1:
+            raise StoreError("snapshot_id must be a positive integer")
+        row=self._conn.execute(
+            """SELECT s.*,b.payload_sha256,b.raw_payload
+               FROM orderbook_snapshots s JOIN raw_batches b ON b.id=s.raw_batch_id
+               WHERE s.id=?""",(snapshot_id,)).fetchone()
+        if row is None:
+            return None
+        return {"metadata":row,"levels":self.orderbook_snapshot_levels(snapshot_id)}
+
     def orderbook_snapshot_levels(self, snapshot_id: int):
         if isinstance(snapshot_id,bool) or not isinstance(snapshot_id,int) or snapshot_id < 1:
             raise StoreError("snapshot_id must be a positive integer")
