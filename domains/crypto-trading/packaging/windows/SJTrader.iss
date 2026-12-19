@@ -1,5 +1,5 @@
 #define AppName "SJ Trader"
-#define AppVersion "0.1.0"
+#define AppVersion "0.2.0"
 #define AppPublisher "SJ"
 #define AppExeName "SJTrader.exe"
 
@@ -17,6 +17,9 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=lowest
+CloseApplications=force
+RestartApplications=no
+Uninstallable=yes
 UninstallDisplayIcon={app}\{#AppExeName}
 
 [Files]
