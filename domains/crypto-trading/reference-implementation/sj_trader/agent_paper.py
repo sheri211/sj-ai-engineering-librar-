@@ -29,13 +29,20 @@ class AgentPaperBridge:
             raise ValueError("quantity must be finite and positive")
 
     def evaluate(self, evidence: list[AgentEvidence], book: OrderBook, *,
-                 now_ms: int, execute: bool = False) -> AgentPaperResult:
+                 now_ms: int, execute: bool = False,
+                 market_state_report: MarketStateReport | None = None) -> AgentPaperResult:
         if not isinstance(book, OrderBook) or book.symbol != "BTCIRT":
             raise ValueError("only a BTCIRT order book is accepted")
         if now_ms <= 0 or book.last_update_ms > now_ms:
             raise ValueError("invalid evaluation timestamp or future order book")
         decision = self.council.evaluate(evidence, now_ms=now_ms)
         fill = None
+        if execute:
+            gate_reason = self._market_state_gate_reason(market_state_report, now_ms)
+            if gate_reason is not None:
+                decision = replace(
+                    decision, action="ABSTAIN", confidence=Decimal(0),
+                    reasons=tuple(decision.reasons) + (gate_reason,))
         if execute and decision.action in {"BULLISH_BIAS", "BEARISH_BIAS"}:
             side = "buy" if decision.action == "BULLISH_BIAS" else "sell"
             fill = self.paper.market_order(side, self.quantity, book, now_ms=now_ms)
@@ -53,21 +60,9 @@ class AgentPaperBridge:
              else unverified_news_evidence(news_report, reliability=reliability)),
             ml_evidence(forecast, observed_at_ms=now_ms, reliability=reliability),
         ]
-        result = self.evaluate(evidence, book, now_ms=now_ms, execute=False)
-        gate_reason = self._market_state_gate_reason(market_state_report, now_ms)
-        if gate_reason is not None:
-            decision = replace(
-                result.council,
-                action="ABSTAIN",
-                confidence=Decimal(0),
-                reasons=tuple(result.council.reasons) + (gate_reason,),
-            )
-            return AgentPaperResult(decision, None, False)
-        if execute and result.council.action in {"BULLISH_BIAS", "BEARISH_BIAS"}:
-            side = "buy" if result.council.action == "BULLISH_BIAS" else "sell"
-            fill = self.paper.market_order(side, self.quantity, book, now_ms=now_ms)
-            return AgentPaperResult(result.council, fill, fill is not None)
-        return result
+        return self.evaluate(
+            evidence, book, now_ms=now_ms, execute=execute,
+            market_state_report=market_state_report)
 
     def _market_state_gate_reason(self, report: MarketStateReport | None,
                                   now_ms: int) -> str | None:
