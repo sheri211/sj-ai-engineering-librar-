@@ -155,3 +155,10 @@ Limitations:
 - No profitability claim.
 - No signed production installer claim.
 - Real-account verification, forward order-book collection, real local-ledger reconciliation, and release signing/acceptance remain operator/external validation gates.
+
+
+## CI verification snapshot
+
+- Reference test workflow run 50528048234: all five jobs passed, including Persian desktop UI smoke and 391 Python tests across Windows and Ubuntu.
+- Windows PowerShell/backup workflow run 50527631244: PowerShell syntax check and backup/restore round-trip with tampered-backup rejection passed; the same run's Windows/Ubuntu unit jobs passed.
+- Real BTCIRT economic workflow run 50527969773 is still running at the time of this report. The preceding run failed at the manifest boundary check because its range was aligned to UTC :00 instead of Nobitex's observed :30 candle phase; the workflow and research CLI were corrected and rerun. No result from the rerun is claimed yet.
