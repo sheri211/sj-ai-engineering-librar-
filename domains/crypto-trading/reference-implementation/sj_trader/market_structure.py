@@ -90,6 +90,7 @@ class MarketStructureReport:
     bias: StructureBias
     left_bars: int
     right_bars: int
+    interval_ms: int
     zone_buffer_bps: Decimal
     as_of_time_ms: int
 
@@ -99,7 +100,7 @@ class MarketStructureReport:
 
 
 def _validate(candles: Sequence[Candle], left_bars: int, right_bars: int,
-              zone_buffer_bps: Decimal) -> None:
+              interval_ms: int, zone_buffer_bps: Decimal) -> None:
     if not candles:
         raise MarketStructureError("candles must not be empty")
     if any(not isinstance(c, Candle) for c in candles):
@@ -109,6 +110,10 @@ def _validate(candles: Sequence[Candle], left_bars: int, right_bars: int,
     for name, value in (("left_bars", left_bars), ("right_bars", right_bars)):
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise MarketStructureError(f"{name} must be a positive integer")
+    if isinstance(interval_ms, bool) or not isinstance(interval_ms, int) or interval_ms <= 0:
+        raise MarketStructureError("interval_ms must be a positive integer")
+    if any(b.timestamp_ms - a.timestamp_ms != interval_ms for a, b in zip(candles, candles[1:])):
+        raise MarketStructureError("candles must be contiguous at the declared interval")
     if not isinstance(zone_buffer_bps, Decimal) or not zone_buffer_bps.is_finite():
         raise MarketStructureError("zone_buffer_bps must be a finite Decimal")
     if zone_buffer_bps < 0 or zone_buffer_bps > D(10000):
@@ -120,6 +125,7 @@ def analyze_market_structure(
     *,
     left_bars: int = 2,
     right_bars: int = 2,
+    interval_ms: int,
     zone_buffer_bps: Decimal = D("10"),
 ) -> MarketStructureReport:
     """Analyze confirmed pivots and causal structure events.
@@ -128,7 +134,7 @@ def analyze_market_structure(
     candle close through the most recently confirmed opposing swing level.
     Sweeps are wick excursions through a confirmed level that close back inside.
     """
-    _validate(candles, left_bars, right_bars, zone_buffer_bps)
+    _validate(candles, left_bars, right_bars, interval_ms, zone_buffer_bps)
     swings: list[SwingPoint] = []
     events: list[StructureEvent] = []
     zones: list[PriceZone] = []
@@ -141,6 +147,7 @@ def analyze_market_structure(
     broken_lows: set[int] = set()
 
     for confirmation_index, candle in enumerate(candles):
+        bar_close_time_ms = candle.timestamp_ms + interval_ms
         # Preserve levels that were confirmed before this candle. A candle may
         # confirm a newer pivot and break an older swing at the same close.
         reference_high = last_high
@@ -160,18 +167,18 @@ def analyze_market_structure(
             if is_high:
                 point = SwingPoint(
                     SwingKind.HIGH, pivot.high, origin_index, confirmation_index,
-                    pivot.timestamp_ms, candle.timestamp_ms,
+                    pivot.timestamp_ms, bar_close_time_ms,
                 )
                 swings.append(point)
                 event_type = StructureEventType.SWING_HIGH
                 if previous_high is not None:
                     if point.price > previous_high.price:
                         event_type = StructureEventType.HIGHER_HIGH
-                        events.append(StructureEvent(event_type, candle.timestamp_ms,
+                        events.append(StructureEvent(event_type, bar_close_time_ms,
                                                      confirmation_index, point.price, candle.close))
                     elif point.price < previous_high.price:
                         event_type = StructureEventType.LOWER_HIGH
-                        events.append(StructureEvent(event_type, candle.timestamp_ms,
+                        events.append(StructureEvent(event_type, bar_close_time_ms,
                                                      confirmation_index, point.price, candle.close))
                 events.append(StructureEvent(StructureEventType.SWING_HIGH,
                                              candle.timestamp_ms, confirmation_index,
@@ -212,7 +219,7 @@ def analyze_market_structure(
                 kind = (StructureEventType.CHOCH_BULLISH
                         if bias == StructureBias.BEARISH
                         else StructureEventType.BOS_BULLISH)
-                events.append(StructureEvent(kind, candle.timestamp_ms, confirmation_index,
+                events.append(StructureEvent(kind, bar_close_time_ms, confirmation_index,
                                              reference_high.price, candle.close))
                 bias = StructureBias.BULLISH
                 broken_highs.add(reference_high.origin_index)
@@ -226,7 +233,7 @@ def analyze_market_structure(
                 kind = (StructureEventType.CHOCH_BEARISH
                         if bias == StructureBias.BULLISH
                         else StructureEventType.BOS_BEARISH)
-                events.append(StructureEvent(kind, candle.timestamp_ms, confirmation_index,
+                events.append(StructureEvent(kind, bar_close_time_ms, confirmation_index,
                                              reference_low.price, candle.close))
                 bias = StructureBias.BEARISH
                 broken_lows.add(reference_low.origin_index)
@@ -237,5 +244,6 @@ def analyze_market_structure(
 
     return MarketStructureReport(
         tuple(swings), tuple(events), tuple(zones), bias,
-        left_bars, right_bars, zone_buffer_bps, candles[-1].timestamp_ms,
+        left_bars, right_bars, interval_ms, zone_buffer_bps,
+        candles[-1].timestamp_ms + interval_ms,
     )

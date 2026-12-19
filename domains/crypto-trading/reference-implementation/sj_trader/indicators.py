@@ -32,6 +32,10 @@ def _series(values: Iterable[str | int | Decimal]) -> tuple[Decimal, ...]:
 
 @dataclass(frozen=True)
 class Candle:
+    """OHLCV bar; timestamp_ms is the inclusive interval start in Unix ms.
+
+    Callers that need a close/availability time must add the known bar interval.
+    """
     timestamp_ms: int
     open: Decimal
     high: Decimal

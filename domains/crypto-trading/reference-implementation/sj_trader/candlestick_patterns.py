@@ -38,13 +38,15 @@ class PatternMatch:
     confirmed_by_close: bool = True
 
 
-def _validate(candles: Sequence[Candle]) -> None:
+def _validate(candles: Sequence[Candle], interval_ms: int) -> None:
     if not candles:
         raise CandlestickPatternError("candles must not be empty")
     if any(not isinstance(c, Candle) for c in candles):
         raise CandlestickPatternError("all values must be Candle instances")
-    if any(b.timestamp_ms <= a.timestamp_ms for a, b in zip(candles, candles[1:])):
-        raise CandlestickPatternError("candle timestamps must be strictly increasing")
+    if isinstance(interval_ms, bool) or not isinstance(interval_ms, int) or interval_ms <= 0:
+        raise CandlestickPatternError("interval_ms must be a positive integer")
+    if any(b.timestamp_ms - a.timestamp_ms != interval_ms for a, b in zip(candles, candles[1:])):
+        raise CandlestickPatternError("candles must be contiguous at the declared interval")
 
 
 def _shape(c: Candle) -> tuple[Decimal, Decimal, Decimal, Decimal]:
@@ -58,7 +60,7 @@ def _shape(c: Candle) -> tuple[Decimal, Decimal, Decimal, Decimal]:
     return body / span, upper / span, lower / span, span
 
 
-def detect_candlestick_patterns(candles: Sequence[Candle]) -> tuple[PatternMatch, ...]:
+def detect_candlestick_patterns(candles: Sequence[Candle], *, interval_ms: int) -> tuple[PatternMatch, ...]:
     """Return morphology matches on completed candles; never emit orders/signals.
 
     Implemented patterns: doji, neutral long-lower/upper-shadow small-body
@@ -66,7 +68,7 @@ def detect_candlestick_patterns(candles: Sequence[Candle]) -> tuple[PatternMatch
     bullish/bearish_marubozu. Contextual reversal labels are intentionally not
     inferred without an explicit trend/structure classifier.
     """
-    _validate(candles)
+    _validate(candles, interval_ms)
     found: list[PatternMatch] = []
 
     for i, candle in enumerate(candles):
@@ -82,7 +84,7 @@ def detect_candlestick_patterns(candles: Sequence[Candle]) -> tuple[PatternMatch
                 bias=bias,
                 start_index=start,
                 end_index=i,
-                timestamp_ms=candle.timestamp_ms,
+                timestamp_ms=candle.timestamp_ms + interval_ms,
                 body_fraction=body_f,
                 upper_shadow_fraction=upper_f,
                 lower_shadow_fraction=lower_f,

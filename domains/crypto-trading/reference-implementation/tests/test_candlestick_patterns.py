@@ -13,10 +13,10 @@ def c(t, o, h, l, close, v=10):
 
 class CandlestickPatternTests(unittest.TestCase):
     def names(self, candles):
-        return {(m.pattern, m.bias) for m in detect_candlestick_patterns(candles)}
+        return {(m.pattern, m.bias) for m in detect_candlestick_patterns(candles, interval_ms=1)}
 
     def test_doji_is_neutral(self):
-        matches = detect_candlestick_patterns([c(1, 100, 105, 95, 100)])
+        matches = detect_candlestick_patterns([c(1, 100, 105, 95, 100)], interval_ms=1)
         self.assertIn(("doji", PatternBias.NEUTRAL), {(m.pattern, m.bias) for m in matches})
 
     def test_hammer_geometry(self):
@@ -46,23 +46,31 @@ class CandlestickPatternTests(unittest.TestCase):
     def test_matches_have_causal_indices_and_confirmation_timestamp(self):
         matches = detect_candlestick_patterns([
             c(1, 105, 106, 99, 100), c(2, 98, 108, 97, 107)
-        ])
+        ], interval_ms=1)
         engulf = next(m for m in matches if m.pattern == "bullish_engulfing")
-        self.assertEqual((engulf.start_index, engulf.end_index, engulf.timestamp_ms), (0, 1, 2))
+        self.assertEqual((engulf.start_index, engulf.end_index, engulf.timestamp_ms), (0, 1, 3))
         self.assertTrue(engulf.confirmed_by_close)
 
     def test_zero_range_is_ignored(self):
-        self.assertEqual(detect_candlestick_patterns([c(1, 100, 100, 100, 100)]), ())
+        self.assertEqual(detect_candlestick_patterns([c(1, 100, 100, 100, 100)], interval_ms=1), ())
 
     def test_empty_and_duplicate_timestamps_rejected(self):
         with self.assertRaises(CandlestickPatternError):
-            detect_candlestick_patterns([])
+            detect_candlestick_patterns([], interval_ms=1)
         with self.assertRaises(CandlestickPatternError):
-            detect_candlestick_patterns([c(1, 100, 101, 99, 100), c(1, 100, 101, 99, 100)])
+            detect_candlestick_patterns([c(1, 100, 101, 99, 100), c(1, 100, 101, 99, 100)], interval_ms=1)
+
+    def test_timestamp_is_candle_close_not_start(self):
+        matches = detect_candlestick_patterns([c(1000, 100, 105, 95, 100)], interval_ms=60000)
+        self.assertEqual(matches[0].timestamp_ms, 61000)
+
+    def test_gapped_bars_are_rejected(self):
+        with self.assertRaises(CandlestickPatternError):
+            detect_candlestick_patterns([c(1, 100, 101, 99, 100), c(3, 100, 101, 99, 100)], interval_ms=1)
 
     def test_pattern_detector_rejects_non_candle(self):
         with self.assertRaises(CandlestickPatternError):
-            detect_candlestick_patterns(["not a candle"])
+            detect_candlestick_patterns(["not a candle"], interval_ms=1)
 
 
 if __name__ == "__main__":
