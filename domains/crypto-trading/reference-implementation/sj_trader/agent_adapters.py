@@ -15,6 +15,9 @@ def _unit(value: Decimal | float | str) -> Decimal:
 
 def order_flow_evidence(report: OrderFlowReport, *, reliability: Decimal | str) -> AgentEvidence:
     rel=_unit(reliability)
+    if not getattr(report, "trade_side_semantics_verified", False):
+        return AgentEvidence("order_flow", "neutral", Decimal(0), Decimal(0),
+            report.observed_at_ms, report.trade_count, "unverified_trade_side_semantics")
     if report.signal=="BUY_PRESSURE": direction="bullish"
     elif report.signal=="SELL_PRESSURE": direction="bearish"
     else: direction="neutral"
