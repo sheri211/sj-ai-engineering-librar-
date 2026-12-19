@@ -88,7 +88,7 @@ def build_story_lineages(items, *, max_age_hours: int = 72) -> tuple[StoryLineag
             same_url = canonical == anchor[5]
             union = tokens | anchor[1]
             score = len(tokens & anchor[1]) / len(union) if union else 0.0
-            if same_url or score >= 0.55:
+            if same_url or score >= 0.50:
                 candidate = 1.0 if same_url else score
                 if candidate > best_score:
                     best, best_score = group, candidate
