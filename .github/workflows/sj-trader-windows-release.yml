@@ -5,6 +5,12 @@ on:
   push:
     tags:
       - "sj-trader-v*"
+    branches:
+      - main
+    paths:
+      - "domains/crypto-trading/reference-implementation/**"
+      - "domains/crypto-trading/packaging/windows/**"
+      - ".github/workflows/sj-trader-windows-release.yml"
 
 permissions:
   contents: read
