@@ -24,7 +24,7 @@ class AgentPaperBridgeTests(unittest.TestCase):
         self.bridge = AgentPaperBridge(self.council,self.controller,quantity="0.001")
         self.now = 1700000000000
         self.book = OrderBook("BTCIRT",self.now,D("100"),
-            (BookLevel(D("99"),D("2")),),(BookLevel(D("101"),D("2")),))
+            (BookLevel(D("99.9"),D("2")),),(BookLevel(D("100.1"),D("2")),))
         self.evidence = [
             AgentEvidence("technical","bullish",D("0.9"),D("1"),self.now,5),
             AgentEvidence("flow","bullish",D("0.8"),D("1"),self.now,10),
