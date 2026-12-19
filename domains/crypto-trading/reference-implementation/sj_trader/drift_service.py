@@ -11,14 +11,14 @@ def evaluate_persisted_drift(ledger: PredictionLedger, *, model_version: str,
                             symbol: str | None=None) -> DriftReport:
     if not model_version or baseline_size<20 or current_size<20:
         raise ValueError("model version and windows of at least 20 are required")
-    rows=ledger.labelled_observations(model_version=model_version,limit=baseline_size+current_size,
+    rows=ledger.labelled_observations(model_version=model_version,limit=100000,
                                       symbol=symbol)
     if len(rows)<baseline_size:
         raise ValueError("insufficient labelled forecasts to build a frozen reference window")
     monitor=ModelDriftMonitor(min_window=baseline_size)
     for row in rows[:baseline_size]: monitor.add_reference(row)
-    current=rows[baseline_size:baseline_size+current_size]
-    if len(current)<current_size: return monitor.report()
+    if len(rows)<baseline_size+current_size: return monitor.report()
+    current=rows[-current_size:]
     report=None
     for row in current: report=monitor.add_observation(row)
     return report if report is not None else monitor.report()
@@ -70,7 +70,8 @@ def evaluate_persisted_regime_drift(
     for name in sorted(grouped):
         observations=grouped[name]
         baseline=observations[:baseline_size]
-        current=observations[baseline_size:baseline_size+current_size]
+        current=(observations[-current_size:] if len(observations)>=baseline_size+current_size
+                 else observations[baseline_size:])
         if len(baseline)<baseline_size:
             slices.append(RegimeDriftSlice(name,len(observations),len(baseline),len(current),"warming_up",None))
             continue
@@ -78,6 +79,6 @@ def evaluate_persisted_regime_drift(
         for observation in baseline: monitor.add_reference(observation)
         report=monitor.report()
         for observation in current: report=monitor.add_observation(observation)
-        status=report.status if len(current)>=current_size else "warming_up"
+        status=report.status if len(observations)>=baseline_size+current_size else "warming_up"
         slices.append(RegimeDriftSlice(name,len(observations),len(baseline),len(current),status,report))
     return PersistedRegimeDriftReport(model_version,symbol,len(all_rows),annotated,tuple(slices))
