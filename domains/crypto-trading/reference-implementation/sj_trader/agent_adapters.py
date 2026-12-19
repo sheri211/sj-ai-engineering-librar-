@@ -8,6 +8,7 @@ from .ml_forecaster import Forecast
 from .news_agent import NewsReport
 from .news_pipeline import NewsPipelineReport
 from .order_flow_agent import OrderFlowReport
+from .price_action_context import MultiTimeframePriceActionReport
 
 def _unit(value: Decimal | float | str) -> Decimal:
     result=Decimal(str(value))
@@ -106,3 +107,27 @@ def ml_evidence(forecast: Forecast, *, observed_at_ms: int, reliability: Decimal
     return AgentEvidence("ml",direction,score,rel,observed_at_ms,forecast.trained_samples,
         "ok" if forecast.label in ("up","down","flat") else "uncertain",
         bool(independence_group and evidence_fingerprint), independence_group, evidence_fingerprint)
+
+def price_action_evidence(report: MultiTimeframePriceActionReport) -> AgentEvidence:
+    """Expose OHLCV price-action context as explicitly non-independent evidence.
+
+    Candle patterns and market structure share the same underlying Nobitex
+    OHLCV feed as technical indicators. Reliability is deliberately zero and
+    status is non-votable until a separately validated evidence design exists.
+    """
+    if not isinstance(report, MultiTimeframePriceActionReport):
+        raise TypeError("price-action evidence requires a MultiTimeframePriceActionReport")
+    direction = report.structural_alignment if report.structural_alignment in {"bullish", "bearish"} else "neutral"
+    observed = max((item.latest_available_time_ms for item in report.timeframes), default=0)
+    count = sum(item.completed_candle_count for item in report.timeframes)
+    material = [str(report.as_of_time_ms), report.structural_alignment]
+    for item in sorted(report.timeframes, key=lambda x: (x.interval_ms, x.name)):
+        material.extend((item.name, str(item.interval_ms), str(item.completed_candle_count),
+                         item.structure.bias.value,
+                         ",".join(event.event_type.value for event in item.structure.events),
+                         ",".join(match.pattern for match in item.patterns)))
+    fingerprint = hashlib.sha256("|".join(material).encode("utf-8")).hexdigest()
+    return AgentEvidence(
+        "price_action", direction, Decimal(0), Decimal(0), observed, count,
+        "correlated_ohlcv_features", False, "nobitex_btcirt_ohlcv", fingerprint,
+    )
