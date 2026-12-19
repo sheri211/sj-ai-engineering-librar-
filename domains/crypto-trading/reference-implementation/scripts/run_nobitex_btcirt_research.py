@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
 
 from sj_trader.backtest import BacktestConfig
 from sj_trader.research import run_nobitex_btcirt_research
+from sj_trader.cost_sensitivity import run_nobitex_btcirt_cost_sensitivity
 from sj_trader.storage import NobitexMarketStore
 from sj_trader.strategies import (
     BollingerStrategy, BreakoutStrategy, EmaCrossoverStrategy,
@@ -40,6 +41,9 @@ def main() -> int:
     parser.add_argument("--test-bars", type=int, default=168)
     parser.add_argument("--step-bars", type=int, default=168)
     parser.add_argument("--minimum-coverage", default="0.95")
+    parser.add_argument("--fee-grid-bps", default="0,5,10,20")
+    parser.add_argument("--spread-grid-bps", default="0,10,25")
+    parser.add_argument("--slippage-grid-bps", default="0,5,10")
     parser.add_argument("--output", default="reports/btcirt_strategy_ranking")
     args = parser.parse_args()
 
@@ -74,6 +78,25 @@ def main() -> int:
             source_endpoint="/market/udf/history",
             config=config,
             strategies=strategies,
+            training_bars=args.training_bars,
+            test_bars=args.test_bars,
+            step_bars=args.step_bars,
+            minimum_coverage=Decimal(args.minimum_coverage),
+            minimum_folds=3,
+            minimum_closed_trades=3,
+        )
+        cost_report = run_nobitex_btcirt_cost_sensitivity(
+            store,
+            interval_ms=args.interval_ms,
+            requested_start_ms=args.from_ms,
+            requested_end_ms=args.to_ms,
+            generated_at_ms=now_ms,
+            source_endpoint="/market/udf/history",
+            config=config,
+            strategies=strategies,
+            fee_levels_bps=args.fee_grid_bps.split(","),
+            spread_levels_bps=args.spread_grid_bps.split(","),
+            slippage_levels_bps=args.slippage_grid_bps.split(","),
             training_bars=args.training_bars,
             test_bars=args.test_bars,
             step_bars=args.step_bars,
@@ -121,6 +144,26 @@ def main() -> int:
         "simulation_only": True,
         "live_trading_enabled": False,
         "strategies": records,
+        "cost_sensitivity": {
+            "assumptions_are_exchange_verified": cost_report.assumptions_are_exchange_verified,
+            "grid_scenario_count": len(cost_report.scenarios),
+            "scenarios": [{
+                "fee_bps_per_fill": str(s.fee_bps_per_fill),
+                "full_spread_bps": str(s.full_spread_bps),
+                "slippage_bps_per_fill": str(s.slippage_bps_per_fill),
+                "effective_round_trip_cost_bps": str(s.effective_round_trip_cost_bps),
+                "strategies": [{
+                    k: (str(v) if isinstance(v, Decimal) else list(v) if isinstance(v, tuple) else v)
+                    for k, v in row.items()
+                } for row in s.strategy_results],
+            } for s in cost_report.scenarios],
+            "break_even": [{
+                k: (str(v) if isinstance(v, Decimal) else v)
+                for k, v in row.items()
+            } for row in cost_report.break_even],
+            "break_even_definition": "first tested grid point with median OOS excess return versus Buy & Hold <= 0; not an interpolated continuous threshold",
+            "always_flat_baseline": "included in every scenario; cost-invariant reference",
+        },
         "interpretation": "A ranking is descriptive research, not a return forecast. Eligibility is evidence-gated; observed_partial_stream data cannot qualify for live use.",
     }
     json_path = output.with_suffix(".json")
@@ -139,6 +182,10 @@ def main() -> int:
         "completeness": ranking.completeness,
         "strategy_count": len(records),
         "eligible_count": sum(1 for row in records if row["eligible"]),
+        "cost_sensitivity_scenarios": len(cost_report.scenarios),
+        "cost_sensitivity_break_even": [{
+            k: (str(v) if isinstance(v, Decimal) else v) for k, v in row.items()
+        } for row in cost_report.break_even],
         "ranking": records,
     }, ensure_ascii=False, indent=2))
     return 0
