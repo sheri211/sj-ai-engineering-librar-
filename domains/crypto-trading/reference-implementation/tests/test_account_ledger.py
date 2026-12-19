@@ -69,7 +69,8 @@ class LocalAccountLedgerTests(unittest.TestCase):
                 {"transaction_id":"trade-1","currency":"btc","bucket":"available","delta":"0.1","kind":"spot_buy","source_ref":"trade-1","created_at_ms":1700000000000},
                 {"transaction_id":"trade-1","currency":"rls","bucket":"available","delta":"-20000","kind":"spot_buy","source_ref":"trade-1","created_at_ms":1700000000000}],
             "orders":[{"order_id":"o1","client_order_id":"c1","symbol":"BTCIRT","side":"buy","status":"Done","amount":"0.1","filled":"0.1","fee":"0.001"}],
-            "trades":[{"trade_id":"t1","order_id":"o1","symbol":"BTCIRT","side":"buy","quantity":"0.1","price":"200000","fee":"0.001","timestamp_ms":1700000000000}]}
+            "trades":[{"trade_id":"t1","order_id":"o1","symbol":"BTCIRT","side":"buy","quantity":"0.1","price":"200000","fee":"0.001","timestamp_ms":1700000000000,
+                "fee_currency":"btc","fee_source_ref":"statement-row-1"}]}
         try:
             invalid = {**base, "movements":base["movements"] + [
                 {"transaction_id":"overspend","currency":"rls","bucket":"available","delta":"-999999","kind":"debit","source_ref":"bad","created_at_ms":1700000000001}]}
@@ -82,6 +83,8 @@ class LocalAccountLedgerTests(unittest.TestCase):
             self.assertEqual(ledger.balances()[1].available,D("80000"))
             self.assertEqual(len(ledger.orders()),1)
             self.assertEqual(len(ledger.trades()),1)
+            self.assertEqual(ledger.fee_currency("t1"), "btc")
+            self.assertEqual(ledger.trades_missing_fee_currency(), ())
         finally:
             ledger.close()
 
