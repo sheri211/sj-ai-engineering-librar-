@@ -310,6 +310,50 @@ class LocalAccountLedger:
         except Exception as exc:
             raise LocalLedgerError("fill movement verification failed: " + str(exc)) from exc
 
+    def fee_reconciliation_status(self) -> dict:
+        """Audit every persisted fill's fee asset and independent statement movements.
+
+        This is deliberately separate from account snapshot reconciliation:
+        it cannot certify exchange-side fee denomination or source completeness.
+        """
+        rows = self.db.execute(
+            "SELECT trade_id,fee FROM local_trades ORDER BY timestamp_ms,trade_id"
+        ).fetchall()
+        checked = 0
+        unresolved_currency = []
+        unmatched_movements = []
+        zero_fee_without_currency = []
+        for trade_id, fee_text in rows:
+            fee = Decimal(fee_text)
+            if fee == 0 and self.fee_currency(trade_id) is None:
+                # A zero fee still needs explicit denomination before it can
+                # count as a fully sourced fill in this conservative ledger.
+                zero_fee_without_currency.append(trade_id)
+                continue
+            try:
+                self.fee_aware_fill(trade_id)
+            except LocalLedgerError:
+                unresolved_currency.append(trade_id)
+                continue
+            checked += 1
+            try:
+                result = self.verify_recorded_trade_asset_movements(trade_id)
+            except LocalLedgerError:
+                unmatched_movements.append(trade_id)
+                continue
+            if not result.matched:
+                unmatched_movements.append(trade_id)
+        complete = not unresolved_currency and not zero_fee_without_currency and not unmatched_movements
+        return {
+            "complete": complete,
+            "total_fills": len(rows),
+            "checked_fills": checked,
+            "unresolved_fee_currency_trade_ids": tuple(unresolved_currency),
+            "zero_fee_missing_currency_trade_ids": tuple(zero_fee_without_currency),
+            "unmatched_asset_movement_trade_ids": tuple(unmatched_movements),
+            "exchange_fee_currency_independently_verified": False,
+        }
+
     def balances(self):
         rows = self.db.execute("""SELECT currency,bucket,amount FROM opening_balances
             ORDER BY currency,bucket""").fetchall()
