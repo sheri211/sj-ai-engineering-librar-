@@ -36,6 +36,10 @@ from sj_trader.account_ledger import LocalAccountLedger
 from sj_trader.account_sync import reconcile_account_snapshot
 from sj_trader.reconciliation_store import ReconciliationStore
 from sj_trader.paper_matching import PaperMatchingEngine
+from sj_trader.agent_paper import AgentPaperBridge
+from sj_trader.meta_agent import MetaAgent
+from sj_trader.order_flow_agent import OrderFlowAgent
+from sj_trader.news_agent import NewsReport
 from sj_trader.account_sync import parse_remote_balances, parse_remote_orders, parse_remote_trades
 from sj_trader.skill_registry import load_skill_catalog, search_skills, read_skill
 
@@ -272,6 +276,37 @@ class ModelQualityWorker(QThread):
         finally:
             if ledger is not None:
                 ledger.close()
+
+
+class AgentBridgeWorker(QThread):
+    succeeded = Signal(object, object, object, object)
+    failed = Signal(str)
+
+    def __init__(self, interval_ms):
+        super().__init__()
+        self.interval_ms = interval_ms
+
+    def run(self):
+        store = None
+        try:
+            now_ms = int(time.time() * 1000)
+            client = NobitexPublicMarketData(timeout=10)
+            book = client.order_book("BTCIRT")
+            trades = client.recent_trades("BTCIRT")
+            flow = OrderFlowAgent(max_age_ms=15000).analyze(book, trades, now_ms=now_ms)
+            store = NobitexMarketStore(market_db())
+            candles = load_candles(store, interval_ms=self.interval_ms)
+            model, _snapshot = load_active_model_snapshot(model_snapshot_dir(), interval_ms=self.interval_ms, symbol="BTCIRT")
+            forecast = model.predict(candles)
+            # No licensed/validated live news provider is configured. This is
+            # intentionally insufficient evidence, forcing the council to abstain.
+            news = NewsReport((), (), 0.0, "insufficient_verified_news")
+            self.succeeded.emit(book, flow, news, forecast)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+        finally:
+            if store is not None:
+                store.close()
 
 
 class Workbench(QMainWindow):
@@ -772,6 +807,17 @@ class Workbench(QMainWindow):
         box.addWidget(QLabel("موتور پنج رأی مستقل EMA، RSI، MACD، Bollinger و Breakout را با رژیم بازار ترکیب می‌کند. کندل ناقص/دارای شکاف، داده کهنه، رژیم ناشناخته یا نوسان شدید باعث HOLD می‌شود. اعتماد نمایش‌داده‌شده نسبت رأی‌هاست، نه احتمال سود."))
         box.addStretch()
         self.ai_last_decision = None
+        box.addWidget(QLabel("Meta-Agent Bridge — Order Flow + مدل ML + News با دروازه اعتبارسنجی"))
+        self.agent_bridge_button = QPushButton("اجرای تحلیل عامل‌های مستقل")
+        self.agent_bridge_button.clicked.connect(self.run_agent_bridge)
+        self.agent_bridge_submit = QPushButton("ارسال تصمیم عامل‌ها به Paper Limit (تأیید انسانی)")
+        self.agent_bridge_submit.setEnabled(False)
+        self.agent_bridge_submit.clicked.connect(self.submit_agent_bridge_to_paper)
+        self.agent_bridge_state = QLabel("برای اجرا، مدل ML ذخیره‌شده و داده عمومی تازه لازم است. نبود خبر معتبر باعث ABSTAIN می‌شود.")
+        self.agent_bridge_state.setWordWrap(True)
+        box.addWidget(self.agent_bridge_button); box.addWidget(self.agent_bridge_submit); box.addWidget(self.agent_bridge_state)
+        self.agent_bridge_worker = None
+        self.agent_bridge_result = None
         return page
 
     def _load_ai_candles(self):
@@ -838,6 +884,62 @@ class Workbench(QMainWindow):
         except Exception as exc:
             self.ai_execute_button.setEnabled(False)
             self.ai_state.setText("اجرای Paper رد شد؛ سفارش واقعی وجود ندارد: " + str(exc))
+
+    def run_agent_bridge(self):
+        if self.agent_bridge_worker is not None and self.agent_bridge_worker.isRunning():
+            return
+        self.agent_bridge_button.setEnabled(False)
+        self.agent_bridge_state.setText("در حال دریافت Order Flow عمومی و پیش‌بینی مدل ذخیره‌شده؛ خبر زنده در این نسخه موجود نیست…")
+        self.agent_bridge_worker = AgentBridgeWorker(RESOLUTIONS[self.ai_resolution.currentText()])
+        self.agent_bridge_worker.succeeded.connect(self.agent_bridge_loaded)
+        self.agent_bridge_worker.failed.connect(self.agent_bridge_failed)
+        self.agent_bridge_worker.finished.connect(lambda: self.agent_bridge_button.setEnabled(True))
+        self.agent_bridge_worker.start()
+
+    def agent_bridge_loaded(self, book, flow, news, forecast):
+        try:
+            council = MetaAgent({"order_flow":"1.0", "news":"1.0", "ml":"1.0"},
+                max_age_ms=15000, min_agents=3, min_confidence="0.60", min_agreement="0.60")
+            bridge = AgentPaperBridge(council, self.paper_controller, quantity=self.ai_quantity.text())
+            result = bridge.evaluate_specialists(flow, news, forecast, book,
+                now_ms=int(time.time()*1000), execute=False)
+            self.agent_bridge_result = result
+            self.last_book = book
+            decision = result.council
+            self.agent_bridge_submit.setEnabled(decision.action in {"BULLISH_BIAS","BEARISH_BIAS"})
+            self.agent_bridge_state.setText(
+                f"Meta-Agent: {decision.action} | score={decision.score:.3f} | confidence={decision.confidence:.3f} | agreement={decision.agreement:.3f}\\n"
+                f"Order Flow: {flow.signal} ({flow.trade_count} trades) | ML: {forecast.label} | News: {news.status}\\n"
+                f"دلایل: {', '.join(decision.reasons) or 'consensus'} | abstentions: {', '.join(decision.abstentions) or 'none'}\\n"
+                "این مرحله فقط تصمیم را می‌سازد؛ اجرای Paper از مسیر Limit Matching و پس از تأیید انسانی است.")
+        except Exception as exc:
+            self.agent_bridge_failed(str(exc))
+
+    def agent_bridge_failed(self, message):
+        self.agent_bridge_result = None
+        self.agent_bridge_submit.setEnabled(False)
+        self.agent_bridge_state.setText("Agent Bridge متوقف شد؛ هیچ Paper order ایجاد نشد: " + message)
+
+    def submit_agent_bridge_to_paper(self):
+        result = self.agent_bridge_result
+        if result is None or result.council.action not in {"BULLISH_BIAS","BEARISH_BIAS"}:
+            self.agent_bridge_state.setText("Meta-Agent شواهد کافی ندارد؛ اجرا ممنوع است.")
+            return
+        if self.last_book is None:
+            self.agent_bridge_state.setText("Order Book تازه در دسترس نیست.")
+            return
+        side = "buy" if result.council.action == "BULLISH_BIAS" else "sell"
+        price = self.last_book.best_ask if side == "buy" else self.last_book.best_bid
+        answer = QMessageBox.question(self, "تأیید Agent → Paper",
+            f"ثبت سفارش مجازی Limit: {side} {self.ai_quantity.text()} BTC با قیمت {price}؟ هیچ سفارش واقعی ارسال نمی‌شود.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer != QMessageBox.Yes:
+            return
+        self.paper_side.setCurrentText(side)
+        self.matching_qty.setText(self.ai_quantity.text())
+        self.matching_limit.setText(str(price))
+        self.submit_matching_order()
+        self.agent_bridge_state.setText(self.agent_bridge_state.text() + "\\nتصمیم به صف Paper Limit Matching ارسال شد؛ هنوز fill تضمین نشده است.")
 
     def enable_paper(self):
         book = self.last_book
@@ -1126,7 +1228,7 @@ class Workbench(QMainWindow):
     def closeEvent(self, event):
         self.timer.stop()
         self.forecast_timer.stop()
-        for worker in (self.market_worker, self.dataset_worker, self.research_worker, self.account_worker, self.ml_worker, self.forecast_worker, self.quality_worker):
+        for worker in (self.market_worker, self.dataset_worker, self.research_worker, self.account_worker, self.ml_worker, self.forecast_worker, self.quality_worker, getattr(self, "agent_bridge_worker", None)):
             if worker is not None and worker.isRunning():
                 worker.wait(30000)
                 if worker.isRunning():
