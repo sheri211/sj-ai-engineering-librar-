@@ -11,6 +11,12 @@ import sys
 import time
 from pathlib import Path
 
+# Allow direct execution from the reference-implementation checkout without
+# requiring an editable package installation.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
+
 from sj_trader.market_data import (
     MarketDataError, MarketDataRateLimitError, NobitexPublicMarketData,
     parse_order_book,
