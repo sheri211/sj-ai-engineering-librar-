@@ -41,7 +41,7 @@ class OrderBookBacktestDiagnostics:
     strategies: tuple[StrategyOrderBookDiagnostics, ...]
     interpretation: str = (
         "Diagnostics cover accepted OHLC-backtest fills only. Snapshots are "
-        "selected as-of signal decision time; estimates are hypothetical visible "
+        "selected as-of simulated execution time; estimates are hypothetical visible "
         "depth, are not actual fills, and are not added to reported strategy PnL."
     )
     hypothetical_only: bool = True
@@ -75,6 +75,7 @@ def evaluate_orderbook_backtest_diagnostics(
                     decision_time_ms=fill.decision_time_ms,
                     side=fill.side.value,
                     base_quantity=fill.quantity,
+                    observation_time_ms=fill.execution_time_ms,
                 )
                 for fill in fold.result.fills
             )
