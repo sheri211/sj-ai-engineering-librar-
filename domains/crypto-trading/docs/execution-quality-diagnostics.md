@@ -31,3 +31,30 @@ acceptance, queue position, actual fills, hidden liquidity or cancellations.
 The spread profile is not a fee estimate and does not include fees or slippage.
 No strategy PnL or backtest fill assumptions are changed by these diagnostics.
 No private API or order endpoint is called.
+
+## Windows collection and reporting
+
+Run the collector from the reference-implementation directory after installing
+the project dependencies. The collector is public, read-only and forward-only:
+
+```powershell
+python .\scripts\capture_nobitex_orderbook.py --database .\data\nobitex-market.sqlite3 --symbol BTCIRT --duration-seconds 3600 --interval-seconds 10
+```
+
+The capture interval must be at least five seconds. The collector reports only
+counts and exception types; it does not call private account or order endpoints.
+Keep the SQLite database local.
+
+After collection, use the actual UTC Unix-millisecond bounds covering the
+capture interval (the query filters local capture timestamps, not exchange
+event timestamps):
+
+```powershell
+python .\scripts\report_execution_quality.py --database .\data\nobitex-market.sqlite3 --symbol BTCIRT --start-ms <START_UNIX_MS> --end-ms <END_UNIX_MS> --minimum-samples 30
+```
+
+Replace the two timestamp placeholders with real integer values. Do not treat
+an insufficient-sample profile as calibrated. Save the JSON output with the
+collection window and database hash if it will be used in a later research
+experiment. No latency scenario values should be inferred from an empty or
+insufficient dataset.
