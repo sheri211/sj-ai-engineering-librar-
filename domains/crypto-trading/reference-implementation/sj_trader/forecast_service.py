@@ -104,7 +104,7 @@ def run_forecast_cycle(ledger: PredictionLedger, model_directory: str | Path,
                        symbol: str="BTCIRT") -> ForecastCycleReport:
     """Resolve mature labels, then persist forecast plus causal regime from available candles."""
     _validate_identity(symbol,interval_ms); data=tuple(candles)
-    if now_ms<=0 or len(data)<max(51,21): raise ForecastServiceError("positive current time and at least 51 closed candles are required")
+    if now_ms<=0 or len(data)<21: raise ForecastServiceError("positive current time and at least 21 closed candles are required")
     if any(not isinstance(c,Candle) for c in data): raise ForecastServiceError("all candle records must be Candle instances")
     if any(b.timestamp_ms-a.timestamp_ms!=interval_ms for a,b in zip(data,data[1:])): raise ForecastServiceError("local candle history contains a gap or duplicate")
     if any(c.timestamp_ms%interval_ms for c in data): raise ForecastServiceError("candle timestamps are not interval-aligned")
