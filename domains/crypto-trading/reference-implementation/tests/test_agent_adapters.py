@@ -94,11 +94,16 @@ class AgentAdapterTests(unittest.TestCase):
         self.assertEqual(evidence.status, "ok")
         self.assertEqual(evidence.direction, "neutral")
         self.assertGreater(evidence.reliability, D("0"))
+        self.assertTrue(evidence.provenance_verified)
+        self.assertEqual(evidence.independence_group, "verified_news:group-a|group-b")
+        self.assertEqual(len(evidence.evidence_fingerprint), 64)
 
     def test_ml_adapter_does_not_invent_reliability(self):
         forecast=Forecast("up",(0.1,0.2,0.7),0.7,"v1",500,100,"b"*64)
         evidence=ml_evidence(forecast,observed_at_ms=2000,reliability="0.25")
         self.assertEqual(evidence.direction,"bullish")
         self.assertEqual(evidence.reliability,D("0.25"))
+        self.assertFalse(evidence.provenance_verified)
+        self.assertEqual(evidence.independence_group, "")
 
 if __name__=="__main__": unittest.main()
