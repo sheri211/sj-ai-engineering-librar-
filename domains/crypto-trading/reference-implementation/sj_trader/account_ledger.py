@@ -182,11 +182,9 @@ class LocalAccountLedger:
                 if not isinstance(row, dict) or set(row) != expected:
                     raise LocalLedgerError("invalid local order row")
                 self.record_order(OrderSnapshot(row["order_id"], row["client_order_id"],
-                    row["symbol"], row["side"], _d(row["amount"], "order_amount"),
-                    _d(row["filled"], "order_filled"), _d(row["fee"], "order_fee"),
-                    ) if False else OrderSnapshot(row["order_id"], row["client_order_id"],
-                    row["symbol"], row["side"], row["status"], _d(row["amount"], "order_amount"),
-                    _d(row["filled"], "order_filled"), _d(row["fee"], "order_fee")), source=source)
+                    row["symbol"], row["side"], row["status"],
+                    _d(row["amount"], "order_amount"), _d(row["filled"], "order_filled"),
+                    _d(row["fee"], "order_fee")), source=source)
                 order_count += 1
             trade_count = 0
             for row in bundle["trades"]:
