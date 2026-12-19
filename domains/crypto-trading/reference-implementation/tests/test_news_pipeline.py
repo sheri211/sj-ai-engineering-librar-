@@ -38,6 +38,10 @@ class PipelineTests(unittest.TestCase):
                 story = report.story_lineages[0]
                 self.assertIn("correction", story.revision_types)
                 self.assertTrue(story.polarity_conflict)
+                self.assertEqual(len(report.story_source_assessments), 1)
+                _, source_report = report.story_source_assessments[0]
+                self.assertEqual(source_report.status, "unverified")
+                self.assertEqual(source_report.corroboration_count, 0)
             finally:
                 pipeline.close()
 
