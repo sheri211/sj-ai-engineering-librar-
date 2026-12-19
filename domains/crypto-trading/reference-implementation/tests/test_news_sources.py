@@ -1,0 +1,68 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from sj_trader.news_sources import NewsFeed, PersistentNewsCollector
+
+
+RSS = b"""<?xml version="1.0"?>
+<rss version="2.0"><channel><item>
+<title>Bitcoin market structure update</title>
+<link>https://news.example/story/1?utm_source=feed</link>
+<pubDate>Sat, 19 Dec 2026 10:00:00 +0000</pubDate>
+<description>Institutional market update.</description>
+</item></channel></rss>"""
+
+
+class NewsCollectorTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "news.sqlite3"
+        self.fetches = 0
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def fetcher(self, url):
+        self.fetches += 1
+        return RSS, url
+
+    def test_ingests_and_persistently_deduplicates(self):
+        collector = PersistentNewsCollector(self.path,
+            (NewsFeed("publisher-a", "https://news.example/rss"),), fetcher=self.fetcher)
+        try:
+            first = collector.collect(now_ms=1797675000000)
+            self.assertEqual(first.fetched_feeds, 1)
+            self.assertEqual(len(first.items), 1)
+            self.assertEqual(first.items[0].url, "https://news.example/story/1")
+            second = collector.collect(now_ms=1797675000000)
+            self.assertEqual(len(second.items), 0)
+            self.assertEqual(second.duplicates, 1)
+        finally:
+            collector.close()
+
+    def test_redirect_to_other_host_is_rejected(self):
+        def redirect(_):
+            return RSS, "https://attacker.example/rss"
+        collector = PersistentNewsCollector(self.path,
+            (NewsFeed("publisher-a", "https://news.example/rss"),), fetcher=redirect)
+        try:
+            report = collector.collect(now_ms=1797675000000)
+            self.assertEqual(len(report.items), 0)
+            self.assertEqual(len(report.rejected_feeds), 1)
+        finally:
+            collector.close()
+
+    def test_inactive_feed_is_not_requested(self):
+        collector = PersistentNewsCollector(self.path,
+            (NewsFeed("disabled", "https://news.example/rss", False),), fetcher=self.fetcher)
+        try:
+            report = collector.collect(now_ms=1797675000000)
+            self.assertEqual(self.fetches, 0)
+            self.assertEqual(report.fetched_feeds, 0)
+        finally:
+            collector.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
