@@ -63,6 +63,30 @@ class NewsCollectorTests(unittest.TestCase):
         finally:
             collector.close()
 
+    def test_changed_same_url_revision_is_retained(self):
+        revisions = [
+            RSS,
+            RSS.replace(b"Bitcoin market structure update",
+                        b"Correction: Bitcoin market structure update").replace(
+                            b"Institutional market update.",
+                            b"Corrected institutional market update."),
+        ]
+        index = {"value": 0}
+        def fetch(_):
+            body = revisions[index["value"]]
+            index["value"] += 1
+            return body, "https://news.example/rss"
+        collector = PersistentNewsCollector(self.path,
+            (NewsFeed("publisher-a", "https://news.example/rss"),), fetcher=fetch)
+        try:
+            first = collector.collect(now_ms=1797675000000)
+            second = collector.collect(now_ms=1797675060000)
+            self.assertEqual(len(first.items), 1)
+            self.assertEqual(len(second.items), 1)
+            self.assertIn("Correction", second.items[0].title)
+        finally:
+            collector.close()
+
     def test_redirect_to_other_host_is_rejected(self):
         def redirect(_):
             return RSS, "https://attacker.example/rss"
