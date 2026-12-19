@@ -12,9 +12,9 @@ from sj_trader.reconciliation import BalanceSnapshot
 class AccountSyncTests(unittest.TestCase):
     def test_normalizes_only_btc_and_irt_wallets(self):
         rows = (
-            {"currency":"btc","balance":"0.5","blockedBalance":"0.1"},
-            {"currency":"rls","balance":"1000","blockedBalance":"0"},
-            {"currency":"eth","balance":"2","blockedBalance":"0"},
+            {"currency":"btc","balance":"0.6","activeBalance":"0.5","blockedBalance":"0.1"},
+            {"currency":"rls","balance":"1000","activeBalance":"1000","blockedBalance":"0"},
+            {"currency":"eth","balance":"2","activeBalance":"2","blockedBalance":"0"},
         )
         balances = parse_remote_balances(rows)
         self.assertEqual([x.currency for x in balances], ["btc", "rls"])
@@ -42,7 +42,7 @@ class AccountSyncTests(unittest.TestCase):
 
     def test_reconcile_account_snapshot_uses_all_three_ledgers(self):
         snapshot = SimpleNamespace(
-            wallets=({"currency":"btc","balance":"0.5","blockedBalance":"0"},),
+            wallets=({"currency":"btc","balance":"0.5","activeBalance":"0.5","blockedBalance":"0"},),
             orders=({"id":1,"type":"buy","status":"Done","amount":"0.1",
                      "matchedAmount":"0.1","fee":"0.001"},),
             recent_trades=({"id":2,"orderId":1,"type":"buy","amount":"0.1",
