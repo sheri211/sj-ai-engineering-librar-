@@ -35,6 +35,7 @@ def main() -> int:
     parser.add_argument("--quantity-btc", default="0.00005", help="Fixed spot order quantity used only in simulation")
     parser.add_argument("--fee-bps", default="10")
     parser.add_argument("--slippage-bps", default="5")
+    parser.add_argument("--spread-bps", default="0", help="Full quoted spread in basis points; scenario assumption")
     parser.add_argument("--training-bars", type=int, default=500)
     parser.add_argument("--test-bars", type=int, default=168)
     parser.add_argument("--step-bars", type=int, default=168)
@@ -60,6 +61,7 @@ def main() -> int:
         interval_ms=args.interval_ms,
         fee_bps=Decimal(args.fee_bps),
         slippage_bps=Decimal(args.slippage_bps),
+        spread_bps=Decimal(args.spread_bps),
     )
     now_ms = int(time.time() * 1000)
     with NobitexMarketStore(args.database) as store:
@@ -104,6 +106,15 @@ def main() -> int:
         "symbol": ranking.symbol,
         "interval_ms": args.interval_ms,
         "range_ms": [args.from_ms, args.to_ms],
+        "initial_quote_balance_irt": str(config.initial_quote_balance),
+        "execution_cost_assumptions": {
+            "fee_bps_per_fill": str(config.fee_bps),
+            "full_spread_bps": str(config.spread_bps),
+            "slippage_bps_per_fill": str(config.slippage_bps),
+            "provenance": "operator_supplied_scenario_assumptions",
+            "exchange_fee_schedule_verified": False,
+            "warning": "These are simulation assumptions, not verified account-specific Nobitex fees or measured live execution costs.",
+        },
         "dataset_sha256": ranking.dataset_sha256,
         "coverage_ratio": str(ranking.coverage_ratio),
         "completeness": ranking.completeness,
