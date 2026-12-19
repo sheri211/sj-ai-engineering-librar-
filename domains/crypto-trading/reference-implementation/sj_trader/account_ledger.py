@@ -257,7 +257,7 @@ class LocalAccountLedger:
         return row[0] if row else None
 
     def trades_missing_fee_currency(self):
-        rows = self.db.execute("""SELECT t.trade_id FROM local_trades t
+        rows = self.db.execute("""SELECT t.trade_id,t.fee FROM local_trades t
             LEFT JOIN trade_fee_assets f ON f.trade_id=t.trade_id
             WHERE f.trade_id IS NULL
             ORDER BY t.timestamp_ms""").fetchall()
