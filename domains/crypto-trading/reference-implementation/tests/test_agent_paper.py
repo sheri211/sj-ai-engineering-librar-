@@ -112,7 +112,7 @@ class AgentPaperBridgeTests(unittest.TestCase):
             as_of_time_ms=8, left_bars=1, right_bars=1,
         )
         result = self.bridge.evaluate_specialists(
-            flow, news, forecast, self.book, now_ms=8,
+            flow, news, forecast, self.book, now_ms=self.now,
             price_action_report=price_action,
         )
         self.assertFalse(result.executed)
