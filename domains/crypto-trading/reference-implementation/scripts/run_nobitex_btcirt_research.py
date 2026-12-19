@@ -332,7 +332,8 @@ def main() -> int:
         "coverage_ratio": str(ranking.coverage_ratio),
         "completeness": ranking.completeness,
         "strategy_count": len(records),
-        "eligible_count": sum(1 for row in records if row["eligible"]),\n        "monte_carlo_fold_reports": sum(len(item["folds"]) for item in monte_carlo_reports),
+        "eligible_count": sum(1 for row in records if row["eligible"]),
+        "monte_carlo_fold_reports": sum(len(item["folds"]) for item in monte_carlo_reports),
         "cost_sensitivity_scenarios": len(cost_report.scenarios),
         "cost_sensitivity_break_even": [{
             k: (str(v) if isinstance(v, Decimal) else v) for k, v in row.items()
