@@ -9,38 +9,37 @@ from sj_trader.news_sources import NewsFeed
 
 class PipelineTests(unittest.TestCase):
     def test_pipeline_exposes_correction_and_conflicting_story_lineage(self):
-        import time
-        feeds = (
-            NewsFeed("publisher-a", "https://a.example/rss"),
-            NewsFeed("publisher-b", "https://b.example/rss"),
-        )
-        pipeline = NewsResearchPipeline(Path(self.tmp.name) / "lineage.sqlite3",
-            feeds=feeds, source_weights={"a.example": 0.8, "b.example": 0.7})
-        bodies = {
-            "a.example": b"""<rss version="2.0"><channel><item>
-            <title>Bitcoin ETF approved by regulator</title>
-            <link>https://a.example/story</link>
-            <pubDate>Sat, 19 Dec 2026 10:00:00 +0000</pubDate>
-            <description>The regulator approved the ETF.</description>
-            </item></channel></rss>""",
-            "b.example": b"""<rss version="2.0"><channel><item>
-            <title>Correction: Bitcoin ETF rejected by regulator</title>
-            <link>https://b.example/story</link>
-            <pubDate>Sat, 19 Dec 2026 11:00:00 +0000</pubDate>
-            <description>The regulator rejected the ETF.</description>
-            </item></channel></rss>""",
-        }
-        pipeline.collector.fetcher = lambda url: (bodies[url.split("/")[2]],
-                                                   url)
-        try:
-            report = pipeline.run(now_ms=1797675000000)
-            self.assertFalse(report.trading_authorized)
-            self.assertEqual(len(report.story_lineages), 1)
-            story = report.story_lineages[0]
-            self.assertIn("correction", story.revision_types)
-            self.assertTrue(story.polarity_conflict)
-        finally:
-            pipeline.close()
+        with tempfile.TemporaryDirectory() as tmp:
+            feeds = (
+                NewsFeed("publisher-a", "https://a.example/rss"),
+                NewsFeed("publisher-b", "https://b.example/rss"),
+            )
+            pipeline = NewsResearchPipeline(Path(tmp) / "lineage.sqlite3",
+                feeds=feeds, source_weights={"a.example": 0.8, "b.example": 0.7})
+            bodies = {
+                "a.example": b"""<rss version="2.0"><channel><item>
+                <title>Bitcoin ETF approved by regulator</title>
+                <link>https://a.example/story</link>
+                <pubDate>Sat, 19 Dec 2026 10:00:00 +0000</pubDate>
+                <description>The regulator approved the ETF.</description>
+                </item></channel></rss>""",
+                "b.example": b"""<rss version="2.0"><channel><item>
+                <title>Correction: Bitcoin ETF rejected by regulator</title>
+                <link>https://b.example/story</link>
+                <pubDate>Sat, 19 Dec 2026 11:00:00 +0000</pubDate>
+                <description>The regulator rejected the ETF.</description>
+                </item></channel></rss>""",
+            }
+            pipeline.collector.fetcher = lambda url: (bodies[url.split("/")[2]], url)
+            try:
+                report = pipeline.run(now_ms=1797675000000)
+                self.assertFalse(report.trading_authorized)
+                self.assertEqual(len(report.story_lineages), 1)
+                story = report.story_lineages[0]
+                self.assertIn("correction", story.revision_types)
+                self.assertTrue(story.polarity_conflict)
+            finally:
+                pipeline.close()
 
     def test_pipeline_never_authorizes_trading_and_uses_verified_domain_registry(self):
         with tempfile.TemporaryDirectory() as tmp:
