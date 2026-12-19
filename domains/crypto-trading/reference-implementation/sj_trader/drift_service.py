@@ -1,24 +1,24 @@
-"""Rebuild model-drift diagnostics from the durable, delayed-label forecast ledger."""
+"""Rebuild overall and per-regime drift diagnostics from durable delayed labels."""
 from __future__ import annotations
 from dataclasses import dataclass
+from typing import Mapping
 from .model_drift import ModelDriftMonitor, DriftReport
 from .prediction_ledger import PredictionLedger
 from .regimes import RegimePoint
-from typing import Mapping
 
 def evaluate_persisted_drift(ledger: PredictionLedger, *, model_version: str,
-                            baseline_size: int=100, current_size: int=100) -> DriftReport:
+                            baseline_size: int=100, current_size: int=100,
+                            symbol: str | None=None) -> DriftReport:
     if not model_version or baseline_size<20 or current_size<20:
         raise ValueError("model version and windows of at least 20 are required")
-    rows=ledger.labelled_observations(model_version=model_version,limit=baseline_size+current_size)
+    rows=ledger.labelled_observations(model_version=model_version,limit=baseline_size+current_size,
+                                      symbol=symbol)
     if len(rows)<baseline_size:
         raise ValueError("insufficient labelled forecasts to build a frozen reference window")
     monitor=ModelDriftMonitor(min_window=baseline_size)
-    reference=rows[:baseline_size]
+    for row in rows[:baseline_size]: monitor.add_reference(row)
     current=rows[baseline_size:baseline_size+current_size]
-    for row in reference: monitor.add_reference(row)
-    if len(current)<current_size:
-        return monitor.report()
+    if len(current)<current_size: return monitor.report()
     report=None
     for row in current: report=monitor.add_observation(row)
     return report if report is not None else monitor.report()
@@ -32,52 +32,52 @@ class RegimeDriftSlice:
     status: str
     report: DriftReport | None
 
-
 @dataclass(frozen=True)
 class PersistedRegimeDriftReport:
     model_version: str
     symbol: str
     total_labelled: int
-    slices: tuple[RegimeDriftSlice, ...]
-
+    annotated_labelled: int
+    slices: tuple[RegimeDriftSlice,...]
 
 def evaluate_persisted_regime_drift(
     ledger: PredictionLedger, *, model_version: str,
-    regime_by_timestamp: Mapping[int, RegimePoint], symbol: str = "BTCIRT",
-    baseline_size: int = 100, current_size: int = 100,
+    regime_by_timestamp: Mapping[int,RegimePoint] | None=None,
+    symbol: str="BTCIRT", baseline_size: int=100, current_size: int=100,
 ) -> PersistedRegimeDriftReport:
-    """Evaluate drift per causal regime using only matured, timestamp-matched labels.
+    """Use regime metadata stored with each forecast; mapping is legacy-only fallback.
 
-    Missing regime annotations are excluded, never interpolated. Each regime
-    has independent chronological baseline/current windows. Incomplete windows
-    are explicitly warming_up, not reported as healthy.
+    Only matured labels are evaluated. Legacy rows with NULL regime remain
+    unclassified. No nearest-neighbour mapping, interpolation, or future data.
     """
-    if not model_version or not symbol or baseline_size < 20 or current_size < 20:
+    if not model_version or not symbol or baseline_size<20 or current_size<20:
         raise ValueError("model version, symbol and windows of at least 20 are required")
-    if any(key != point.timestamp_ms for key, point in regime_by_timestamp.items()):
+    if regime_by_timestamp is not None and any(k!=v.timestamp_ms for k,v in regime_by_timestamp.items()):
         raise ValueError("regime map keys must equal RegimePoint timestamps")
-    rows = ledger.labelled_observations(model_version=model_version, symbol=symbol, limit=100000)
-    grouped: dict[str, list] = {}
-    for row in rows:
-        point = regime_by_timestamp.get(row.timestamp_ms)
-        if point is not None:
-            grouped.setdefault(point.regime.value, []).append(row)
-    slices = []
+    all_rows=ledger.labelled_observations(model_version=model_version,symbol=symbol,limit=100000)
+    if regime_by_timestamp is None:
+        stored=ledger.labelled_regime_observations(model_version=model_version,symbol=symbol,limit=100000)
+        grouped={}
+        for row in stored: grouped.setdefault(row.regime,[]).append(row.observation)
+        annotated=len(stored)
+    else:
+        grouped={}
+        for row in all_rows:
+            point=regime_by_timestamp.get(row.timestamp_ms)
+            if point is not None: grouped.setdefault(point.regime.value,[]).append(row)
+        annotated=sum(len(v) for v in grouped.values())
+    slices=[]
     for name in sorted(grouped):
-        observations = grouped[name]
-        baseline = observations[:baseline_size]
-        current = observations[baseline_size:baseline_size + current_size]
-        if len(baseline) < baseline_size:
-            slices.append(RegimeDriftSlice(name, len(observations), len(baseline),
-                                           len(current), "warming_up", None))
+        observations=grouped[name]
+        baseline=observations[:baseline_size]
+        current=observations[baseline_size:baseline_size+current_size]
+        if len(baseline)<baseline_size:
+            slices.append(RegimeDriftSlice(name,len(observations),len(baseline),len(current),"warming_up",None))
             continue
-        monitor = ModelDriftMonitor(min_window=baseline_size)
-        for observation in baseline:
-            monitor.add_reference(observation)
-        report = monitor.report()
-        for observation in current:
-            report = monitor.add_observation(observation)
-        status = report.status if len(current) >= current_size else "warming_up"
-        slices.append(RegimeDriftSlice(name, len(observations), len(baseline),
-                                       len(current), status, report))
-    return PersistedRegimeDriftReport(model_version, symbol, len(rows), tuple(slices))
+        monitor=ModelDriftMonitor(min_window=baseline_size)
+        for observation in baseline: monitor.add_reference(observation)
+        report=monitor.report()
+        for observation in current: report=monitor.add_observation(observation)
+        status=report.status if len(current)>=current_size else "warming_up"
+        slices.append(RegimeDriftSlice(name,len(observations),len(baseline),len(current),status,report))
+    return PersistedRegimeDriftReport(model_version,symbol,len(all_rows),annotated,tuple(slices))
