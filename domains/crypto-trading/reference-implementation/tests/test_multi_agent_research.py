@@ -28,7 +28,7 @@ class ResearchAgentTests(unittest.TestCase):
 
     def test_meta_agent_abstains_when_evidence_disagrees(self):
         now=1766000000000
-        council=MetaAgent({"technical":"1","flow":"1","ml":"1"},min_agents=3,min_confidence="0.2",min_agreement="0.7")
+        council=MetaAgent({"technical":"1","flow":"1","ml":"1"},min_agents=3,min_confidence="0.2",min_agreement="0.7",trusted_independence_groups=("chart_feed","exchange_flow","independent_model_data"))
         evidence=[AgentEvidence("technical","bullish",D("0.9"),D("1"),now,10,provenance_verified=True,independence_group="chart_feed",evidence_fingerprint="chart-1"),
                   AgentEvidence("flow","bearish",D("0.8"),D("1"),now,10,provenance_verified=True,independence_group="exchange_flow",evidence_fingerprint="flow-1"),
                   AgentEvidence("ml","bullish",D("0.7"),D("1"),now,10,provenance_verified=True,independence_group="independent_model_data",evidence_fingerprint="ml-1")]
@@ -55,7 +55,7 @@ class ResearchAgentTests(unittest.TestCase):
 
     def test_meta_agent_counts_one_vote_per_source_group(self):
         now=1766000000000
-        council=MetaAgent({"a":"1","b":"1","c":"1"},min_agents=3)
+        council=MetaAgent({"a":"1","b":"1","c":"1"},min_agents=3,trusted_independence_groups=("same-feed","third-feed"))
         evidence=[
             AgentEvidence("a","bullish",D("0.9"),D("1"),now,5,provenance_verified=True,independence_group="same-feed",evidence_fingerprint="x"),
             AgentEvidence("b","bullish",D("0.9"),D("1"),now,5,provenance_verified=True,independence_group="same-feed",evidence_fingerprint="y"),
