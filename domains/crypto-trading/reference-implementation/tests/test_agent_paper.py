@@ -56,7 +56,8 @@ class AgentPaperBridgeTests(unittest.TestCase):
         flow = SimpleNamespace(signal="BUY_PRESSURE",volume_imbalance=D("0.8"),
             depth_imbalance=D("0.7"),reasons=(),observed_at_ms=self.now,trade_count=20)
         news_item = SimpleNamespace(published_at_ms=self.now-1000,credibility_weight=0.9)
-        news = SimpleNamespace(status="validated_news_available",accepted=(news_item,),
+        news_item_2 = SimpleNamespace(published_at_ms=self.now-2000,credibility_weight=0.85)
+        news = SimpleNamespace(status="validated_news_available",accepted=(news_item,news_item_2),
                                aggregate_sentiment=0.8)
         forecast = SimpleNamespace(label="up",probabilities=(0.05,0.10,0.85),
                                    trained_samples=500)
