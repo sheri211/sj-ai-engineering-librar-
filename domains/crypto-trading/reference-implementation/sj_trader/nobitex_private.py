@@ -180,6 +180,6 @@ class NobitexReadOnlyClient:
         profile = self.profile()
         wallets = self.wallets()
         orders = self.order_history(status="all")
-        open_orders = tuple(x for x in orders if str(x.get("status", "")).casefold() in {"active", "partiallydone"})
+        open_orders = tuple(x for x in orders if str(x.get("status", "")).casefold() in {"new", "active", "inactive", "partiallydone"})
         trades = self.recent_trades()
         return ReadOnlyAccountSnapshot(profile, wallets, orders, open_orders, trades, int(time.time()*1000))
