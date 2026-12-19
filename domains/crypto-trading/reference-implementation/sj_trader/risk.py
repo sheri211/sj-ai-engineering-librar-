@@ -10,13 +10,24 @@ class RiskRejected(RuntimeError):
     pass
 
 
-@dataclass
+@dataclass(frozen=True)
 class RiskLimits:
     max_order_quote: Decimal = Decimal("1000000")
     max_position_quote: Decimal = Decimal("3000000")
     max_daily_loss_quote: Decimal = Decimal("100000")
     max_spread_bps: Decimal = Decimal("100")
     max_book_age_ms: int = 15000
+
+    def __post_init__(self) -> None:
+        for name in ("max_order_quote", "max_position_quote",
+                     "max_daily_loss_quote", "max_spread_bps"):
+            value = getattr(self, name)
+            if not isinstance(value, Decimal) or not value.is_finite() or value <= 0:
+                raise ValueError(f"{name} must be a finite positive Decimal")
+        if (isinstance(self.max_book_age_ms, bool)
+                or not isinstance(self.max_book_age_ms, int)
+                or self.max_book_age_ms <= 0):
+            raise ValueError("max_book_age_ms must be a positive integer")
 
 
 class RiskGuard:
@@ -76,8 +87,14 @@ class RiskGuard:
                  spread_bps: Decimal, book_age_ms: int) -> None:
         if self._halted:
             raise RiskRejected(f"trading halted: {self._halt_reason}")
-        if side not in {"buy", "sell"} or min(quantity, price) <= 0:
-            raise RiskRejected("invalid spot side, quantity or price")
+        values = (quantity, price, current_position_quote, daily_pnl_quote, spread_bps)
+        if any(not isinstance(value, Decimal) or not value.is_finite() for value in values):
+            raise RiskRejected("risk inputs must be finite Decimal values")
+        if (side not in {"buy", "sell"} or quantity <= 0 or price <= 0
+                or current_position_quote < 0):
+            raise RiskRejected("invalid spot side, quantity, price or position")
+        if isinstance(book_age_ms, bool) or not isinstance(book_age_ms, int):
+            raise RiskRejected("book age must be an integer timestamp delta")
         notional = quantity * price
         if notional > self.limits.max_order_quote:
             raise RiskRejected("max_order_quote exceeded")
