@@ -12,7 +12,7 @@ Requires Python 3.12 and Inno Setup 6. Output installer is written under packagi
 
 ## Upgrade and user data
 
-The Inno Setup AppId is stable across versions. Reinstalling a newer build over the existing installation upgrades the application files. User research databases and model snapshots are stored separately under the current Windows user's Qt AppDataLocation (normally under %APPDATA%\SJ\SJTrader) and are not installer payload files. The installer must never delete that user-data directory during upgrade or uninstall.
+The Inno Setup AppId is stable across versions. Reinstalling a newer build over the existing installation upgrades the application files. User research databases and model snapshots are stored separately under the current Windows user's Qt AppDataLocation (normally under %APPDATA%\SJTrader) and are not installer payload files. The installer must never delete that user-data directory during upgrade or uninstall.
 
 Close SJ Trader before making a backup or restoring. From repository root:
 
