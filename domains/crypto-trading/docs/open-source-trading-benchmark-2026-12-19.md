@@ -35,6 +35,20 @@ Repository metadata and default-branch source trees were checked on 2026-12-19. 
 | https://github.com/omidqolamiyan/nobitex_trader | 0 | 2026-12 (repo activity) | No license found | Explicitly paper-only in reviewed code; simple EMA/RSI and float accounting | Reject as a live dependency |
 | https://github.com/faryrje/nobitex-ai-trading-bot | 0 | 2026-12 (repo activity) | No license found | Merge-conflict markers and a Binance-client alias presented as Nobitex were found | Reject |
 
+## Additional research and platform projects checked
+
+| Repository | Stars at review | Last pushed (UTC) | License | What it is | Decision |
+|---|---:|---|---|---|---|
+| https://github.com/QuantConnect/Lean | 23,097 | 2026-12-18 | Apache-2.0 | Multi-asset algorithmic trading engine in C#/Python with research, backtest and live brokerage adapters | Strong event-engine reference; too broad for a Nobitex-only replacement |
+| https://github.com/Superalgos/Superalgos | 5,862 | 2026-12-16 | Apache-2.0 | Visual crypto trading platform with data mining, backtesting, paper trading and distributed deployment | UX/workflow reference; not imported |
+| https://github.com/polakowo/vectorbt | 10,230 | 2026-11-28 | NOASSERTION / Fair-Code terms shown in README | High-throughput vectorized research and strategy comparison | Useful research benchmark; do not copy or add dependency until exact license terms are reviewed |
+| https://github.com/kernc/backtesting.py | 9,434 | 2026-08-05 | AGPL-3.0 | Lightweight Python backtesting library | Reference only; no AGPL code copied |
+| https://github.com/mementum/backtrader | 23,949 | 2024-08-19 | GPL-3.0 | Python backtesting library | Mature historical reference, but activity is substantially older than the other active projects |
+| https://github.com/microsoft/qlib | 51,212 | 2026-12-09 | MIT | AI-oriented quantitative investment research platform, factor/model workflows and R&D agents | Research pipeline reference; not an exchange execution bot |
+| https://github.com/AI4Finance-Foundation/FinRL | 17,353 | 2026-12-15 | MIT | Financial reinforcement-learning research framework; README points to FinRL-X as its next-generation direction | Research-only reference; no RL strategy adopted without rigorous OOS evidence |
+| https://github.com/freqtrade/freqtrade-strategies | 5,733 | 2026-12-05 | GPL-3.0 | Community strategy examples for Freqtrade | Its own README says examples are starting points, not ready-to-use strategies; do not port blindly |
+| https://github.com/AI4Finance-Foundation/FinRobot | 8,613 | 2026-12-15 | Apache-2.0 | LLM-based financial research agent platform | Research-agent reference only, not a trading execution authority |
+
 ## What the strongest projects contribute
 
 ### Freqtrade — research workflow and anti-overfitting
