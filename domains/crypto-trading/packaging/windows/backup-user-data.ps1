@@ -1,5 +1,5 @@
 param(
-    [string]$DataDirectory = (Join-Path $env:APPDATA "SJ\SJTrader"),
+    [string]$DataDirectory = (Join-Path $env:APPDATA "SJTrader"),
     [string]$BackupDirectory = (Join-Path $env:USERPROFILE "Documents\SJTrader-Backups")
 )
 $ErrorActionPreference = "Stop"
