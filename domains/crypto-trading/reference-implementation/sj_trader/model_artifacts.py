@@ -53,7 +53,7 @@ def save_model(model: ChronologicalSoftmaxModel, path: str | Path) -> str:
     payload = _artifact_payload(model)
     _validate_payload(payload)
     digest = hashlib.sha256(_canonical_json(payload)).hexdigest()
-    encoded = _canonical_json({"payload": payload, "artifact_sha256": digest}) + b"\\n"
+    encoded = _canonical_json({"payload": payload, "artifact_sha256": digest}) + b"\n"
     if len(encoded) > MAX_ARTIFACT_BYTES:
         raise ModelArtifactError("model artifact exceeds size limit")
     target = Path(path)
