@@ -51,11 +51,32 @@ class AgentPaperBridgeTests(unittest.TestCase):
         with self.assertRaises(RiskRejected):
             self.bridge.evaluate(self.evidence,self.book,now_ms=self.now,execute=True)
         self.risk.reset(operator_confirmed=True,health_checks_passed=True)
-        result = self.bridge.evaluate(self.evidence,self.book,now_ms=self.now,execute=True)
+        normal_state = MarketStateReport(
+            "BTCIRT",
+            (MarketStateObservation(
+                1, self.now, "NORMAL", D("0.12"), "BID_DEPTH_DOMINANT",
+                4, D("0.80"), "BID_DEPTH_DOMINANT",
+                "PERSISTENT_BID_DEPTH_DOMINANCE", ()
+            ),),
+            (), {"PERSISTENT_BID_DEPTH_DOMINANCE": 1}, 1, 0
+        )
+        result = self.bridge.evaluate(
+            self.evidence, self.book, now_ms=self.now, execute=True,
+            market_state_report=normal_state)
         self.assertTrue(result.executed)
         self.assertEqual(result.paper_fill.side,"buy")
         self.assertEqual(len(self.engine.account("100").fills),1)
 
+
+
+    def test_generic_execution_cannot_bypass_market_state_gate(self):
+        self.risk.reset(operator_confirmed=True, health_checks_passed=True)
+        result = self.bridge.evaluate(
+            self.evidence, self.book, now_ms=self.now, execute=True)
+        self.assertEqual(result.council.action, "ABSTAIN")
+        self.assertFalse(result.executed)
+        self.assertIsNone(result.paper_fill)
+        self.assertIn("market_state_missing_or_unverified", result.council.reasons)
 
     def test_actual_specialist_reports_flow_through_adapters(self):
         flow = SimpleNamespace(signal="BUY_PRESSURE",volume_imbalance=D("0.8"),
