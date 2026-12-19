@@ -56,6 +56,10 @@ class LocalAccountLedger:
             trade_id TEXT PRIMARY KEY, order_id TEXT NOT NULL, symbol TEXT NOT NULL,
             side TEXT NOT NULL, quantity TEXT NOT NULL, price TEXT NOT NULL,
             fee TEXT NOT NULL, timestamp_ms INTEGER NOT NULL, source TEXT NOT NULL)""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS trade_fee_assets(
+            trade_id TEXT PRIMARY KEY REFERENCES local_trades(trade_id),
+            fee_currency TEXT NOT NULL, source_ref TEXT NOT NULL,
+            recorded_at_ms INTEGER NOT NULL)""")
 
     def close(self):
         self.db.close()
@@ -189,14 +193,18 @@ class LocalAccountLedger:
                 order_count += 1
             trade_count = 0
             for row in bundle["trades"]:
-                expected = {"trade_id", "order_id", "symbol", "side", "quantity",
-                            "price", "fee", "timestamp_ms"}
-                if not isinstance(row, dict) or set(row) != expected:
+                required_trade = {"trade_id", "order_id", "symbol", "side", "quantity",
+                                  "price", "fee", "timestamp_ms"}
+                allowed_trade = required_trade | {"fee_currency", "fee_source_ref"}
+                if not isinstance(row, dict) or set(row) not in (required_trade, allowed_trade):
                     raise LocalLedgerError("invalid local trade row")
                 self.record_trade(TradeSnapshot(row["trade_id"], row["order_id"],
                     row["symbol"], row["side"], _d(row["quantity"], "trade_quantity"),
                     _d(row["price"], "trade_price"), _d(row["fee"], "trade_fee"),
-                    row["timestamp_ms"]), source=source)
+                    row["timestamp_ms"]), source=source,
+                    fee_currency=row.get("fee_currency"),
+                    fee_source_ref=row.get("fee_source_ref"),
+                    fee_recorded_at_ms=exported_at_ms)
                 trade_count += 1
             self.balances()  # final invariant check before commit
             self.db.execute("COMMIT")
@@ -215,7 +223,9 @@ class LocalAccountLedger:
             raise LocalLedgerError("local order identity already exists with different contents")
         self.db.execute("INSERT OR IGNORE INTO local_orders VALUES(?,?,?,?,?,?,?,?,?)", row)
 
-    def record_trade(self, trade: TradeSnapshot, *, source: str):
+    def record_trade(self, trade: TradeSnapshot, *, source: str,
+                     fee_currency: str | None = None, fee_source_ref: str | None = None,
+                     fee_recorded_at_ms: int | None = None):
         if not isinstance(trade, TradeSnapshot) or not source:
             raise LocalLedgerError("validated local trade and source are required")
         row = (trade.trade_id, trade.order_id, trade.symbol, trade.side,
@@ -225,6 +235,31 @@ class LocalAccountLedger:
         if existing and existing[1:] != row[1:]:
             raise LocalLedgerError("local trade identity already exists with different contents")
         self.db.execute("INSERT OR IGNORE INTO local_trades VALUES(?,?,?,?,?,?,?,?,?)", row)
+        if fee_currency is not None or fee_source_ref is not None:
+            currency = fee_currency.strip().lower() if isinstance(fee_currency, str) else ""
+            if not currency or not currency.isalnum() or len(currency) > 20:
+                raise LocalLedgerError("explicit valid fee_currency is required")
+            if not isinstance(fee_source_ref, str) or not fee_source_ref.strip():
+                raise LocalLedgerError("independent fee source reference is required")
+            if isinstance(fee_recorded_at_ms, bool) or not isinstance(fee_recorded_at_ms, int) or fee_recorded_at_ms <= 0:
+                raise LocalLedgerError("positive fee record timestamp is required")
+            fee_row = (trade.trade_id, currency, fee_source_ref, fee_recorded_at_ms)
+            previous = self.db.execute("SELECT * FROM trade_fee_assets WHERE trade_id=?", (trade.trade_id,)).fetchone()
+            if previous and previous != fee_row:
+                raise LocalLedgerError("fee currency identity conflicts with existing record")
+            self.db.execute("INSERT OR IGNORE INTO trade_fee_assets VALUES(?,?,?,?)", fee_row)
+
+    def fee_currency(self, trade_id: str):
+        row = self.db.execute("SELECT fee_currency FROM trade_fee_assets WHERE trade_id=?",
+                              (trade_id,)).fetchone()
+        return row[0] if row else None
+
+    def trades_missing_fee_currency(self):
+        rows = self.db.execute("""SELECT t.trade_id FROM local_trades t
+            LEFT JOIN trade_fee_assets f ON f.trade_id=t.trade_id
+            WHERE CAST(t.fee AS REAL) > 0 AND f.trade_id IS NULL
+            ORDER BY t.timestamp_ms""").fetchall()
+        return tuple(row[0] for row in rows)
 
     def balances(self):
         rows = self.db.execute("""SELECT currency,bucket,amount FROM opening_balances
