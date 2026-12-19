@@ -1274,7 +1274,8 @@ class Workbench(QMainWindow):
             try:
                 report = reconcile_account_snapshot(snapshot, local_balances=self.account_ledger.balances(), local_orders=self.account_ledger.orders(), local_trades=self.account_ledger.trades())
                 self.reconciliation_store.record(report, observed_at_ms=snapshot.observed_at_ms, risk_guard=self.risk)
-                reconciliation_text = f"نتیجه تطبیق رکوردهای مشاهده‌شده: consistent={report.consistent}; balances={report.checked_balances}; orders={report.checked_orders}; trades={report.checked_trades}. این شمارنده‌ها اثبات کامل‌بودن تاریخچه نیستند."
+                reconciliation_text = (f"نتیجه تطبیق رکوردهای مشاهده‌شده: consistent={report.consistent}; balances={report.checked_balances}; orders={report.checked_orders}; trades={report.checked_trades}. "
+                    "این شمارنده‌ها اثبات کامل‌بودن تاریخچه نیستند؛ واحد پول کارمزد هر Fill نیز هنوز مستقل تأیید نشده است.")
                 if not report.checked_orders or not report.checked_trades:
                     reconciliation_text += "؛ سفارش/معامله بدون رکورد محلی مستقل، تأییدنشده است."
                 if not report.consistent:
