@@ -77,7 +77,9 @@ def main(argv=None):
         report["independent_reconciliation"] = {
             "available": False, "reason": "local_account_ledger_not_found"}
     text=json.dumps(report,ensure_ascii=False,indent=2)
-    if a.output: Path(a.output).expanduser().write_text(text+"\n",encoding="utf-8")
+    if a.output:
+        output=Path(a.output).expanduser(); output.parent.mkdir(parents=True,exist_ok=True)
+        output.write_text(text+"\n",encoding="utf-8")
     print(text)
     return 0
 if __name__=="__main__": raise SystemExit(main())
