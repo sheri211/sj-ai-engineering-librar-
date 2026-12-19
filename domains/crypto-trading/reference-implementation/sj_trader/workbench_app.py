@@ -571,11 +571,9 @@ class Workbench(QMainWindow):
             self.ai_execute_button.setEnabled(decision.action in ("BUY", "SELL"))
             vote_text = " | ".join(f"{v.strategy}:{v.side or '—'}" for v in decision.votes)
             self.ai_state.setText(
-                f"تصمیم: {decision.action} | رژیم: {decision.regime} | دلیل: {decision.reason}
-"
+                f"تصمیم: {decision.action} | رژیم: {decision.regime} | دلیل: {decision.reason}\n"
                 f"نسبت رأی موافق: {decision.confidence:.0%} (احتمال سود نیست) | "
-                f"خرید: {decision.buy_votes} | فروش: {decision.sell_votes} | سکوت: {decision.abstain_votes}
-"
+                f"خرید: {decision.buy_votes} | فروش: {decision.sell_votes} | سکوت: {decision.abstain_votes}\n"
                 f"کندل بسته: {decision.candle_count} | رأی‌ها: {vote_text}
 "
                 "تحلیل فقط انجام شد؛ هنوز هیچ Paper fill ایجاد نشده است.")
