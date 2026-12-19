@@ -111,7 +111,9 @@ Limitations:
 - Spread/slippage grid values are scenario assumptions unless backed by captured book data.
 - Latency grid values are stress assumptions, not measured one-way network or exchange latency.
 - Latency replay is diagnostic only and does not change backtest PnL. It cannot prove order acceptance, queue position or actual fills.
-- No new real-data economic report has been executed in this phase. Do not claim a profitable strategy or a measured break-even threshold.
+- The first integrated public-data workflow did backfill 8,759 closed hourly BTCIRT candles with 100% observed coverage for its aligned slots. Its nested OOS evaluation reported 39.60% selected accuracy, 36.32% balanced accuracy, versus 40.36% majority and 38.40% Momentum accuracy; nested eligibility was false and promotion eligibility was false. This is a classification evaluation, not a PnL result.
+- The first cost-sensitivity attempt stopped before evaluation because the workflow requested UTC-hour boundaries while Nobitex's observed hourly candle phase was :30 UTC. The phase check and workflow boundaries have been corrected; a rerun is queued. Until that rerun completes, no new real-data cost report or measured break-even threshold is available.
+- Do not claim a profitable strategy.
 
 ## 6. Windows installer, upgrade, backup and recovery
 
