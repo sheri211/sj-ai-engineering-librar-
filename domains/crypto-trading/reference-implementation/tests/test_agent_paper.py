@@ -15,6 +15,8 @@ from sj_trader.news_pipeline import NewsPipelineReport
 from sj_trader.news_sources import NewsIngestionReport
 from sj_trader.news_lineage import StoryLineage
 from sj_trader.market_state import MarketStateObservation, MarketStateReport
+from sj_trader.indicators import Candle
+from sj_trader.price_action_context import TimeframeInput, build_multi_timeframe_price_action_context
 
 
 class AgentPaperBridgeTests(unittest.TestCase):
@@ -24,7 +26,7 @@ class AgentPaperBridgeTests(unittest.TestCase):
                                          initial_quote="1000000")
         self.risk = RiskGuard()
         self.controller = PaperExecutionController(self.engine, self.risk)
-        self.council = MetaAgent({"technical":"1","flow":"1","order_flow":"1","news":"1","ml":"1"},
+        self.council = MetaAgent({"technical":"1","flow":"1","order_flow":"1","news":"1","ml":"1","price_action":"1"},
                                  min_agents=3,min_confidence="0.5",min_agreement="0.7",
                                  trusted_independence_groups=("test-technical-source","test-flow-source","test-ml-source"))
         self.bridge = AgentPaperBridge(self.council,self.controller,quantity="0.001")
@@ -96,6 +98,25 @@ class AgentPaperBridgeTests(unittest.TestCase):
         self.assertFalse(result.executed)
         self.assertTrue(any("news:invalid_or_unavailable" == reason
                             for reason in result.council.abstentions))
+
+    def test_price_action_context_is_forwarded_but_abstains_as_correlated(self):
+        flow = SimpleNamespace(signal="BUY_PRESSURE", volume_imbalance=D("0.8"),
+            depth_imbalance=D("0.7"), reasons=(), observed_at_ms=self.now, trade_count=20)
+        news = SimpleNamespace(status="not_available", accepted=(), aggregate_sentiment=0.0)
+        forecast = SimpleNamespace(label="flat", probabilities=(0.2, 0.6, 0.2),
+                                   trained_samples=500)
+        candles = tuple(Candle.from_values(i, 10+i, 12+i, 8+i, 11+i, 10)
+                        for i in range(1, 8))
+        price_action = build_multi_timeframe_price_action_context(
+            (TimeframeInput("1m", 1, candles),),
+            as_of_time_ms=8, left_bars=1, right_bars=1,
+        )
+        result = self.bridge.evaluate_specialists(
+            flow, news, forecast, self.book, now_ms=8,
+            price_action_report=price_action,
+        )
+        self.assertFalse(result.executed)
+        self.assertIn("price_action:invalid_or_unavailable", result.council.abstentions)
 
     def test_conflicted_news_lineage_forces_council_abstention(self):
         flow = SimpleNamespace(signal="BUY_PRESSURE", volume_imbalance=D("0.8"),
