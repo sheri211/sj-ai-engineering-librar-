@@ -46,6 +46,23 @@ class NewsCollectorTests(unittest.TestCase):
         finally:
             collector.close()
 
+    def test_syndicated_same_title_across_publishers_is_deduplicated(self):
+        second = RSS.replace(b"news.example/story/1", b"mirror.example/story/99").replace(
+            b"Institutional market update.", b"A syndicated copy with a different summary.")
+        def fetch(url):
+            return (RSS if "publisher-a" in url else second), "https://news.example/rss"
+        feeds = (NewsFeed("publisher-a", "https://news.example/rss"),
+                 NewsFeed("publisher-b", "https://mirror.example/rss"))
+        collector = PersistentNewsCollector(self.path, feeds,
+            fetcher=lambda url: (RSS if "news.example" in url else second,
+                                 "https://" + ("news.example" if "news.example" in url else "mirror.example") + "/rss"))
+        try:
+            report = collector.collect(now_ms=1797675000000)
+            self.assertEqual(len(report.items), 1)
+            self.assertEqual(report.duplicates, 1)
+        finally:
+            collector.close()
+
     def test_redirect_to_other_host_is_rejected(self):
         def redirect(_):
             return RSS, "https://attacker.example/rss"
