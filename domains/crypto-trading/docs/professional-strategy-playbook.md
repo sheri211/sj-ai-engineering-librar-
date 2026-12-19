@@ -122,6 +122,39 @@ Cross-venue arbitrage, triangular arbitrage and market making require synchroniz
 
 These are not initial-release candidates. Cross-venue, derivatives, funding-rate and leveraged strategies remain outside the approved spot-only scope.
 
+## Candlestick and price-action layer
+
+Candlestick recognition is a context feature, not a standalone strategy. The dedicated `candlestick-price-action` skill specifies morphology and acceptance tests. The reference code currently detects only the explicitly documented subset; unimplemented textbook patterns must not appear as available application features.
+
+Required interpretation order:
+1. Establish higher-timeframe regime from completed candles.
+2. Identify confirmed swing structure and nearby support/resistance zones.
+3. Locate the candle pattern relative to the structure, not in isolation.
+4. Check range/body/wick proportions, relative volume, volatility and liquidity.
+5. Wait for close confirmation; use next-available execution price in simulation.
+6. Define invalidation and risk before the proposal reaches the independent risk gateway.
+
+### Structure vocabulary
+- Uptrend: confirmed sequence of higher swing highs and higher swing lows.
+- Downtrend: confirmed sequence of lower swing highs and lower swing lows.
+- Range: repeated rejection around bounded zones without a confirmed directional break.
+- Break of Structure (BOS): close beyond a previously confirmed swing level plus a pre-registered buffer.
+- Change of Character (CHoCH): first confirmed break against the prevailing swing sequence; treat as an alert, not automatic reversal.
+- Liquidity sweep: excursion beyond a known swing/range boundary followed by close back inside; it is a descriptive event, not proof of stop hunting.
+- Pivot confirmation must be timestamped only after right-side bars close. Historical chart annotation may draw the pivot at its origin, but the live signal availability time is later.
+
+### Candlestick context rules
+- Doji: indecision morphology; direction comes from location and subsequent confirmation.
+- Hammer / hanging-man geometry: same shape; context after decline vs advance determines label.
+- Inverted-hammer / shooting-star geometry: same shape; context determines interpretation.
+- Engulfing: compare real-body intervals; for continuous crypto markets do not require session gaps.
+- Inside bar: compression; breakout direction is unknown until a valid close beyond its range.
+- Outside bar: expansion; close location and follow-through matter.
+- Marubozu: directional body dominance; assess whether entry is already extended.
+- Three-candle formations require explicit, versioned geometry and no retroactive confirmation.
+
+No single pattern is an independent Meta-Agent vote if it is derived from the same OHLCV stream as RSI, EMA, MACD or other technical indicators. Correlated features must share a source-independence group.
+
 ## Strategy selection matrix
 
 | Observed regime | First candidates to research | Usually disable / caution |
