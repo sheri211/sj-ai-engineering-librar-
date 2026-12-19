@@ -228,13 +228,7 @@ class LocalAccountLedger:
                      fee_recorded_at_ms: int | None = None):
         if not isinstance(trade, TradeSnapshot) or not source:
             raise LocalLedgerError("validated local trade and source are required")
-        row = (trade.trade_id, trade.order_id, trade.symbol, trade.side,
-               str(trade.quantity), str(trade.price), str(trade.fee),
-               trade.timestamp_ms, source)
-        existing = self.db.execute("SELECT * FROM local_trades WHERE trade_id=?", (trade.trade_id,)).fetchone()
-        if existing and existing[1:] != row[1:]:
-            raise LocalLedgerError("local trade identity already exists with different contents")
-        self.db.execute("INSERT OR IGNORE INTO local_trades VALUES(?,?,?,?,?,?,?,?,?)", row)
+        fee_row = None
         if fee_currency is not None or fee_source_ref is not None:
             currency = fee_currency.strip().lower() if isinstance(fee_currency, str) else ""
             if not currency or not currency.isalnum() or len(currency) > 20:
@@ -247,6 +241,14 @@ class LocalAccountLedger:
             previous = self.db.execute("SELECT * FROM trade_fee_assets WHERE trade_id=?", (trade.trade_id,)).fetchone()
             if previous and previous != fee_row:
                 raise LocalLedgerError("fee currency identity conflicts with existing record")
+        row = (trade.trade_id, trade.order_id, trade.symbol, trade.side,
+               str(trade.quantity), str(trade.price), str(trade.fee),
+               trade.timestamp_ms, source)
+        existing = self.db.execute("SELECT * FROM local_trades WHERE trade_id=?", (trade.trade_id,)).fetchone()
+        if existing and existing[1:] != row[1:]:
+            raise LocalLedgerError("local trade identity already exists with different contents")
+        self.db.execute("INSERT OR IGNORE INTO local_trades VALUES(?,?,?,?,?,?,?,?,?)", row)
+        if fee_row is not None:
             self.db.execute("INSERT OR IGNORE INTO trade_fee_assets VALUES(?,?,?,?)", fee_row)
 
     def fee_currency(self, trade_id: str):
@@ -257,9 +259,9 @@ class LocalAccountLedger:
     def trades_missing_fee_currency(self):
         rows = self.db.execute("""SELECT t.trade_id FROM local_trades t
             LEFT JOIN trade_fee_assets f ON f.trade_id=t.trade_id
-            WHERE CAST(t.fee AS REAL) > 0 AND f.trade_id IS NULL
+            WHERE f.trade_id IS NULL
             ORDER BY t.timestamp_ms""").fetchall()
-        return tuple(row[0] for row in rows)
+        return tuple(trade_id for trade_id, fee in rows if Decimal(fee) > 0)
 
     def balances(self):
         rows = self.db.execute("""SELECT currency,bucket,amount FROM opening_balances
