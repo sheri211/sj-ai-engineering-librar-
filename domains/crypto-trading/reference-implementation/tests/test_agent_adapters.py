@@ -110,4 +110,23 @@ class AgentAdapterTests(unittest.TestCase):
         self.assertFalse(evidence.provenance_verified)
         self.assertEqual(evidence.independence_group, "")
 
+    def test_price_action_evidence_is_never_an_independent_council_vote(self):
+        candles = tuple(Candle.from_values(i, 10+i, 12+i, 8+i, 11+i, 10)
+                        for i in range(1, 8))
+        report = build_multi_timeframe_price_action_context(
+            (TimeframeInput("1m", 1, candles),),
+            as_of_time_ms=8, left_bars=1, right_bars=1,
+        )
+        evidence = price_action_evidence(report)
+        self.assertEqual(evidence.reliability, D("0"))
+        self.assertEqual(evidence.status, "correlated_ohlcv_features")
+        self.assertFalse(evidence.provenance_verified)
+        self.assertEqual(evidence.independence_group, "nobitex_btcirt_ohlcv")
+        council = MetaAgent(
+            {"price_action": D("1")}, min_agents=1,
+            trusted_independence_groups=("nobitex_btcirt_ohlcv",),
+        )
+        decision = council.evaluate([evidence], now_ms=8)
+        self.assertEqual(decision.action, "ABSTAIN")
+
 if __name__=="__main__": unittest.main()
