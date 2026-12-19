@@ -22,6 +22,7 @@ class OrderBookDecision:
     decision_time_ms: int
     side: Literal["buy", "sell"]
     base_quantity: Decimal
+    observation_time_ms: int | None = None
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,7 @@ class ReplayObservation:
     decision_time_ms: int
     side: Literal["buy", "sell"]
     requested_base_quantity: Decimal
+    observation_time_ms: int
     snapshot_id: int | None
     snapshot_capture_age_ms: int | None
     status: Literal["estimated", "partial", "missing", "stale", "invalid"]
@@ -63,6 +65,11 @@ def _validate_decision(item: OrderBookDecision) -> None:
         raise ValueError("decision side must be buy or sell")
     if not isinstance(item.base_quantity, Decimal) or not item.base_quantity.is_finite() or item.base_quantity <= 0:
         raise ValueError("base_quantity must be a finite positive Decimal")
+    if item.observation_time_ms is not None:
+        if (isinstance(item.observation_time_ms, bool)
+                or not isinstance(item.observation_time_ms, int)
+                or item.observation_time_ms < item.decision_time_ms):
+            raise ValueError("observation_time_ms must be an integer no earlier than decision_time_ms")
 
 
 def replay_orderbook_decisions(
@@ -75,8 +82,10 @@ def replay_orderbook_decisions(
 ) -> OrderBookReplayReport:
     """Use only the latest snapshot captured no later than each decision time.
 
-    Crucially, selection is based on captured_at_ms, not lastUpdate. The chosen
-    snapshot is not replaced by an older one if it is stale or invalid: doing so
+    Selection uses observation_time_ms when supplied (for example, next-bar
+    execution time), otherwise decision_time_ms. The signal's decision time is
+    retained separately. Selection is based on captured_at_ms, not lastUpdate.
+    The chosen snapshot is not replaced by an older one if it is stale or invalid: doing so
     would conceal data-quality failures.
     """
     if not isinstance(symbol, str) or not symbol:
@@ -101,32 +110,35 @@ def replay_orderbook_decisions(
     selected_by_time = {}
 
     for decision in requested:
-        if decision.decision_time_ms not in selected_by_time:
-            selected_by_time[decision.decision_time_ms] = (
-                store.latest_orderbook_snapshot_before_capture(
-                    symbol, decision.decision_time_ms
-                )
+        reference_time = (
+            decision.observation_time_ms
+            if decision.observation_time_ms is not None
+            else decision.decision_time_ms
+        )
+        if reference_time not in selected_by_time:
+            selected_by_time[reference_time] = (
+                store.latest_orderbook_snapshot_before_capture(symbol, reference_time)
             )
-        selected = selected_by_time[decision.decision_time_ms]
+        selected = selected_by_time[reference_time]
         if selected is None:
             observations.append(ReplayObservation(
                 decision.decision_time_ms, decision.side, decision.base_quantity,
-                None, None, "missing", "no_snapshot_captured_before_decision", None
+                reference_time, None, None, "missing", "no_snapshot_captured_before_decision", None
             ))
             continue
 
         snapshot_id = int(selected["id"])
-        capture_age = decision.decision_time_ms - int(selected["captured_at_ms"])
+        capture_age = reference_time - int(selected["captured_at_ms"])
         if capture_age > maximum_capture_age_ms:
             observations.append(ReplayObservation(
                 decision.decision_time_ms, decision.side, decision.base_quantity,
-                snapshot_id, capture_age, "stale", "captured_snapshot_too_old", None
+                reference_time, snapshot_id, capture_age, "stale", "captured_snapshot_too_old", None
             ))
             continue
-        if int(selected["exchange_update_ms"]) > decision.decision_time_ms:
+        if int(selected["exchange_update_ms"]) > reference_time:
             observations.append(ReplayObservation(
                 decision.decision_time_ms, decision.side, decision.base_quantity,
-                snapshot_id, capture_age, "invalid", "exchange_timestamp_after_decision", None
+                reference_time, snapshot_id, capture_age, "invalid", "exchange_timestamp_after_decision", None
             ))
             continue
 
@@ -136,7 +148,7 @@ def replay_orderbook_decisions(
                 snapshot_id,
                 side=decision.side,
                 base_quantity=decision.base_quantity,
-                now_ms=decision.decision_time_ms,
+                now_ms=reference_time,
                 maximum_age_ms=maximum_exchange_age_ms,
             )
         except OrderBookCostError as exc:
@@ -144,13 +156,13 @@ def replay_orderbook_decisions(
             status = "stale" if "stale" in reason else "invalid"
             observations.append(ReplayObservation(
                 decision.decision_time_ms, decision.side, decision.base_quantity,
-                snapshot_id, capture_age, status, reason, None
+                reference_time, snapshot_id, capture_age, status, reason, None
             ))
             continue
 
         observations.append(ReplayObservation(
             decision.decision_time_ms, decision.side, decision.base_quantity,
-            snapshot_id, capture_age,
+            reference_time, snapshot_id, capture_age,
             "estimated" if estimate.fully_filled else "partial",
             None if estimate.fully_filled else "visible_depth_insufficient",
             estimate,
