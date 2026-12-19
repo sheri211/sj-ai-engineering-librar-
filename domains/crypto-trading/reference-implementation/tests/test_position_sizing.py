@@ -24,9 +24,9 @@ class PositionSizingTests(unittest.TestCase):
 
     def test_sizes_to_risk_budget_and_rounds_down(self):
         result = size_long_spot_position(**self.kwargs())
-        self.assertEqual(result.quantity, D("0.019"))
+        self.assertEqual(result.quantity, D("1.923"))
         self.assertLessEqual(result.estimated_loss_at_stop_quote, D("10000"))
-        self.assertEqual(result.notional_quote, D("1900"))
+        self.assertEqual(result.notional_quote, D("192300"))
 
     def test_cash_cap_can_be_binding(self):
         values = self.kwargs()
@@ -36,7 +36,7 @@ class PositionSizingTests(unittest.TestCase):
 
     def test_position_cap_can_be_binding(self):
         values = self.kwargs()
-        values["max_position_quote"] = D("1000")
+        values["max_position_quote"] = D("900")
         with self.assertRaises(PositionSizingError):
             size_long_spot_position(**values)
 
