@@ -81,3 +81,14 @@ with NobitexMarketStore("data/nobitex-market.sqlite3") as store:
 
 The example timestamp is illustrative; it is not a claim that matching data
 exists in the local database. No live order endpoint is called.
+
+
+## Query scalability
+
+The SQLite store uses a composite index on
+`(symbol, captured_at_ms DESC, id DESC)`. Replay asks SQLite for the latest
+snapshot captured at or before each distinct decision timestamp, rather than
+loading the entire snapshot history into application memory. Repeated decisions
+at the same timestamp share one lookup. This preserves the local-capture-time
+availability rule while keeping memory use independent of the total historical
+snapshot count.
