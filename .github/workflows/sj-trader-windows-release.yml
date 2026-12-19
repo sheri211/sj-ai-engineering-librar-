@@ -40,13 +40,23 @@ jobs:
           $installer = ".\domains\crypto-trading\packaging\windows\Output\SJTrader-Setup-0.2.0.exe"
           $target = Join-Path $env:RUNNER_TEMP "SJTrader-Install-Smoke"
           $appData = Join-Path $env:APPDATA "SJTrader"
-          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$target"
-          if ($LASTEXITCODE -ne 0) { throw "Initial installer run failed." }
+          $installLog = Join-Path $env:RUNNER_TEMP "sjtrader-install.log"
+          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=`"$target`"" "/LOG=$installLog"
+          $installExit = $LASTEXITCODE
+          if ($installExit -ne 0) {
+            if (Test-Path $installLog) { Get-Content -LiteralPath $installLog }
+            throw "Initial installer run failed with exit code $installExit."
+          }
           if (-not (Test-Path (Join-Path $target "SJTrader.exe"))) { throw "Installed executable missing." }
           New-Item -ItemType Directory -Force -Path $appData | Out-Null
           "preserve-me" | Set-Content -LiteralPath (Join-Path $appData "upgrade-smoke.txt")
-          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$target"
-          if ($LASTEXITCODE -ne 0) { throw "In-place upgrade run failed." }
+          $upgradeLog = Join-Path $env:RUNNER_TEMP "sjtrader-upgrade.log"
+          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=`"$target`"" "/LOG=$upgradeLog"
+          $upgradeExit = $LASTEXITCODE
+          if ($upgradeExit -ne 0) {
+            if (Test-Path $upgradeLog) { Get-Content -LiteralPath $upgradeLog }
+            throw "In-place upgrade run failed with exit code $upgradeExit."
+          }
           if ((Get-Content -LiteralPath (Join-Path $appData "upgrade-smoke.txt") -Raw).Trim() -ne "preserve-me") { throw "User data changed during upgrade." }
           $uninstaller = Join-Path $target "unins000.exe"
           & $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
