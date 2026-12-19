@@ -1,0 +1,156 @@
+"""Independent local account journal for exchange reconciliation.
+
+Opening balances and subsequent movements are operator/import supplied evidence.
+Remote exchange snapshots are never copied into this ledger.
+"""
+from __future__ import annotations
+
+import sqlite3
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+from .reconciliation import BalanceSnapshot, OrderSnapshot, TradeSnapshot
+
+
+class LocalLedgerError(RuntimeError):
+    pass
+
+
+def _d(value, field):
+    if isinstance(value, (bool, float)):
+        raise LocalLedgerError(field + " must be Decimal/string/integer")
+    try:
+        result = value if isinstance(value, Decimal) else Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        raise LocalLedgerError(field + " is invalid") from None
+    if not result.is_finite():
+        raise LocalLedgerError(field + " must be finite")
+    return result
+
+
+class LocalAccountLedger:
+    """Append-only double-entry-style asset movement journal.
+
+    Each entry is a signed delta in an asset bucket. Fees must be represented
+    in their actual currency as separate entries; this module never guesses
+    fee currency or derives local state from remote API responses.
+    """
+    def __init__(self, database: str | Path):
+        self.db = sqlite3.connect(str(database), isolation_level=None, timeout=15)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS opening_balances(
+            currency TEXT NOT NULL, bucket TEXT NOT NULL,
+            amount TEXT NOT NULL, PRIMARY KEY(currency,bucket))""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS asset_journal(
+            entry_id TEXT PRIMARY KEY, transaction_id TEXT NOT NULL,
+            currency TEXT NOT NULL, bucket TEXT NOT NULL,
+            delta TEXT NOT NULL, kind TEXT NOT NULL, source_ref TEXT NOT NULL,
+            created_at_ms INTEGER NOT NULL,
+            UNIQUE(transaction_id,currency,bucket,kind,source_ref))""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS local_orders(
+            order_id TEXT PRIMARY KEY, client_order_id TEXT, symbol TEXT NOT NULL,
+            side TEXT NOT NULL, status TEXT NOT NULL, amount TEXT NOT NULL,
+            filled TEXT NOT NULL, fee TEXT NOT NULL, source TEXT NOT NULL)""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS local_trades(
+            trade_id TEXT PRIMARY KEY, order_id TEXT NOT NULL, symbol TEXT NOT NULL,
+            side TEXT NOT NULL, quantity TEXT NOT NULL, price TEXT NOT NULL,
+            fee TEXT NOT NULL, timestamp_ms INTEGER NOT NULL, source TEXT NOT NULL)""")
+
+    def close(self):
+        self.db.close()
+
+    @property
+    def has_opening_balances(self):
+        return self.db.execute("SELECT 1 FROM opening_balances LIMIT 1").fetchone() is not None
+
+    def set_opening_balances(self, balances, *, operator_confirmed: bool):
+        if not operator_confirmed:
+            raise LocalLedgerError("operator confirmation is required")
+        rows = []
+        seen = set()
+        for item in balances:
+            if not isinstance(item, BalanceSnapshot):
+                raise LocalLedgerError("opening balances must be BalanceSnapshot records")
+            for bucket, amount in (("available", item.available), ("locked", item.locked)):
+                key = (item.currency, bucket)
+                if key in seen:
+                    raise LocalLedgerError("duplicate opening balance")
+                seen.add(key)
+                rows.append((item.currency, bucket, str(amount)))
+        if not rows:
+            raise LocalLedgerError("at least one opening balance is required")
+        with self.db:
+            if self.has_opening_balances:
+                raise LocalLedgerError("opening balances are immutable; use an audited migration")
+            self.db.executemany("INSERT INTO opening_balances VALUES(?,?,?)", rows)
+
+    def post_movement(self, *, transaction_id: str, currency: str, bucket: str,
+                      delta, kind: str, source_ref: str, created_at_ms: int):
+        amount = _d(delta, "delta")
+        if not transaction_id or not currency or bucket not in {"available", "locked"}:
+            raise LocalLedgerError("invalid transaction, currency or bucket")
+        if not kind or not source_ref or created_at_ms <= 0:
+            raise LocalLedgerError("kind, source reference and timestamp are required")
+        row = (transaction_id, currency.lower(), bucket, str(amount), kind, source_ref, created_at_ms)
+        try:
+            self.db.execute("""INSERT INTO asset_journal
+                (entry_id,transaction_id,currency,bucket,delta,kind,source_ref,created_at_ms)
+                VALUES(?,?,?,?,?,?,?,?)""",
+                (transaction_id + ":" + currency.lower() + ":" + bucket + ":" + kind + ":" + source_ref, *row))
+        except sqlite3.IntegrityError as exc:
+            existing = self.db.execute("""SELECT delta,created_at_ms FROM asset_journal
+                WHERE transaction_id=? AND currency=? AND bucket=? AND kind=? AND source_ref=?""",
+                (transaction_id, currency.lower(), bucket, kind, source_ref)).fetchone()
+            if existing == (str(amount), created_at_ms):
+                return False
+            raise LocalLedgerError("conflicting duplicate journal movement") from exc
+        return True
+
+    def record_order(self, order: OrderSnapshot, *, source: str):
+        if not isinstance(order, OrderSnapshot) or not source:
+            raise LocalLedgerError("validated local order and source are required")
+        row = (order.order_id, order.client_order_id, order.symbol, order.side,
+               order.status, str(order.amount), str(order.filled), str(order.fee), source)
+        existing = self.db.execute("SELECT * FROM local_orders WHERE order_id=?", (order.order_id,)).fetchone()
+        if existing and existing[1:] != row[1:]:
+            raise LocalLedgerError("local order identity already exists with different contents")
+        self.db.execute("INSERT OR IGNORE INTO local_orders VALUES(?,?,?,?,?,?,?,?,?)", row)
+
+    def record_trade(self, trade: TradeSnapshot, *, source: str):
+        if not isinstance(trade, TradeSnapshot) or not source:
+            raise LocalLedgerError("validated local trade and source are required")
+        row = (trade.trade_id, trade.order_id, trade.symbol, trade.side,
+               str(trade.quantity), str(trade.price), str(trade.fee),
+               trade.timestamp_ms, source)
+        existing = self.db.execute("SELECT * FROM local_trades WHERE trade_id=?", (trade.trade_id,)).fetchone()
+        if existing and existing[1:] != row[1:]:
+            raise LocalLedgerError("local trade identity already exists with different contents")
+        self.db.execute("INSERT OR IGNORE INTO local_trades VALUES(?,?,?,?,?,?,?,?,?)", row)
+
+    def balances(self):
+        rows = self.db.execute("""SELECT currency,bucket,amount FROM opening_balances
+            ORDER BY currency,bucket""").fetchall()
+        totals = {(r[0], r[1]): Decimal(r[2]) for r in rows}
+        movements = self.db.execute("""SELECT currency,bucket,delta FROM asset_journal
+            ORDER BY rowid""").fetchall()
+        for currency, bucket, delta in movements:
+            key = (currency, bucket)
+            if key not in totals:
+                raise LocalLedgerError("movement references currency/bucket without opening balance")
+            totals[key] += Decimal(delta)
+            if totals[key] < 0:
+                raise LocalLedgerError("journal movement would make a local balance negative")
+        currencies = sorted({key[0] for key in totals})
+        return tuple(BalanceSnapshot(c, totals.get((c, "available"), Decimal(0)),
+                                     totals.get((c, "locked"), Decimal(0))) for c in currencies)
+
+    def orders(self):
+        rows = self.db.execute("SELECT order_id,client_order_id,symbol,side,status,amount,filled,fee FROM local_orders ORDER BY order_id").fetchall()
+        return tuple(OrderSnapshot(r[0], r[1], r[2], r[3], r[4],
+            Decimal(r[5]), Decimal(r[6]), Decimal(r[7])) for r in rows)
+
+    def trades(self):
+        rows = self.db.execute("SELECT trade_id,order_id,symbol,side,quantity,price,fee,timestamp_ms FROM local_trades ORDER BY trade_id").fetchall()
+        return tuple(TradeSnapshot(r[0], r[1], r[2], r[3], Decimal(r[4]),
+            Decimal(r[5]), Decimal(r[6]), r[7]) for r in rows)
