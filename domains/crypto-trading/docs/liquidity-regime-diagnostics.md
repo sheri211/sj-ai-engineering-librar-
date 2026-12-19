@@ -27,3 +27,16 @@ re-pricing, feed sampling or other book changes. Midpoint filtering reduces
 one confound but does not identify causes. No spoofing, queue position, actual
 fills, predictive edge, or profitability is inferred. This is diagnostic and
 hypothetical only; it is not connected to Paper or Live execution.
+
+
+## Windows PowerShell
+
+From the `reference-implementation` directory, after collecting public snapshots:
+
+```powershell
+python .\scripts\report_liquidity_regimes.py --database .\data\nobitex-market.sqlite3 --symbol BTCIRT --start-ms <START_UNIX_MS> --end-ms <END_UNIX_MS> --top-n 5 --baseline-window 20 --minimum-baseline 5
+```
+
+Use actual Unix-millisecond timestamps. The end timestamp is exclusive. An
+empty or insufficiently sampled interval is reported as empty/unknown; the CLI
+does not fabricate observations.
