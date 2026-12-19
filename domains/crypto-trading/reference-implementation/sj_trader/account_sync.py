@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
+from datetime import datetime
 from .reconciliation import (
     BalanceSnapshot, OrderSnapshot, TradeSnapshot, ReconciliationReport,
     reconcile_snapshots,
@@ -64,15 +65,24 @@ def parse_remote_trades(rows: tuple[dict, ...]) -> tuple[TradeSnapshot, ...]:
     result = []
     for row in rows:
         timestamp = row.get("timestamp")
-        if isinstance(timestamp, bool) or not isinstance(timestamp, int) or timestamp <= 0:
-            raise AccountSyncError("trade timestamp must be positive integer milliseconds")
+        if not isinstance(timestamp, str):
+            raise AccountSyncError("trade timestamp must be an ISO-8601 string")
+        try:
+            parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+            if parsed_timestamp.tzinfo is None:
+                raise ValueError("timezone missing")
+            timestamp_ms = int(parsed_timestamp.timestamp() * 1000)
+        except (ValueError, OverflowError):
+            raise AccountSyncError("trade timestamp is not valid timezone-aware ISO-8601") from None
+        if timestamp_ms <= 0:
+            raise AccountSyncError("trade timestamp must be positive")
         result.append(TradeSnapshot(
             _identity(row, "id"),
             _identity(row, "orderId") if row.get("orderId") is not None else _identity(row, "order"),
             "BTCIRT", str(row.get("type", "")).casefold(),
             _decimal(row, "amount", allow_zero=False),
             _decimal(row, "price", allow_zero=False),
-            _decimal(row, "fee"), timestamp,
+            _decimal(row, "fee"), timestamp_ms,
         ))
     return tuple(result)
 
