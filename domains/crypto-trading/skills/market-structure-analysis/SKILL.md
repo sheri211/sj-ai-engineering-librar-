@@ -13,9 +13,9 @@ Define a reproducible, point-in-time method for describing trend structure and k
 
 ## Workflow
 
-1. Validate completed, strictly time-ordered OHLC candles.
+1. Validate OHLC candles whose timestamp_ms is the interval start; require the declared interval and contiguous bars.
 2. Detect swing highs/lows using a frozen left/right confirmation window.
-3. Timestamp pivot availability only when all right-side confirmation candles have closed.
+3. Timestamp pivot availability at confirmation_bar_start + interval_ms, only after all right-side confirmation candles have closed.
 4. Compare confirmed highs and lows to classify HH, LH, HL and LL.
 5. Detect Break of Structure only on a completed close beyond a confirmed swing level.
 6. Detect Change of Character only when a confirmed break opposes the prior structural bias.
@@ -37,7 +37,7 @@ Define a reproducible, point-in-time method for describing trend structure and k
 
 ## Causality and anti-look-ahead
 
-A pivot at bar i with right_bars=N is not available until bar i+N has closed. Store both origin and confirmation timestamps. Backtests and live inference must use confirmation time, never pivot origin time, as the earliest decision availability.
+Stored candle timestamps are interval starts. A pivot at bar i with right_bars=N is not available until the confirmation bar's exclusive end (start_ms + interval_ms). Store the pivot origin start time and the confirmation close/availability time separately. Both analysis functions require an explicit interval and reject gaps rather than treating missing bars as adjacent. Backtests and live inference must use confirmation time, never pivot origin time, as the earliest decision availability.
 
 Only completed bars may create BOS, CHoCH or sweep events. Never promote a wick-only excursion to BOS. A sweep must close back inside the prior confirmed level. Equal highs/lows are not silently resolved by arbitrary tie-breaking; the initial reference engine uses strict comparisons and ignores ties.
 
