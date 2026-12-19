@@ -59,6 +59,7 @@ class ReconciliationStore:
              "severity": d.severity}
             for d in report.differences
         ]
+        mismatch = not report.consistent
         with self.db:
             cur = self.db.execute("""INSERT INTO reconciliation_runs
                 (observed_at_ms,consistent,checked_balances,checked_orders,differences_json,checked_trades)
@@ -66,16 +67,18 @@ class ReconciliationStore:
                 (observed_at_ms, int(report.consistent), report.checked_balances,
                  report.checked_orders, json.dumps(differences, sort_keys=True), report.checked_trades))
             run_id = int(cur.lastrowid)
-            if not report.consistent:
+            if mismatch:
                 reason = "reconciliation_mismatch"
                 self.db.execute("""UPDATE reconciliation_latch SET halted=1,reason=?,
                     last_run_id=?,updated_at_ms=? WHERE singleton=1""",
                     (reason, run_id, observed_at_ms))
-                if risk_guard is not None:
-                    risk_guard.emergency_stop(reason)
             else:
                 self.db.execute("""UPDATE reconciliation_latch SET last_run_id=?,
                     updated_at_ms=? WHERE singleton=1""", (run_id, observed_at_ms))
+        # RiskGuard may share this SQLite file through a separate connection;
+        # call it only after the reconciliation transaction has committed.
+        if mismatch and risk_guard is not None:
+            risk_guard.emergency_stop("reconciliation_mismatch")
         return run_id
 
     def reset(self, *, operator_confirmed: bool, health_checks_passed: bool):
