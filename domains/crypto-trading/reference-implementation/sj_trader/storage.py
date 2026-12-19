@@ -13,7 +13,7 @@ from .candles import AggregatedCandle
 from .indicators import Candle
 from .dataset import HistoricalDatasetManifest, DatasetGap, build_dataset_manifest
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 class StoreError(RuntimeError):
     pass
@@ -192,6 +192,15 @@ class NobitexMarketStore:
             COMMIT;
             """)
 
+        if version < 5:
+            self._conn.executescript("""
+            BEGIN IMMEDIATE;
+            CREATE INDEX IF NOT EXISTS orderbook_snapshot_capture_idx
+                ON orderbook_snapshots(symbol,captured_at_ms DESC,id DESC);
+            UPDATE schema_meta SET version=5 WHERE id=1;
+            COMMIT;
+            """)
+
     def schema_version(self) -> int:
         return int(self._conn.execute("SELECT version FROM schema_meta WHERE id=1").fetchone()[0])
 
@@ -319,6 +328,21 @@ class NobitexMarketStore:
                WHERE s.symbol=? AND s.exchange_update_ms>=? AND s.exchange_update_ms<?
                ORDER BY s.exchange_update_ms,s.captured_at_ms""",
             (symbol,start_ms,end_ms)).fetchall())
+
+
+    def latest_orderbook_snapshot_before_capture(self, symbol: str, decision_time_ms: int):
+        """Fetch only the latest locally observed snapshot available at a decision time."""
+        if (not isinstance(symbol, str) or not symbol
+                or isinstance(decision_time_ms, bool)
+                or not isinstance(decision_time_ms, int) or decision_time_ms <= 0):
+            raise StoreError("invalid symbol or decision timestamp")
+        return self._conn.execute(
+            """SELECT s.*,b.payload_sha256,b.raw_payload
+               FROM orderbook_snapshots s JOIN raw_batches b ON b.id=s.raw_batch_id
+               WHERE s.symbol=? AND s.captured_at_ms<=?
+               ORDER BY s.captured_at_ms DESC,s.id DESC LIMIT 1""",
+            (symbol, decision_time_ms),
+        ).fetchone()
 
     def orderbook_snapshot_rows_by_capture(self, symbol: str, start_ms: int, end_ms: int):
         """Return snapshots ordered by local capture time, not exchange event time.
