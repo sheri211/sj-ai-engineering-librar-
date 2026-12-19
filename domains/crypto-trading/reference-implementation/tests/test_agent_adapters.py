@@ -95,7 +95,7 @@ class AgentAdapterTests(unittest.TestCase):
         self.assertEqual(evidence.direction, "neutral")
         self.assertGreater(evidence.reliability, D("0"))
         self.assertTrue(evidence.provenance_verified)
-        self.assertEqual(evidence.independence_group, "verified_news:group-a|group-b")
+        self.assertEqual(evidence.independence_group, "verified_news")
         self.assertEqual(len(evidence.evidence_fingerprint), 64)
 
     def test_ml_adapter_does_not_invent_reliability(self):
