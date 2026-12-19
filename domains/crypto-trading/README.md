@@ -48,7 +48,7 @@ Reusable engineering, research and operational knowledge for **SJ Autonomous Cry
 - Real BTCIRT experiment: 365-day public hourly range, 8,760 candles received, 8,759 closed slots, 100% observed coverage, 5 chronological OOS folds and 2,500 OOS predictions. Accuracy 45.24%, balanced accuracy 36.21%, always-flat baseline 16.12%, majority-class baseline 43.48%, and only 2 of 5 folds beat the majority baseline. Research eligibility is false; Brier 0.6218 and log-loss 1.0219. This is a research classification result, not trading PnL or a profitability claim. Promotion remains blocked by fold robustness and uncertified exchange-history completeness.
 
 ## Important status distinction
-This is an engineering knowledge base, **not yet a runnable trading bot**. The skill catalog is not 100% complete: all 100 skill slots have authored files, and all 100 remain draft pending source review and behavioral validation. A dedicated CI validator now checks this domain's skill metadata and structure. No live order capability is implemented or enabled by these documents.
+This is an engineering knowledge base, **not yet a runnable trading bot**. The skill catalog is not 100% complete: all 101 skill slots have authored files, and all 100 remain draft pending source review and behavioral validation. A dedicated CI validator now checks this domain's skill metadata and structure. No live order capability is implemented or enabled by these documents.
 
 ## Recommended implementation sequence
 1. Freeze official Nobitex endpoint/auth/permission contracts.
@@ -98,12 +98,12 @@ The reference implementation includes a provenance-aware BTCIRT dataset manifest
 
 ## Skill catalog runtime
 
-The reference implementation includes a read-only skill loader at `reference-implementation/sj_trader/skill_registry.py` with metadata discovery, safe content retrieval and deterministic lexical lookup. The build process bundles all 100 Markdown assets into the Python wheel, and CI verifies the installed package outside the source checkout. It does not execute arbitrary Markdown, grant permissions or authorize orders. Full desktop UI integration and production product shell remain incomplete; see [skill runtime integration](docs/skill-runtime-integration.md).
+The reference implementation includes a read-only skill loader at `reference-implementation/sj_trader/skill_registry.py` with metadata discovery, safe content retrieval and deterministic lexical lookup. The build process bundles all 101 Markdown assets into the Python wheel, and CI verifies the installed package outside the source checkout. It does not execute arbitrary Markdown, grant permissions or authorize orders. Full desktop UI integration and production product shell remain incomplete; see [skill runtime integration](docs/skill-runtime-integration.md).
 
 
 ## Windows desktop shell
 
-A Persian RTL PySide6 desktop shell is now available in `reference-implementation/sj_trader/desktop_app.py`. It includes a real 100-skill browser, explicit status pages and a manual read-only BTCIRT order-book refresh from Nobitex public REST with a two-second request guard and stale-data warning; it deliberately does not fabricate balances or orders. See [Windows quick start](docs/windows-desktop-quickstart.md). Private account access, paper execution, order management, secure credential integration and signed production installer are not yet complete.
+A Persian RTL PySide6 desktop shell is now available in `reference-implementation/sj_trader/desktop_app.py`. It includes a real 101-skill browser, explicit status pages and a manual read-only BTCIRT order-book refresh from Nobitex public REST with a two-second request guard and stale-data warning; it deliberately does not fabricate balances or orders. See [Windows quick start](docs/windows-desktop-quickstart.md). Private account access, paper execution, order management, secure credential integration and signed production installer are not yet complete.
 
 
 ## Functional desktop workbench (2026-12-19)
@@ -136,7 +136,7 @@ executable AI agents.
 
 ## Governed AI-to-Paper decision engine
 
-A deterministic five-strategy decision council is now implemented in `reference-implementation/sj_trader/ai_paper.py` and exposed in the Persian workbench as `هوش استراتژی / Paper`. It evaluates EMA, RSI, MACD, Bollinger and Breakout votes with a causal regime gate, requires contiguous fresh BTCIRT candles and a fresh order book, and abstains under unknown/high-volatility regimes. A proposed action can reach only the existing PaperExecutionController after a second evaluation and explicit human confirmation. The strategy confidence display is a vote ratio, not a calibrated probability. The engine is not an LLM and does not execute Skill Markdown; all 100 skills remain draft reference material. See [AI-to-Paper governance](docs/ai-to-paper-governance.md).
+A deterministic five-strategy decision council is now implemented in `reference-implementation/sj_trader/ai_paper.py` and exposed in the Persian workbench as `هوش استراتژی / Paper`. It evaluates EMA, RSI, MACD, Bollinger and Breakout votes with a causal regime gate, requires contiguous fresh BTCIRT candles and a fresh order book, and abstains under unknown/high-volatility regimes. A proposed action can reach only the existing PaperExecutionController after a second evaluation and explicit human confirmation. The strategy confidence display is a vote ratio, not a calibrated probability. The engine is not an LLM and does not execute Skill Markdown; all 101 skills remain draft reference material. See [AI-to-Paper governance](docs/ai-to-paper-governance.md).
 
 
 ## Research-only ML forecaster
