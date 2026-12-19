@@ -23,7 +23,7 @@ from sj_trader.research_runner import run_research, load_candles
 from sj_trader.ai_paper import AIPaperOrchestrator, AIPaperError
 from sj_trader.ml_forecaster import train_chronological_model
 from sj_trader.prediction_ledger import PredictionLedger
-from sj_trader.forecast_service import (save_active_model_snapshot, run_forecast_cycle)
+from sj_trader.forecast_service import (save_active_model_snapshot, load_active_model_snapshot, run_forecast_cycle)
 from sj_trader.paper import PaperTradingEngine, PaperTradingError
 from sj_trader.paper_controller import PaperExecutionController
 from sj_trader.risk import RiskGuard, RiskRejected
@@ -504,6 +504,8 @@ class Workbench(QMainWindow):
         self.ml_resolution.setCurrentText("60")
         self.ml_train_button = QPushButton("آموزش و ارزیابی زمانی مدل")
         self.ml_train_button.clicked.connect(self.train_ml_model)
+        self.ml_load_model_button = QPushButton("بارگذاری مدل ذخیره‌شده")
+        self.ml_load_model_button.clicked.connect(self.load_saved_model)
         self.ml_start_scheduler_button = QPushButton("شروع پایش خودکار مدل ذخیره‌شده")
         self.ml_start_scheduler_button.setEnabled(False)
         self.ml_start_scheduler_button.clicked.connect(self.start_forecast_scheduler)
@@ -513,6 +515,7 @@ class Workbench(QMainWindow):
         row.addWidget(QLabel("بازه کندل"))
         row.addWidget(self.ml_resolution)
         row.addWidget(self.ml_train_button)
+        row.addWidget(self.ml_load_model_button)
         row.addWidget(self.ml_start_scheduler_button)
         row.addWidget(self.ml_stop_scheduler_button)
         box.addLayout(row)
@@ -553,6 +556,19 @@ class Workbench(QMainWindow):
             f"پیش‌بینی جدید: {'ثبت شد' if cycle.recorded else 'قبلاً ثبت شده'} | برچسب‌های بالغ: {cycle.resolved} | در انتظار داده: {cycle.waiting}\n"
             f"دفتر پیش‌بینی — کل: {cycle.total} | برچسب‌خورده: {cycle.labelled} | در انتظار: {cycle.pending}\n"
             "مدل فقط پژوهشی است؛ به موتور تصمیم یا Paper متصل نشده است.")
+
+    def load_saved_model(self):
+        interval_ms = RESOLUTIONS[self.ml_resolution.currentText()]
+        try:
+            _model, snapshot = load_active_model_snapshot(
+                model_snapshot_dir(), interval_ms=interval_ms, symbol="BTCIRT")
+            self.active_model_interval = snapshot.interval_ms
+            self.ml_start_scheduler_button.setEnabled(True)
+            self.ml_state.setText(
+                f"مدل ذخیره‌شده با موفقیت اعتبارسنجی و بارگذاری شد: {snapshot.path.name}\\n"
+                "برای شروع پایش محلی، دکمه شروع پایش را بزنید. هیچ آموزشی اجرا نشد.")
+        except Exception as exc:
+            self.ml_state.setText("مدل ذخیره‌شده قابل بارگذاری نیست: " + str(exc))
 
     def start_forecast_scheduler(self):
         if self.active_model_interval is None:
