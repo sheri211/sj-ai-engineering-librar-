@@ -97,28 +97,24 @@ def replay_orderbook_decisions(
             symbol, (), 0, 0, 0, 0, 0, 0, 0, Decimal(0), None, None
         )
 
-    rows = store.orderbook_snapshot_rows_by_capture(
-        symbol, 1, max(x.decision_time_ms for x in requested) + 1
-    )
-    ordered_rows = tuple(rows)
     observations: list[ReplayObservation] = []
+    selected_by_time = {}
 
     for decision in requested:
-        eligible = [
-            row for row in ordered_rows
-            if int(row["captured_at_ms"]) <= decision.decision_time_ms
-        ]
-        if not eligible:
+        if decision.decision_time_ms not in selected_by_time:
+            selected_by_time[decision.decision_time_ms] = (
+                store.latest_orderbook_snapshot_before_capture(
+                    symbol, decision.decision_time_ms
+                )
+            )
+        selected = selected_by_time[decision.decision_time_ms]
+        if selected is None:
             observations.append(ReplayObservation(
                 decision.decision_time_ms, decision.side, decision.base_quantity,
                 None, None, "missing", "no_snapshot_captured_before_decision", None
             ))
             continue
 
-        selected = max(
-            eligible,
-            key=lambda row: (int(row["captured_at_ms"]), int(row["id"])),
-        )
         snapshot_id = int(selected["id"])
         capture_age = decision.decision_time_ms - int(selected["captured_at_ms"])
         if capture_age > maximum_capture_age_ms:
