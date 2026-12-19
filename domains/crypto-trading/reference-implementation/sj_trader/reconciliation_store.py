@@ -25,6 +25,14 @@ class ReconciliationStore:
         columns = {row[1] for row in self.db.execute("PRAGMA table_info(reconciliation_runs)")}
         if "checked_trades" not in columns:
             self.db.execute("ALTER TABLE reconciliation_runs ADD COLUMN checked_trades INTEGER NOT NULL DEFAULT 0")
+        for name, declaration in (
+            ("fee_audit_complete", "INTEGER NOT NULL DEFAULT 0"),
+            ("fee_audit_total_fills", "INTEGER NOT NULL DEFAULT 0"),
+            ("fee_audit_checked_fills", "INTEGER NOT NULL DEFAULT 0"),
+            ("fee_audit_unresolved_fills", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if name not in columns:
+                self.db.execute(f"ALTER TABLE reconciliation_runs ADD COLUMN {name} {declaration}")
         self.db.execute("""CREATE TABLE IF NOT EXISTS reconciliation_latch(
             singleton INTEGER PRIMARY KEY CHECK(singleton=1),
             halted INTEGER NOT NULL,
@@ -50,7 +58,7 @@ class ReconciliationStore:
         return str(row[0])
 
     def record(self, report: ReconciliationReport, *, observed_at_ms: int,
-               risk_guard=None) -> int:
+               risk_guard=None, fee_audit: dict | None = None) -> int:
         if not isinstance(report, ReconciliationReport) or observed_at_ms <= 0:
             raise ReconciliationStoreError("valid reconciliation report and timestamp required")
         differences = [
@@ -60,12 +68,24 @@ class ReconciliationStore:
             for d in report.differences
         ]
         mismatch = not report.consistent
+        audit = fee_audit or {}
+        audit_complete = bool(audit.get("complete", False))
+        audit_total = int(audit.get("total_fills", 0))
+        audit_checked = int(audit.get("checked_fills", 0))
+        unresolved = (len(audit.get("unresolved_fee_currency_trade_ids", ()))
+                      + len(audit.get("zero_fee_missing_currency_trade_ids", ()))
+                      + len(audit.get("unmatched_asset_movement_trade_ids", ())))
+        if min(audit_total, audit_checked, unresolved) < 0 or audit_checked > audit_total:
+            raise ReconciliationStoreError("invalid fee-audit counts")
         with self.db:
             cur = self.db.execute("""INSERT INTO reconciliation_runs
-                (observed_at_ms,consistent,checked_balances,checked_orders,differences_json,checked_trades)
-                VALUES(?,?,?,?,?,?)""",
+                (observed_at_ms,consistent,checked_balances,checked_orders,differences_json,
+                 checked_trades,fee_audit_complete,fee_audit_total_fills,
+                 fee_audit_checked_fills,fee_audit_unresolved_fills)
+                VALUES(?,?,?,?,?,?,?,?,?,?)""",
                 (observed_at_ms, int(report.consistent), report.checked_balances,
-                 report.checked_orders, json.dumps(differences, sort_keys=True), report.checked_trades))
+                 report.checked_orders, json.dumps(differences, sort_keys=True), report.checked_trades,
+                 int(audit_complete), audit_total, audit_checked, unresolved))
             run_id = int(cur.lastrowid)
             if mismatch:
                 reason = "reconciliation_mismatch"
@@ -83,20 +103,23 @@ class ReconciliationStore:
 
     def reset(self, *, operator_confirmed: bool, health_checks_passed: bool,
               history_coverage_attested: bool = False):
-        row = self.db.execute("""SELECT consistent,checked_balances,checked_orders,checked_trades
+        row = self.db.execute("""SELECT consistent,checked_balances,checked_orders,checked_trades,
+            fee_audit_complete,fee_audit_total_fills,fee_audit_checked_fills,fee_audit_unresolved_fills
             FROM reconciliation_runs ORDER BY run_id DESC LIMIT 1""").fetchone()
         # A balance-only comparison, or an empty-vs-empty order/trade comparison,
         # is not sufficient evidence to release the durable safety latch.
         if (not operator_confirmed or not health_checks_passed or not history_coverage_attested
-                or row is None or not row[0] or row[1] < 1 or row[2] < 1 or row[3] < 1):
+                or row is None or not row[0] or row[1] < 1 or row[2] < 1 or row[3] < 1
+                or not row[4] or row[5] < 1 or row[6] != row[5] or row[7] != 0):
             raise ReconciliationStoreError(
-                "reset requires operator confirmation, passed runtime checks, explicit history-coverage attestation and a consistent report with independently checked balances, orders and trades")
+                "reset requires operator confirmation, passed runtime checks, explicit history-coverage attestation, consistent balances/orders/trades, and complete fee-currency plus asset-movement audit for every local fill")
         self.db.execute("""UPDATE reconciliation_latch SET halted=0,reason='',
             updated_at_ms=CAST(strftime('%s','now') AS INTEGER)*1000 WHERE singleton=1""")
 
     def latest(self) -> dict | None:
         row = self.db.execute("""SELECT run_id,observed_at_ms,consistent,
-            checked_balances,checked_orders,differences_json,checked_trades
+            checked_balances,checked_orders,differences_json,checked_trades,
+            fee_audit_complete,fee_audit_total_fills,fee_audit_checked_fills,fee_audit_unresolved_fills
             FROM reconciliation_runs ORDER BY run_id DESC LIMIT 1""").fetchone()
         if row is None:
             return None
