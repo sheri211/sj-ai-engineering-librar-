@@ -48,7 +48,7 @@ Reusable engineering, research and operational knowledge for **SJ Autonomous Cry
 - Real BTCIRT experiment: 365-day public hourly range, 8,760 candles received, 8,759 closed slots, 100% observed coverage, 5 chronological OOS folds and 2,500 OOS predictions. Accuracy 45.24%, balanced accuracy 36.21%, always-flat baseline 16.12%, majority-class baseline 43.48%, and only 2 of 5 folds beat the majority baseline. Research eligibility is false; Brier 0.6218 and log-loss 1.0219. This is a research classification result, not trading PnL or a profitability claim. Promotion remains blocked by fold robustness and uncertified exchange-history completeness.
 
 ## Important status distinction
-This is an engineering knowledge base, **not yet a runnable trading bot**. The skill catalog is not 100% complete: all 102 skill slots have authored files, and all 100 remain draft pending source review and behavioral validation. A dedicated CI validator now checks this domain's skill metadata and structure. No live order capability is implemented or enabled by these documents.
+This is an engineering knowledge base, **not yet a runnable trading bot**. The skill catalog is not 100% complete: all 102 skill slots have authored files, and all 102 remain draft pending source review and behavioral validation. A dedicated CI validator now checks this domain's skill metadata and structure. No live order capability is implemented or enabled by these documents.
 
 ## Recommended implementation sequence
 1. Freeze official Nobitex endpoint/auth/permission contracts.
