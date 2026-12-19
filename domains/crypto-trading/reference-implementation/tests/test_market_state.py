@@ -74,6 +74,21 @@ class MarketStateTests(unittest.TestCase):
         self.assertEqual(report.observations[-1].composite_state,
                          "BALANCED_DISPLAYED_DEPTH")
 
+    def test_depth_contraction_episode_is_preserved_when_thin_book_label_wins(self):
+        for i in range(4):
+            self.add(1000 + i * 1000, bid_qty="10", ask_qty="10")
+        self.add(5000, bid_qty="4", ask_qty="4")
+        report = evaluate_market_state(
+            self.store, symbol="BTCIRT", start_ms=1000, end_ms=6000,
+            maximum_snapshot_gap_ms=2000, maximum_exchange_age_ms=100,
+            baseline_window=10, minimum_baseline=2,
+            depth_contraction_threshold="0.40")
+        self.assertEqual(len(report.liquidity_episodes), 1)
+        self.assertEqual(report.liquidity_episodes[0].event_count, 1)
+        self.assertLessEqual(report.liquidity_episodes[0].worst_depth_change_ratio,
+                             Decimal("-0.40"))
+        self.assertEqual(report.observations[-1].composite_state, "LIQUIDITY_STRESS")
+
     def test_configuration_rejects_bad_thresholds(self):
         with self.assertRaises(MarketStateError):
             evaluate_market_state(
