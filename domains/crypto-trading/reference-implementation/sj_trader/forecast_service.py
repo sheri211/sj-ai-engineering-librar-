@@ -107,7 +107,6 @@ def run_forecast_cycle(ledger: PredictionLedger, model_directory: str | Path,
     if now_ms<=0 or len(data)<21: raise ForecastServiceError("positive current time and at least 21 closed candles are required")
     if any(not isinstance(c,Candle) for c in data): raise ForecastServiceError("all candle records must be Candle instances")
     if any(b.timestamp_ms-a.timestamp_ms!=interval_ms for a,b in zip(data,data[1:])): raise ForecastServiceError("local candle history contains a gap or duplicate")
-    if any(c.timestamp_ms%interval_ms for c in data): raise ForecastServiceError("candle timestamps are not interval-aligned")
     if data[-1].timestamp_ms+interval_ms>now_ms: raise ForecastServiceError("latest candle has not closed yet")
     model,snapshot=load_active_model_snapshot(model_directory,interval_ms=interval_ms,symbol=symbol)
     model_version=snapshot.model_version
