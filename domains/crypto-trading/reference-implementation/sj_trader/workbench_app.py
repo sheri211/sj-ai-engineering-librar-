@@ -1028,7 +1028,7 @@ class Workbench(QMainWindow):
         row.addWidget(self.skill_content, 3)
         box.addLayout(row)
         try:
-            self.skill_catalog = load_skill_catalog(expected_count=100)
+            self.skill_catalog = load_skill_catalog(expected_count=102)
             self.skill_list.addItems([f"{s.name} — {s.status}" for s in self.skill_catalog])
             self.skill_state = QLabel(f"{len(self.skill_catalog)} مهارت بارگذاری شد؛ وضعیت اعتبارسنجی هر مورد در فهرست مشخص است.")
         except Exception as exc:
