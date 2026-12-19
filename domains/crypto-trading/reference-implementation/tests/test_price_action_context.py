@@ -11,6 +11,16 @@ class PriceActionContextTests(unittest.TestCase):
         report=build_multi_timeframe_price_action_context((one,five),as_of_time_ms=300001,left_bars=1,right_bars=1)
         self.assertEqual([x.completed_candle_count for x in report.timeframes],[5,1])
         self.assertEqual(report.timeframes[1].latest_available_time_ms,300001)
+    def test_unclosed_higher_timeframe_is_explicitly_unavailable(self):
+        one = TimeframeInput("1m", 60_000, tuple(c(1 + i * 60_000) for i in range(3)))
+        five = TimeframeInput("5m", 300_000, (c(1),))
+        report = build_multi_timeframe_price_action_context(
+            (one, five), as_of_time_ms=120_001, left_bars=1, right_bars=1
+        )
+        self.assertEqual(report.unavailable_timeframes, ("5m",))
+        self.assertEqual(len(report.timeframes), 1)
+        self.assertEqual(report.structural_alignment.value, "unknown")
+
     def test_future_candle_does_not_change_earlier_walk_forward_context(self):
         base=TimeframeInput("1m",60000,(c(1),c(60001),c(120001)))
         reports=build_walk_forward_price_action_contexts((base,),decision_times_ms=(60001,120001),left_bars=1,right_bars=1)
