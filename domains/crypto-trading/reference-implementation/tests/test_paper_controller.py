@@ -66,6 +66,29 @@ class ControllerTests(unittest.TestCase):
     with self.assertRaises(RiskRejected):
      self.risk.validate(**args)
 
+ def test_sized_buy_uses_fee_aware_sizing_and_risk_guard(self):
+  self.risk.reset(operator_confirmed=True,health_checks_passed=True)
+  result=self.controller.sized_buy(
+   BOOK,stop_price=D("99"),risk_fraction=D("0.000001"),
+   quantity_step=D("0.001"),min_quantity=D("0.001"),
+   min_notional_quote=D("1"),round_trip_cost_bps=D("20"),
+   now_ms=100000,client_id="sized-paper-buy-1")
+  self.assertGreater(result.sizing.quantity,D("0"))
+  self.assertLessEqual(result.sizing.estimated_loss_at_stop_quote,
+                       result.sizing.risk_budget_quote)
+  self.assertEqual(result.fill.side,"buy")
+  self.assertEqual(result.fill.quantity,result.sizing.quantity)
+  self.assertEqual(len(self.engine.account("100").fills),1)
+
+ def test_sized_buy_cannot_bypass_halted_risk_guard(self):
+  with self.assertRaises(RiskRejected):
+   self.controller.sized_buy(
+    BOOK,stop_price=D("99"),risk_fraction=D("0.000001"),
+    quantity_step=D("0.001"),min_quantity=D("0.001"),
+    min_notional_quote=D("1"),round_trip_cost_bps=D("20"),
+    now_ms=100000)
+  self.assertEqual(self.engine.account("100").fills,())
+
  def test_kill_switch_blocks_subsequent_order(self):
   self.risk.reset(operator_confirmed=True,health_checks_passed=True)
   self.risk.emergency_stop("test")
