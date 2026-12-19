@@ -1122,9 +1122,10 @@ class Workbench(QMainWindow):
         except CredentialStoreError as exc:
             self.api_state.setText("Credential Manager در دسترس نیست: " + str(exc))
         box.addWidget(QLabel(
-            "این کلاینت فقط چهار مسیر GET را می‌پذیرد: profile، wallets/list، "
-            "orders/list و trades/list. هیچ endpoint ثبت، لغو، برداشت یا انتقال ندارد. "
-            "برای API Key فقط مجوز READ بده. محدودیت IP را مطابق پنل نوبیتکس تنظیم کن."))
+            "این کلاینت چهار مسیر GET برای profile، wallets/list، orders/list و trades/list "
+            "و فقط یک POST خواندنی برای orders/status را می‌پذیرد. هیچ endpoint ثبت/لغو سفارش، "
+            "برداشت، انتقال یا Margin ندارد. برای اتصال اولیه فقط مجوز READ بده. "
+            "محدودیت IP را مطابق پنل نوبیتکس تنظیم کن."))
         box.addStretch()
         return page
 
