@@ -6,6 +6,7 @@ from sj_trader.news_agent import NewsReport,ValidatedNews
 from sj_trader.news_pipeline import NewsPipelineReport
 from sj_trader.news_sources import NewsIngestionReport
 from sj_trader.news_lineage import StoryLineage
+from sj_trader.news_source_registry import StorySourceAssessment
 from sj_trader.ml_forecaster import Forecast
 
 class AgentAdapterTests(unittest.TestCase):
@@ -33,6 +34,21 @@ class AgentAdapterTests(unittest.TestCase):
         report = NewsPipelineReport(ingestion, analysis, False, (lineage,))
         evidence = news_pipeline_evidence(report, reliability="0.9")
         self.assertEqual(evidence.status, "conflicted")
+        self.assertEqual(evidence.reliability, D("0"))
+
+    def test_unverified_story_sources_force_zero_news_reliability(self):
+        item = ValidatedNews("a", "https://a.example/story", 1000, 1.0,
+            "a"*64, 0.8, "positive", 0.9)
+        analysis = NewsReport((item,), (), 0.8, "validated_news_available")
+        ingestion = NewsIngestionReport((), 1, (), 0)
+        lineage = StoryLineage("story-2", 1, ("a",),
+            ("https://a.example/story",), (), False, None)
+        unverified = StorySourceAssessment(1, 0, 0, (), 0, (), "unverified",
+            "ownership not verified")
+        report = NewsPipelineReport(ingestion, analysis, False, (lineage,),
+            (("story-2", unverified),))
+        evidence = news_pipeline_evidence(report, reliability="0.9")
+        self.assertEqual(evidence.status, "unverified_sources")
         self.assertEqual(evidence.reliability, D("0"))
 
     def test_ml_adapter_does_not_invent_reliability(self):
