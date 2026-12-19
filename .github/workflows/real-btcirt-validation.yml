@@ -1,0 +1,67 @@
+name: Real BTCIRT out-of-sample ML validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/real-btcirt-validation.yml"
+      - "domains/crypto-trading/reference-implementation/scripts/run_real_btcirt_validation.py"
+      - "domains/crypto-trading/reference-implementation/sj_trader/ml_walk_forward.py"
+      - "domains/crypto-trading/reference-implementation/sj_trader/ml_forecaster.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-btcirt-validation
+  cancel-in-progress: false
+
+jobs:
+  btcirt-oos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: domains/crypto-trading/reference-implementation/pyproject.toml
+      - name: Install research package
+        working-directory: domains/crypto-trading/reference-implementation
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+      - name: Fetch one year of public BTCIRT hourly candles and run purged walk-forward OOS
+        working-directory: domains/crypto-trading/reference-implementation
+        shell: bash
+        run: |
+          set -o pipefail
+          TO_EPOCH=$(python -c "import time; print(int(time.time()))")
+          FROM_EPOCH=$(python -c "import time; print(int(time.time()) - 365*24*60*60)")
+          python scripts/run_real_btcirt_validation.py \
+            --from "$FROM_EPOCH" \
+            --to "$TO_EPOCH" \
+            --resolution 60 \
+            --database data/real-btcirt.sqlite3 \
+            --max-pages 1000 \
+            --min-train-candles 2000 \
+            --test-block-candles 500 \
+            --folds 5 \
+            --horizon 3 \
+            --edge-bps 12 \
+            --epochs 80 \
+            --output reports/real-btcirt-validation.json
+      - name: Upload reproducible dataset report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sj-trader-real-btcirt-oos-report
+          path: |
+            domains/crypto-trading/reference-implementation/reports/real-btcirt-validation.json
+            domains/crypto-trading/reference-implementation/data/real-btcirt.sqlite3
+          if-no-files-found: warn
+          retention-days: 30
