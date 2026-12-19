@@ -1,4 +1,5 @@
 from decimal import Decimal
+D = Decimal
 import unittest
 
 from sj_trader.backtest import (
