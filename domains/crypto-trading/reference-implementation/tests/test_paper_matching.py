@@ -29,17 +29,17 @@ class PaperMatchingTests(unittest.TestCase):
 
     def book(self, stamp):
         return OrderBook("BTCIRT",stamp,D("100"),
-            (BookLevel(D("99"),D("10")),),
-            (BookLevel(D("101"),D("10")),))
+            (BookLevel(D("99.9"),D("10")),),
+            (BookLevel(D("100.1"),D("10")),))
 
     def test_order_waits_for_configured_latency(self):
-        order = self.matcher.submit_limit("buy","3","101",now_ms=self.now)
+        order = self.matcher.submit_limit("buy","3","100.1",now_ms=self.now)
         early = self.matcher.process(order.order_id,self.book(self.now+100),now_ms=self.now+100)
         self.assertEqual(early.status,"NEW")
         self.assertEqual(self.engine.account("100").fills,())
 
     def test_visible_liquidity_participation_causes_partial_fills(self):
-        order = self.matcher.submit_limit("buy","3","101",now_ms=self.now)
+        order = self.matcher.submit_limit("buy","3","100.1",now_ms=self.now)
         first = self.matcher.process(order.order_id,self.book(self.now+500),
                                      now_ms=self.now+500)
         self.assertEqual(first.status,"PARTIALLY_FILLED")
@@ -58,8 +58,8 @@ class PaperMatchingTests(unittest.TestCase):
         self.assertEqual(result.filled,D("0"))
 
     def test_duplicate_client_id_is_idempotent(self):
-        a = self.matcher.submit_limit("buy","1","101",now_ms=self.now,client_id="same")
-        b = self.matcher.submit_limit("buy","1","101",now_ms=self.now,client_id="same")
+        a = self.matcher.submit_limit("buy","1","100.1",now_ms=self.now,client_id="same")
+        b = self.matcher.submit_limit("buy","1","100.1",now_ms=self.now,client_id="same")
         self.assertEqual(a.order_id,b.order_id)
 
 
