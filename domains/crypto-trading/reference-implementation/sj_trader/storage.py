@@ -8,12 +8,12 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from typing import Iterable
-from .market_data import PublicTrade
+from .market_data import PublicTrade, OrderBook
 from .candles import AggregatedCandle
 from .indicators import Candle
 from .dataset import HistoricalDatasetManifest, DatasetGap, build_dataset_manifest
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 class StoreError(RuntimeError):
     pass
@@ -167,6 +167,31 @@ class NobitexMarketStore:
             COMMIT;
             """)
 
+        if version < 4:
+            self._conn.executescript("""
+            BEGIN IMMEDIATE;
+            CREATE TABLE IF NOT EXISTS orderbook_snapshots (
+                id INTEGER PRIMARY KEY,
+                raw_batch_id INTEGER NOT NULL REFERENCES raw_batches(id),
+                symbol TEXT NOT NULL,
+                exchange_update_ms INTEGER NOT NULL,
+                captured_at_ms INTEGER NOT NULL,
+                UNIQUE(raw_batch_id,captured_at_ms)
+            );
+            CREATE INDEX IF NOT EXISTS orderbook_snapshot_symbol_time_idx
+                ON orderbook_snapshots(symbol,exchange_update_ms,captured_at_ms);
+            CREATE TABLE IF NOT EXISTS orderbook_levels (
+                snapshot_id INTEGER NOT NULL REFERENCES orderbook_snapshots(id) ON DELETE CASCADE,
+                side TEXT NOT NULL CHECK(side IN ('bid','ask')),
+                level_index INTEGER NOT NULL CHECK(level_index >= 0),
+                price TEXT NOT NULL,
+                quantity TEXT NOT NULL,
+                PRIMARY KEY(snapshot_id,side,level_index)
+            );
+            UPDATE schema_meta SET version=4 WHERE id=1;
+            COMMIT;
+            """)
+
     def schema_version(self) -> int:
         return int(self._conn.execute("SELECT version FROM schema_meta WHERE id=1").fetchone()[0])
 
@@ -236,6 +261,71 @@ class NobitexMarketStore:
         except Exception:
             self._conn.execute("ROLLBACK")
             raise
+
+    def store_orderbook_snapshot(self, *, book: OrderBook, raw_payload: bytes,
+                                  captured_at_ms: int) -> int:
+        """Persist a timestamped public order-book snapshot and its visible levels.
+
+        Identical payload bytes may be referenced by multiple capture timestamps;
+        this preserves repeated observations even when the book did not change.
+        """
+        if not isinstance(book, OrderBook) or not raw_payload:
+            raise StoreError("parsed OrderBook and raw payload are required")
+        if isinstance(captured_at_ms, bool) or not isinstance(captured_at_ms, int) or captured_at_ms <= 0:
+            raise StoreError("captured_at_ms must be a positive integer")
+        digest=hashlib.sha256(raw_payload).hexdigest()
+        self._conn.execute("BEGIN IMMEDIATE")
+        try:
+            existing=self._conn.execute(
+                "SELECT id FROM raw_batches WHERE venue='nobitex' AND endpoint=? AND symbol=? AND payload_sha256=?",
+                ("/v3/orderbook/"+book.symbol,book.symbol,digest)).fetchone()
+            if existing:
+                batch_id=int(existing["id"])
+            else:
+                cur=self._conn.execute(
+                    "INSERT INTO raw_batches(venue,endpoint,symbol,received_at_ms,exchange_watermark_ms,payload_sha256,raw_payload) VALUES('nobitex',?,?,?,?,?,?)",
+                    ("/v3/orderbook/"+book.symbol,book.symbol,captured_at_ms,
+                     book.last_update_ms,digest,sqlite3.Binary(raw_payload)))
+                batch_id=int(cur.lastrowid)
+            prior=self._conn.execute(
+                "SELECT id FROM orderbook_snapshots WHERE raw_batch_id=? AND captured_at_ms=?",
+                (batch_id,captured_at_ms)).fetchone()
+            if prior:
+                self._conn.execute("COMMIT")
+                return int(prior["id"])
+            cur=self._conn.execute(
+                "INSERT INTO orderbook_snapshots(raw_batch_id,symbol,exchange_update_ms,captured_at_ms) VALUES(?,?,?,?)",
+                (batch_id,book.symbol,book.last_update_ms,captured_at_ms))
+            snapshot_id=int(cur.lastrowid)
+            self._conn.executemany(
+                "INSERT INTO orderbook_levels(snapshot_id,side,level_index,price,quantity) VALUES(?,?,?,?,?)",
+                [(snapshot_id,"bid",i,str(level.price),str(level.quantity))
+                 for i,level in enumerate(book.bids)] +
+                [(snapshot_id,"ask",i,str(level.price),str(level.quantity))
+                 for i,level in enumerate(book.asks)])
+            self._conn.execute("COMMIT")
+            return snapshot_id
+        except Exception:
+            self._conn.execute("ROLLBACK")
+            raise
+
+    def orderbook_snapshot_rows(self, symbol: str, start_ms: int, end_ms: int):
+        """Return stored snapshot metadata; caller may fetch level rows by id."""
+        if end_ms <= start_ms:
+            raise StoreError("invalid order-book snapshot time range")
+        return tuple(self._conn.execute(
+            """SELECT s.*,b.payload_sha256,b.raw_payload
+               FROM orderbook_snapshots s JOIN raw_batches b ON b.id=s.raw_batch_id
+               WHERE s.symbol=? AND s.exchange_update_ms>=? AND s.exchange_update_ms<?
+               ORDER BY s.exchange_update_ms,s.captured_at_ms""",
+            (symbol,start_ms,end_ms)).fetchall())
+
+    def orderbook_snapshot_levels(self, snapshot_id: int):
+        if isinstance(snapshot_id,bool) or not isinstance(snapshot_id,int) or snapshot_id < 1:
+            raise StoreError("snapshot_id must be a positive integer")
+        return tuple(self._conn.execute(
+            "SELECT side,level_index,price,quantity FROM orderbook_levels WHERE snapshot_id=? ORDER BY side,level_index",
+            (snapshot_id,)).fetchall())
 
     def store_candles(self, symbol: str, candles: Iterable[AggregatedCandle],
                       source_batch_id: int | None=None):
