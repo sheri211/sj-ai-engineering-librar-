@@ -81,7 +81,9 @@ class TradeSnapshot:
         quantity, price, fee = (_money(self.quantity, "trade_quantity"),
                                 _money(self.price, "trade_price"),
                                 _money(self.fee, "trade_fee"))
-        if quantity <= 0 or price <= 0 or fee < 0 or self.timestamp_ms <= 0:
+        if (quantity <= 0 or price <= 0 or fee < 0
+                or isinstance(self.timestamp_ms, bool)
+                or not isinstance(self.timestamp_ms, int) or self.timestamp_ms <= 0):
             raise ReconciliationError("invalid trade quantity, price, fee or timestamp")
         object.__setattr__(self, "quantity", quantity)
         object.__setattr__(self, "price", price)
