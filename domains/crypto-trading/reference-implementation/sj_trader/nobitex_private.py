@@ -37,13 +37,17 @@ class ReadOnlyAccountSnapshot:
 class NobitexReadOnlyClient:
     """Private API adapter restricted to four GET routes. Cannot place/cancel orders."""
     def __init__(self, public_key: str, private_key: str, *, timeout: float = 12.0,
-                 transport=None, base_url: str = BASE_URL):
+                 transport=None, base_url: str = BASE_URL,
+                 pagination_interval_seconds: float = 2.05):
         if not (1 <= timeout <= 30):
             raise ValueError("timeout must be between 1 and 30 seconds")
+        if not 0 <= pagination_interval_seconds <= 60:
+            raise ValueError("pagination interval must be between 0 and 60 seconds")
         if base_url != BASE_URL:
             raise ValueError("production endpoint is fixed; custom hosts are disabled")
         self.public_key, self.private_key = public_key, private_key
         self.timeout, self.transport = timeout, transport or self._transport
+        self.pagination_interval_seconds = pagination_interval_seconds
 
     @staticmethod
     def _transport(request: Request, timeout: float):
@@ -112,7 +116,13 @@ class NobitexReadOnlyClient:
             raise ValueError("pagination bounds are invalid")
         collected: dict[str, dict] = {}
         trade_cursor = 1
+        last_request_monotonic = None
         for page in range(1, max_pages + 1):
+            if last_request_monotonic is not None:
+                wait = self.pagination_interval_seconds - (time.monotonic() - last_request_monotonic)
+                if wait > 0:
+                    time.sleep(wait)
+            last_request_monotonic = time.monotonic()
             query = dict(params)
             query["pageSize"] = page_size
             if path == "/market/orders/list":
@@ -139,7 +149,10 @@ class NobitexReadOnlyClient:
                 ids = [row.get("id") for row in rows]
                 if any(isinstance(x, bool) or not str(x).isdigit() for x in ids):
                     raise NobitexAPIError("trade pagination requires integer IDs")
-                next_cursor = max(int(x) for x in ids) + 1
+                numeric_ids = [int(x) for x in ids]
+                if numeric_ids != sorted(numeric_ids):
+                    raise NobitexAPIError("trade page is not ascending; refusing unsafe fromId continuation")
+                next_cursor = max(numeric_ids) + 1
                 if next_cursor <= trade_cursor:
                     raise NobitexAPIError("trade pagination cursor did not advance")
                 trade_cursor = next_cursor
