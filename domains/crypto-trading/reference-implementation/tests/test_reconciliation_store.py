@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from decimal import Decimal as D
 
-from sj_trader.reconciliation import BalanceSnapshot, reconcile_snapshots
+from sj_trader.reconciliation import BalanceSnapshot, OrderSnapshot, TradeSnapshot, reconcile_snapshots
 from sj_trader.reconciliation_store import ReconciliationStore, ReconciliationStoreError
 from sj_trader.risk import RiskGuard
 
@@ -43,10 +43,24 @@ class ReconciliationStoreTests(unittest.TestCase):
         self.store.record(mismatch, observed_at_ms=1000)
         with self.assertRaises(ReconciliationStoreError):
             self.store.reset(operator_confirmed=True, health_checks_passed=True)
-        consistent = reconcile_snapshots(
+        # A balance-only report is consistent but has no independent order/fill
+        # evidence, so it must never clear the safety latch.
+        balance_only = reconcile_snapshots(
             [BalanceSnapshot("btc", D("1"), D("0"))],
             [BalanceSnapshot("btc", D("1"), D("0"))], [], [])
-        self.store.record(consistent, observed_at_ms=2000)
+        self.store.record(balance_only, observed_at_ms=2000)
+        with self.assertRaises(ReconciliationStoreError):
+            self.store.reset(operator_confirmed=True, health_checks_passed=True)
+
+        order = OrderSnapshot("o1", "c1", "BTCIRT", "buy", "Done",
+                              D("0.1"), D("0.1"), D("0"))
+        trade = TradeSnapshot("t1", "o1", "BTCIRT", "buy",
+                              D("0.1"), D("100"), D("0"), 1700000000000)
+        complete_sample = reconcile_snapshots(
+            [BalanceSnapshot("btc", D("1"), D("0"))],
+            [BalanceSnapshot("btc", D("1"), D("0"))],
+            [order], [order], local_trades=[trade], remote_trades=[trade])
+        self.store.record(complete_sample, observed_at_ms=3000)
         with self.assertRaises(ReconciliationStoreError):
             self.store.reset(operator_confirmed=False, health_checks_passed=True)
         self.store.reset(operator_confirmed=True, health_checks_passed=True)
