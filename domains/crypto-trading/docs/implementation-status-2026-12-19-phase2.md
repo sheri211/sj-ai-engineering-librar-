@@ -9,6 +9,7 @@ Implemented:
 - Defaults are fail-closed: evidence created without those fields is unverified and abstains.
 - Only one specialist vote may be counted for an independence group. If two specialists use the same group, all votes in that group are excluded rather than selecting one arbitrarily.
 - Reused fingerprints across different source groups are rejected.
+- Independence-group IDs must also be present in an explicit Meta-Agent trust allowlist. The Workbench currently has an empty allowlist, so it abstains rather than trusting caller-supplied group names.
 - News pipeline evidence can become provenance-verified only when its accepted URLs belong to story lineages with at least two verified independent publisher/wire groups. The fingerprint is derived from the exact accepted canonical URLs.
 - ML and Order Flow adapters accept explicit provenance metadata but do not manufacture it. Order Flow remains neutral while the exchange's public trade-side semantics remain unverified.
 
@@ -22,7 +23,7 @@ Commits:
 Limitations:
 - Publisher ownership/editorial independence entries remain unverified by default. The news agent therefore normally abstains until the registry is populated with evidence.
 - Model weights are not statistically calibrated from independent out-of-sample observations.
-- A provenance flag is not a guarantee of statistical independence or predictive value; the group registry and fingerprints require controlled governance.
+- This is an application-level trust gate, not a cryptographic signature over immutable dataset/model artifacts. A provenance flag is not a guarantee of statistical independence or predictive value; the registry and fingerprints require controlled governance.
 
 ## 2. Forward Order Book collection and validation
 
