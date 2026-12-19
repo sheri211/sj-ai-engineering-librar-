@@ -236,14 +236,6 @@ class NobitexMarketStore:
         rows=tuple(trades)
         if any(not isinstance(x,PublicTrade) for x in rows):
             raise StoreError("trades must contain PublicTrade records")
-        if request_started_at_ms is None:
-            request_started_at_ms = captured_at_ms
-        if (isinstance(request_started_at_ms, bool)
-                or not isinstance(request_started_at_ms, int)
-                or request_started_at_ms <= 0
-                or request_started_at_ms > captured_at_ms):
-            raise StoreError("request_started_at_ms must be positive and no later than captured_at_ms")
-        request_duration_ms = captured_at_ms - request_started_at_ms
         digest=hashlib.sha256(raw_payload).hexdigest()
         self._conn.execute("BEGIN IMMEDIATE")
         try:
@@ -302,6 +294,14 @@ class NobitexMarketStore:
             raise StoreError("parsed OrderBook and raw payload are required")
         if isinstance(captured_at_ms, bool) or not isinstance(captured_at_ms, int) or captured_at_ms <= 0:
             raise StoreError("captured_at_ms must be a positive integer")
+        if request_started_at_ms is None:
+            request_started_at_ms = captured_at_ms
+        if (isinstance(request_started_at_ms, bool)
+                or not isinstance(request_started_at_ms, int)
+                or request_started_at_ms <= 0
+                or request_started_at_ms > captured_at_ms):
+            raise StoreError("request_started_at_ms must be positive and no later than captured_at_ms")
+        request_duration_ms = captured_at_ms - request_started_at_ms
         digest=hashlib.sha256(raw_payload).hexdigest()
         self._conn.execute("BEGIN IMMEDIATE")
         try:
