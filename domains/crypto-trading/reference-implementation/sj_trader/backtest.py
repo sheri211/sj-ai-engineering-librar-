@@ -93,6 +93,34 @@ class RejectedSignal:
     execution_time_ms: int | None
     stage: str
 
+    def __post_init__(self):
+        if (isinstance(self.decision_time_ms, bool)
+                or not isinstance(self.decision_time_ms, int)
+                or self.decision_time_ms <= 0):
+            raise BacktestError("rejected decision_time_ms must be a positive integer")
+        if not isinstance(self.reason, str) or not self.reason.strip():
+            raise BacktestError("rejection reason is required")
+        if not isinstance(self.side, SignalSide):
+            raise BacktestError("rejected side must be SignalSide")
+        if isinstance(self.quantity, (float, bool)):
+            raise BacktestError("rejected quantity must use Decimal or string values")
+        try:
+            quantity = self.quantity if isinstance(self.quantity, Decimal) else Decimal(str(self.quantity))
+        except (InvalidOperation, ValueError) as exc:
+            raise BacktestError("rejected quantity is invalid") from exc
+        if not quantity.is_finite() or quantity <= 0:
+            raise BacktestError("rejected quantity must be finite and positive")
+        object.__setattr__(self, "quantity", quantity)
+        if self.stage not in ("scheduling", "execution"):
+            raise BacktestError("rejection stage must be scheduling or execution")
+        if self.stage == "scheduling" and self.execution_time_ms is not None:
+            raise BacktestError("scheduling rejection cannot have an execution timestamp")
+        if self.stage == "execution":
+            if (isinstance(self.execution_time_ms, bool)
+                    or not isinstance(self.execution_time_ms, int)
+                    or self.execution_time_ms < self.decision_time_ms):
+                raise BacktestError("execution rejection requires a valid timestamp no earlier than decision")
+
 
 @dataclass(frozen=True)
 class EquityPoint:
