@@ -20,12 +20,12 @@ class CandlestickPatternTests(unittest.TestCase):
         self.assertIn(("doji", PatternBias.NEUTRAL), {(m.pattern, m.bias) for m in matches})
 
     def test_hammer_geometry(self):
-        self.assertIn(("hammer", PatternBias.BULLISH), self.names([c(1, 104, 105, 90, 103)]))
+        self.assertIn(("long_lower_shadow_small_body", PatternBias.NEUTRAL), self.names([c(1, 104, 105, 90, 103)]))
 
     def test_inverted_hammer_and_shooting_star_geometry(self):
         names = self.names([c(1, 101, 116, 100, 102)])
-        self.assertIn(("inverted_hammer", PatternBias.BULLISH), names)
-        self.assertIn(("shooting_star", PatternBias.BEARISH), names)
+        self.assertIn(("long_upper_shadow_small_body", PatternBias.NEUTRAL), names)
+        self.assertEqual(len([x for x in names if x[0] in ("inverted_hammer", "shooting_star")]), 0)
 
     def test_bullish_and_bearish_engulfing(self):
         bullish = [c(1, 105, 106, 99, 100), c(2, 98, 108, 97, 107)]
