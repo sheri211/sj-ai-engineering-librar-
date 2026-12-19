@@ -3,6 +3,7 @@ param(
     [string]$DataDirectory = (Join-Path $env:APPDATA "SJ\SJTrader")
 )
 $ErrorActionPreference = "Stop"
+if (Get-Process -Name "SJTrader" -ErrorAction SilentlyContinue) { throw "Close SJ Trader completely before running this data operation." }
 $manifestPath = Join-Path $BackupPath "manifest.json"
 if (-not (Test-Path -LiteralPath $manifestPath)) { throw "Backup manifest missing." }
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
