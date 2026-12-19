@@ -33,6 +33,7 @@ def test_http_and_userinfo_urls_are_rejected():
     registry = NewsSourceRegistry()
     assert not registry.assess("coindesk", "http://www.coindesk.com/story").host_matches_registry
     assert not registry.assess("coindesk", "https://user@www.coindesk.com/story").host_matches_registry
+    assert not registry.assess("coindesk", "https://www.coindesk.com:8443/story").host_matches_registry
 
 
 def test_ownership_without_editorial_independence_is_not_a_verified_vote():
