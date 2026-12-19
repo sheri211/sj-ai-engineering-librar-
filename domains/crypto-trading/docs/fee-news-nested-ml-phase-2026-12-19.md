@@ -102,3 +102,12 @@ The nested evaluator has unit tests on synthetic contiguous candles only. It has
 ## 7. Latest verification caveat
 
 A CI run on an intermediate commit found a defect in the unresolved-fee query (the query selected one column while the caller unpacked two). The query was corrected in commit `11d1947d9e18539d7566cecfc99b3a03f44ee864`. The current test workflow for that commit was queued at the time of this update. Do not mark the complete Windows/Ubuntu matrix as green until that run reaches a final successful conclusion.
+
+
+## 8. Additional correctness fixes
+
+- News ingestion now stages each publisher's accepted items and duplicate count until the entire feed has parsed successfully. If a later item is malformed, the feed transaction rolls back and no earlier partial items from that feed leak into the analyzer.
+- Added a regression test for the malformed-late-entry case.
+- A CI run exposed a fee-ledger query selecting only `trade_id` while the result consumer also needed `fee`. The query now selects both fields.
+- A separate CI run exposed an assertion that incorrectly expected GaussianNB candidates to have Softmax training epochs. The test now checks the two model families independently.
+- The latest full test workflow is running against commit `023e475b6b6a53e6d288db8d444c145cee5401a0`; final Windows and Ubuntu outcomes must be checked before declaring this phase green.
