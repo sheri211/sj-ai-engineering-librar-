@@ -97,9 +97,10 @@ class LocalAccountLedger:
                                   (currency.lower(), bucket)).fetchone()
         if opening is None:
             raise LocalLedgerError("movement references currency/bucket without opening balance")
-        prior = self.db.execute("SELECT COALESCE(SUM(CAST(delta AS NUMERIC)),0) FROM asset_journal WHERE currency=? AND bucket=?",
-                                (currency.lower(), bucket)).fetchone()[0]
-        if Decimal(str(opening[0])) + Decimal(str(prior)) + amount < 0:
+        prior_rows = self.db.execute("SELECT delta FROM asset_journal WHERE currency=? AND bucket=?",
+                                     (currency.lower(), bucket)).fetchall()
+        prior = sum((Decimal(item[0]) for item in prior_rows), Decimal(0))
+        if Decimal(opening[0]) + prior + amount < 0:
             raise LocalLedgerError("journal movement would make a local balance negative")
         try:
             self.db.execute("""INSERT INTO asset_journal
