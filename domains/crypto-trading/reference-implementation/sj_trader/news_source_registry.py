@@ -83,7 +83,9 @@ class NewsSourceRegistry:
         try:
             parsed = urlparse(url)
             host = (parsed.hostname or "").lower()
-            secure_url = parsed.scheme.lower() == "https" and bool(host) and parsed.username is None and parsed.password is None
+            secure_url = (parsed.scheme.lower() == "https" and bool(host)
+                          and parsed.username is None and parsed.password is None
+                          and parsed.port in (None, 443))
         except ValueError:
             host = ""
             secure_url = False
