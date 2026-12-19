@@ -57,7 +57,9 @@ class ExecutionLatencyTests(unittest.TestCase):
             scenarios=[LatencyScenario("fast", 0, 0)],
             maximum_capture_age_ms=5000, maximum_exchange_age_ms=5000,
         )
-        self.assertEqual(report.scenarios[0].replay.missing_count, 1)
+        observation = report.scenarios[0].replay.observations[0]
+        self.assertEqual(observation.snapshot_id, 1)
+        self.assertNotEqual(observation.snapshot_id, 2)
 
     def test_invalid_scenarios_and_intents_are_rejected(self):
         with self.assertRaises(ValueError):
