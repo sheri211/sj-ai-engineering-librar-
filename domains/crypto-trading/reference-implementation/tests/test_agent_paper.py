@@ -10,6 +10,10 @@ from sj_trader.market_data import BookLevel, OrderBook
 from sj_trader.paper import PaperTradingEngine
 from sj_trader.paper_controller import PaperExecutionController
 from sj_trader.risk import RiskGuard, RiskRejected
+from sj_trader.news_agent import NewsReport, ValidatedNews
+from sj_trader.news_pipeline import NewsPipelineReport
+from sj_trader.news_sources import NewsIngestionReport
+from sj_trader.news_lineage import StoryLineage
 
 
 class AgentPaperBridgeTests(unittest.TestCase):
@@ -64,6 +68,28 @@ class AgentPaperBridgeTests(unittest.TestCase):
         result = self.bridge.evaluate_specialists(flow,news,forecast,self.book,
                                                     now_ms=self.now)
         self.assertEqual(result.council.action,"BULLISH_BIAS")
+        self.assertFalse(result.executed)
+
+    def test_conflicted_news_lineage_forces_council_abstention(self):
+        flow = SimpleNamespace(signal="BUY_PRESSURE", volume_imbalance=D("0.8"),
+            depth_imbalance=D("0.7"), reasons=(), observed_at_ms=self.now, trade_count=20)
+        accepted = (
+            ValidatedNews("a", "https://a.example/story", self.now-1000, 1.0,
+                          "a"*64, 0.8, "positive", 0.9),
+            ValidatedNews("b", "https://b.example/story", self.now-2000, 1.0,
+                          "b"*64, 0.7, "positive", 0.8),
+        )
+        analysis = NewsReport(accepted, (), 0.75, "validated_news_available")
+        lineage = StoryLineage("story-1", 2, ("a", "b"),
+            ("https://a.example/story", "https://b.example/story"),
+            ("correction",), True, "manual review required")
+        news = NewsPipelineReport(NewsIngestionReport((), 2, (), 0),
+                                  analysis, False, (lineage,))
+        forecast = SimpleNamespace(label="up", probabilities=(0.05, 0.10, 0.85),
+                                   trained_samples=500)
+        result = self.bridge.evaluate_specialists(flow, news, forecast, self.book,
+                                                   now_ms=self.now, execute=True)
+        self.assertEqual(result.council.action, "ABSTAIN")
         self.assertFalse(result.executed)
 
     def test_stale_agent_evidence_abstains_without_execution(self):
