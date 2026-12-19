@@ -89,7 +89,7 @@ def news_pipeline_evidence(report: NewsPipelineReport, *, reliability: Decimal |
     result = news_evidence(filtered_report, reliability=reliability)
     if len(independent_groups) < 2:
         return replace(result, reliability=Decimal(0), status="unverified_sources")
-    group = "verified_news:" + "|".join(sorted(independent_groups))
+    group = "verified_news"
     fingerprint_material = "|".join(sorted(item.canonical_url for item in accepted))
     fingerprint = hashlib.sha256(fingerprint_material.encode("utf-8")).hexdigest()
     return replace(result, provenance_verified=True, independence_group=group,
