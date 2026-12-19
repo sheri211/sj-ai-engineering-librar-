@@ -1159,8 +1159,12 @@ class Workbench(QMainWindow):
         if (latest is None or not latest.get("consistent")
                 or latest.get("checked_balances", 0) < 1
                 or latest.get("checked_orders", 0) < 1
-                or latest.get("checked_trades", 0) < 1):
-            self.api_state.setText("آزادسازی ممنوع: گزارش سازگار با شواهد مستقل موجودی، سفارش و معامله لازم است.")
+                or latest.get("checked_trades", 0) < 1
+                or not latest.get("fee_audit_complete")
+                or latest.get("fee_audit_total_fills", 0) < 1
+                or latest.get("fee_audit_checked_fills", 0) != latest.get("fee_audit_total_fills", 0)
+                or latest.get("fee_audit_unresolved_fills", 0) != 0):
+            self.api_state.setText("آزادسازی ممنوع: علاوه بر موجودی/سفارش/معامله، ممیزی کامل ارز کارمزد و گردش دارایی تمام Fillها لازم است.")
             return
         if not self.account_ledger.has_opening_balances:
             self.api_state.setText("آزادسازی ممنوع: دفتر محلی و موجودی مبنا موجود نیست.")
@@ -1273,9 +1277,13 @@ class Workbench(QMainWindow):
         if self.account_ledger.has_opening_balances:
             try:
                 report = reconcile_account_snapshot(snapshot, local_balances=self.account_ledger.balances(), local_orders=self.account_ledger.orders(), local_trades=self.account_ledger.trades())
-                self.reconciliation_store.record(report, observed_at_ms=snapshot.observed_at_ms, risk_guard=self.risk)
+                fee_audit = self.account_ledger.fee_reconciliation_status()
+                self.reconciliation_store.record(
+                    report, observed_at_ms=snapshot.observed_at_ms,
+                    risk_guard=self.risk, fee_audit=fee_audit)
                 reconciliation_text = (f"نتیجه تطبیق رکوردهای مشاهده‌شده: consistent={report.consistent}; balances={report.checked_balances}; orders={report.checked_orders}; trades={report.checked_trades}. "
-                    "این شمارنده‌ها اثبات کامل‌بودن تاریخچه نیستند؛ واحد پول کارمزد هر Fill نیز هنوز مستقل تأیید نشده است.")
+                    f"ممیزی کارمزد: complete={fee_audit['complete']}; fills={fee_audit['checked_fills']}/{fee_audit['total_fills']}; unresolved={len(fee_audit['unresolved_fee_currency_trade_ids']) + len(fee_audit['zero_fee_missing_currency_trade_ids']) + len(fee_audit['unmatched_asset_movement_trade_ids'])}. "
+                    "کامل‌بودن تاریخچه و ارز کارمزد در سمت صرافی مستقلاً تضمین نشده است.")
                 if not report.checked_orders or not report.checked_trades:
                     reconciliation_text += "؛ سفارش/معامله بدون رکورد محلی مستقل، تأییدنشده است."
                 if not report.consistent:
