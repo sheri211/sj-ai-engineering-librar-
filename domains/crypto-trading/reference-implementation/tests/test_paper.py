@@ -62,6 +62,23 @@ class RiskTests(unittest.TestCase):
         with self.assertRaises(RiskRejected): guard.reset(operator_confirmed=False,health_checks_passed=True)
         guard.reset(operator_confirmed=True,health_checks_passed=True)
         guard.validate(side="buy",quantity=D("1"),price=D("10"),current_position_quote=D("0"),daily_pnl_quote=D("0"),spread_bps=D("1"),book_age_ms=1)
+
+    def test_kill_switch_survives_restart(self):
+        path=Path(self.tmp.name)/"risk.sqlite"
+        guard=RiskGuard(database=path)
+        guard.emergency_stop("reconciliation_mismatch")
+        guard.close()
+        restored=RiskGuard(database=path)
+        self.assertTrue(restored.halted)
+        self.assertEqual(restored.halt_reason,"reconciliation_mismatch")
+        with self.assertRaises(RiskRejected):
+            restored.reset(operator_confirmed=False,health_checks_passed=True)
+        restored.reset(operator_confirmed=True,health_checks_passed=True)
+        restored.close()
+        again=RiskGuard(database=path)
+        self.assertFalse(again.halted)
+        again.close()
+
     def test_daily_loss_trips_emergency_stop(self):
         guard=RiskGuard(); guard.reset(operator_confirmed=True,health_checks_passed=True)
         with self.assertRaises(RiskRejected):
