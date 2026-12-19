@@ -20,7 +20,7 @@ class OrderBookMicrostructureTests(unittest.TestCase):
         self.assertGreater(metrics.microprice_offset_bps,0)
         self.assertFalse(metrics.signed_trade_flow_measured)
     def test_balanced_top_level_quote_has_zero_imbalance(self):
-        metrics=analyze_order_book(self.make_book(bid1="1",ask1=str(Decimal("99")/Decimal("101"))),top_n=1)
+        metrics=analyze_order_book(self.make_book(bid1="101",ask1="99"),top_n=1)
         self.assertEqual(metrics.top_level_quote_imbalance,Decimal(0))
     def test_invalid_depth_window_rejected(self):
         for value in (0,-1,101,True,1.5):
