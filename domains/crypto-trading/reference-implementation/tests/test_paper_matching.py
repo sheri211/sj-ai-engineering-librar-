@@ -60,7 +60,7 @@ class PaperMatchingTests(unittest.TestCase):
         self.assertEqual(repeated.filled,D("2.00"))
         self.assertEqual(repeated.status,"PARTIALLY_FILLED")
 
-    def test_500_order_restart_soak(self):
+    def test_2000_order_dual_database_restart_soak(self):
         self.matcher.close()
         self.engine.close()
         self.engine = PaperTradingEngine(Path(self.tmp.name)/"soak-paper.sqlite",
@@ -68,7 +68,7 @@ class PaperMatchingTests(unittest.TestCase):
         self.controller = PaperExecutionController(self.engine,self.risk)
         self.matcher = PaperMatchingEngine(Path(self.tmp.name)/"soak-matching.sqlite",
             self.controller,latency_ms=0,participation_rate="1.0")
-        for index in range(500):
+        for index in range(2000):
             stamp = self.now + index + 1
             order = self.matcher.submit_limit("buy","0.01","100.1",
                 now_ms=stamp,client_id=f"soak-{index}")
@@ -76,14 +76,19 @@ class PaperMatchingTests(unittest.TestCase):
                 now_ms=stamp)
             self.assertEqual(result.status,"FILLED")
             # Restart the matcher periodically to exercise SQLite recovery.
-            if index % 50 == 49:
+            if index % 100 == 99:
                 self.matcher.close()
+                self.engine.close()
+                self.engine = PaperTradingEngine(Path(self.tmp.name)/"soak-paper.sqlite",
+                                                 initial_quote="1000000000")
+                self.controller = PaperExecutionController(self.engine,self.risk)
                 self.matcher = PaperMatchingEngine(Path(self.tmp.name)/"soak-matching.sqlite",
                     self.controller,latency_ms=0,participation_rate="1.0")
+                self.assertEqual(self.matcher.get(order.order_id).status,"FILLED")
         account = self.engine.account("100.1")
-        self.assertEqual(len(account.fills),500)
-        self.assertEqual(account.base_balance,D("5.00"))
-        self.assertEqual(len({fill.order_id for fill in account.fills}),500)
+        self.assertEqual(len(account.fills),2000)
+        self.assertEqual(account.base_balance,D("20.00"))
+        self.assertEqual(len({fill.order_id for fill in account.fills}),2000)
 
     def test_limit_price_prevents_execution_through_worse_ask(self):
         order = self.matcher.submit_limit("buy","1","100",now_ms=self.now)
