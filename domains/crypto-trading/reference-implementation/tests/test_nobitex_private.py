@@ -15,7 +15,7 @@ class ReadOnlyClientTests(unittest.TestCase):
                 "/market/trades/list":{"status":"ok","trades":[{"id":2,"srcCurrency":"btc","dstCurrency":"rls","amount":"0.01"}]},
             }[path]
             return 200, json.dumps(data).encode()
-        self.client=NobitexReadOnlyClient("cHVibGlj", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", transport=transport)
+        self.client=NobitexReadOnlyClient("cHVibGlj", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", transport=transport, pagination_interval_seconds=0)
     def test_account_snapshot_reads_four_allowlisted_routes(self):
         snap=self.client.account_snapshot()
         self.assertEqual(snap.profile["username"],"test")
