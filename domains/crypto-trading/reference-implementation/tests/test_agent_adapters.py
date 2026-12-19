@@ -2,7 +2,10 @@ import unittest
 from decimal import Decimal as D
 from sj_trader.agent_adapters import order_flow_evidence,news_evidence,news_pipeline_evidence,ml_evidence
 from sj_trader.order_flow_agent import OrderFlowReport
-from sj_trader.news_agent import NewsReport,ValidatedNews\nfrom sj_trader.news_pipeline import NewsPipelineReport\nfrom sj_trader.news_sources import NewsIngestionReport\nfrom sj_trader.news_lineage import StoryLineage
+from sj_trader.news_agent import NewsReport,ValidatedNews
+from sj_trader.news_pipeline import NewsPipelineReport
+from sj_trader.news_sources import NewsIngestionReport
+from sj_trader.news_lineage import StoryLineage
 from sj_trader.ml_forecaster import Forecast
 
 class AgentAdapterTests(unittest.TestCase):
