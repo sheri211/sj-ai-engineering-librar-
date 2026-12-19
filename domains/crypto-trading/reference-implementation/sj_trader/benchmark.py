@@ -10,7 +10,8 @@ def run_buy_and_hold(candles,config):
     if any(b.timestamp_ms-a.timestamp_ms!=config.interval_ms for a,b in zip(candles,candles[1:])):raise BacktestError("gap-free candles required")
     if any(c.timestamp_ms%config.interval_ms for c in candles):raise BacktestError("timestamps must align")
     fee=config.fee_bps/Decimal(10000);slip=config.slippage_bps/Decimal(10000)
-    price=candles[1].open*(Decimal(1)+slip);qty=config.initial_quote_balance/(price*(Decimal(1)+fee))
+    half_spread=config.spread_bps/Decimal(20000)
+    price=candles[1].open*(Decimal(1)+slip+half_spread);qty=config.initial_quote_balance/(price*(Decimal(1)+fee))
     cost=qty*price;buy_fee=cost*fee;cash=config.initial_quote_balance-cost-buy_fee
     fill=BacktestFill(candles[0].timestamp_ms+config.interval_ms,candles[1].timestamp_ms,SignalSide.BUY,qty,price,buy_fee)
     curve=[];peak=config.initial_quote_balance;dd=Decimal(0)
