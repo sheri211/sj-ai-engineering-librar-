@@ -3,7 +3,7 @@ import unittest
 
 from sj_trader.indicators import Candle
 from sj_trader.ml_forecaster import ForecastError
-from sj_trader.ml_model_selection import evaluate_nested_model_selection
+from sj_trader.ml_model_selection import evaluate_nested_model_selection, _block_bootstrap_lower_bound
 
 
 def candles(count=800, interval=60000):
@@ -49,6 +49,23 @@ class NestedModelSelectionTests(unittest.TestCase):
             self.assertLess(left.train_end_ms, right.test_start_ms)
         self.assertTrue(0 <= report.selected_log_loss)
         self.assertTrue(0 <= report.selected_brier <= 2)
+
+
+    def test_block_bootstrap_detects_only_robust_paired_accuracy_edges(self):
+        positive = [1] * 120 + [0] * 120
+        negative = [-1] * 120 + [0] * 120
+        positive_lower = _block_bootstrap_lower_bound(
+            positive, block_size=24, samples=500)
+        negative_lower = _block_bootstrap_lower_bound(
+            negative, block_size=24, samples=500)
+        self.assertGreater(positive_lower, 0)
+        self.assertLessEqual(negative_lower, 0)
+
+    def test_block_bootstrap_rejects_invalid_inputs(self):
+        with self.assertRaises(ValueError):
+            _block_bootstrap_lower_bound([], block_size=24)
+        with self.assertRaises(ValueError):
+            _block_bootstrap_lower_bound([1, 0], block_size=0)
 
     def test_rejects_gapped_history(self):
         rows = list(candles())
