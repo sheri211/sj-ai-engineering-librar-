@@ -6,7 +6,8 @@ from decimal import Decimal
 from .meta_agent import AgentEvidence, MetaAgent, MetaDecision
 from .paper_controller import PaperExecutionController
 from .market_data import OrderBook
-from .agent_adapters import order_flow_evidence, news_evidence, news_pipeline_evidence, ml_evidence\nfrom .news_pipeline import NewsPipelineReport
+from .agent_adapters import order_flow_evidence, news_evidence, news_pipeline_evidence, ml_evidence
+from .news_pipeline import NewsPipelineReport
 
 
 @dataclass(frozen=True)
