@@ -31,9 +31,9 @@ class AgentPaperBridgeTests(unittest.TestCase):
         self.book = OrderBook("BTCIRT",self.now,D("100"),
             (BookLevel(D("99.9"),D("2")),),(BookLevel(D("100.1"),D("2")),))
         self.evidence = [
-            AgentEvidence("technical","bullish",D("0.9"),D("1"),self.now,5),
-            AgentEvidence("flow","bullish",D("0.8"),D("1"),self.now,10),
-            AgentEvidence("ml","bullish",D("0.85"),D("1"),self.now,200),
+            AgentEvidence("technical","bullish",D("0.9"),D("1"),self.now,5,provenance_verified=True,independence_group="test-technical-source",evidence_fingerprint="technical-1"),
+            AgentEvidence("flow","bullish",D("0.8"),D("1"),self.now,10,provenance_verified=True,independence_group="test-flow-source",evidence_fingerprint="flow-1"),
+            AgentEvidence("ml","bullish",D("0.85"),D("1"),self.now,200,provenance_verified=True,independence_group="test-ml-source",evidence_fingerprint="ml-1"),
         ]
 
     def tearDown(self):
