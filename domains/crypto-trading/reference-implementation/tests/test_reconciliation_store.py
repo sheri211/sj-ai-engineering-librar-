@@ -62,10 +62,21 @@ class ReconciliationStoreTests(unittest.TestCase):
             [order], [order], local_trades=[trade], remote_trades=[trade])
         self.store.record(complete_sample, observed_at_ms=3000)
         with self.assertRaises(ReconciliationStoreError):
-            self.store.reset(operator_confirmed=False, health_checks_passed=True)
+            self.store.reset(operator_confirmed=True, health_checks_passed=True,
+                             history_coverage_attested=True)
+        fee_audit = {
+            "complete": True, "total_fills": 1, "checked_fills": 1,
+            "unresolved_fee_currency_trade_ids": (),
+            "zero_fee_missing_currency_trade_ids": (),
+            "unmatched_asset_movement_trade_ids": (),
+        }
+        self.store.record(complete_sample, observed_at_ms=4000, fee_audit=fee_audit)
+        with self.assertRaises(ReconciliationStoreError):
+            self.store.reset(operator_confirmed=False, health_checks_passed=True,
+                             history_coverage_attested=True)
         with self.assertRaises(ReconciliationStoreError):
             self.store.reset(operator_confirmed=True, health_checks_passed=True,
-                              history_coverage_attested=False)
+                             history_coverage_attested=False)
         self.store.reset(operator_confirmed=True, health_checks_passed=True,
                          history_coverage_attested=True)
         self.assertFalse(self.store.halted)
