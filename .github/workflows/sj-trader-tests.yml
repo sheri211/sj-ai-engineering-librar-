@@ -37,6 +37,22 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install package
         run: python -m pip install --upgrade pip && python -m pip install -e .
+      - name: Parse Windows backup and restore PowerShell scripts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $scripts = @(
+            "..\packaging\windows\backup-user-data.ps1",
+            "..\packaging\windows\restore-user-data.ps1",
+            "..\packaging\windows\sign-installer.ps1",
+            "scripts\build_windows.ps1",
+            "scripts\build_windows_installer.ps1"
+          )
+          foreach ($script in $scripts) {
+            $source = Get-Content -LiteralPath $script -Raw
+            [void][scriptblock]::Create($source)
+            Write-Host "PowerShell syntax OK: $script"
+          }
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Build distributable wheel with all skill assets
