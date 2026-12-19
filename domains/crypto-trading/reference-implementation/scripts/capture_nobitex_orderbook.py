@@ -49,6 +49,7 @@ def main(argv=None) -> int:
     failed = 0
     client = NobitexPublicMarketData()
     db_path = Path(args.database).expanduser()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with NobitexMarketStore(db_path) as store:
             while time.monotonic() < deadline:
