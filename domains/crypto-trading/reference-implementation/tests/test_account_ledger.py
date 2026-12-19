@@ -148,5 +148,28 @@ class LocalAccountLedgerTests(unittest.TestCase):
             self.ledger.record_trade(trade, source="export", fee_currency="rls",
                 fee_source_ref="statement-2", fee_recorded_at_ms=1700000002000)
 
+    def test_recorded_trade_builds_fee_aware_fill_and_reconciles_statement(self):
+        trade = TradeSnapshot("joined-t1", "joined-o1", "BTCIRT", "buy",
+            D("0.2"), D("1000"), D("0.001"), 1700000000000)
+        self.ledger.record_trade(trade, source="local-fill-export",
+            fee_currency="btc", fee_source_ref="statement-fee-row-1",
+            fee_recorded_at_ms=1700000001000)
+        self.ledger.post_movement(transaction_id="joined-t1", currency="btc",
+            bucket="available", delta="0.199", kind="net_fill_fee",
+            source_ref="statement-btc-row", created_at_ms=1700000001000)
+        self.ledger.post_movement(transaction_id="joined-t1", currency="rls",
+            bucket="available", delta="-200", kind="fill_settlement",
+            source_ref="statement-rls-row", created_at_ms=1700000001000)
+        fill = self.ledger.fee_aware_fill("joined-t1")
+        self.assertEqual(fill.fee_currency, "btc")
+        self.assertTrue(self.ledger.verify_recorded_trade_asset_movements("joined-t1").matched)
+
+    def test_unresolved_fee_currency_blocks_recorded_fill_reconciliation(self):
+        trade = TradeSnapshot("unresolved-t1", "unresolved-o1", "BTCIRT", "buy",
+            D("0.2"), D("1000"), D("0.001"), 1700000000000)
+        self.ledger.record_trade(trade, source="legacy-export")
+        with self.assertRaises(LocalLedgerError):
+            self.ledger.verify_recorded_trade_asset_movements("unresolved-t1")
+
 if __name__ == "__main__":
     unittest.main()
