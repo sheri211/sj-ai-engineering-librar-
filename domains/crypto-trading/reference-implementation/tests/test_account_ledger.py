@@ -5,6 +5,7 @@ from pathlib import Path
 
 from sj_trader.account_ledger import LocalAccountLedger, LocalLedgerError
 from sj_trader.reconciliation import BalanceSnapshot, OrderSnapshot, TradeSnapshot
+from sj_trader.fill_accounting import FeeAwareFill
 
 
 class LocalAccountLedgerTests(unittest.TestCase):
@@ -97,6 +98,23 @@ class LocalAccountLedgerTests(unittest.TestCase):
         self.assertEqual(self.ledger.orders(), (order,))
         self.assertEqual(self.ledger.trades(), (trade,))
 
+
+    def test_fill_movements_are_verified_against_independent_journal(self):
+        fill = FeeAwareFill("journal-fill", "o1", "buy", D("0.2"),
+            D("1000"), D("0.001"), "btc", 1700000000000, "local-fill-export")
+        self.ledger.post_movement(transaction_id="journal-fill", currency="btc",
+            bucket="available", delta="0.199", kind="net_fill_and_fee",
+            source_ref="account-statement-btc", created_at_ms=1700000000000)
+        self.ledger.post_movement(transaction_id="journal-fill", currency="rls",
+            bucket="available", delta="-200", kind="fill_settlement",
+            source_ref="account-statement-rls", created_at_ms=1700000000000)
+        report = self.ledger.verify_fill_asset_movements(fill)
+        self.assertTrue(report.matched)
+        self.ledger.post_movement(transaction_id="journal-fill", currency="rls",
+            bucket="available", delta="1", kind="incorrect_extra_credit",
+            source_ref="account-statement-adjustment", created_at_ms=1700000001000)
+        report = self.ledger.verify_fill_asset_movements(fill)
+        self.assertFalse(report.matched)
 
     def test_fee_currency_is_persisted_with_independent_provenance(self):
         trade = TradeSnapshot("fee-t1", "o1", "BTCIRT", "buy",
