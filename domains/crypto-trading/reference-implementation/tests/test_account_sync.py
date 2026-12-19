@@ -42,6 +42,7 @@ class AccountSyncTests(unittest.TestCase):
 
     def test_empty_local_order_and_trade_journals_are_marked_unverified(self):
         snapshot = SimpleNamespace(
+            observed_at_ms=1700000000000,
             wallets=({"currency":"btc","activeBalance":"0.5","blockedBalance":"0"},),
             orders=({"id":1,"type":"buy","status":"Done","amount":"0.1",
                      "matchedAmount":"0.1","fee":"0.001"},),
@@ -56,8 +57,27 @@ class AccountSyncTests(unittest.TestCase):
         self.assertEqual(report.checked_orders,0)
         self.assertEqual(report.checked_trades,0)
 
+    def test_old_local_trades_outside_exchange_three_day_window_are_not_compared(self):
+        snapshot = SimpleNamespace(
+            observed_at_ms=1700000000000,
+            wallets=({"currency":"btc","activeBalance":"0.5","blockedBalance":"0"},),
+            orders=(),
+            recent_trades=({"id":2,"orderId":1,"type":"buy","amount":"0.1",
+                            "price":"100","fee":"0.001","timestamp":"2023-11-14T22:13:20+00:00"},),
+        )
+        old_trade = parse_remote_trades(({
+            "id":9,"orderId":8,"type":"buy","amount":"0.1","price":"100",
+            "fee":"0.001","timestamp":"2020-01-01T00:00:00+00:00"
+        },))
+        report = reconcile_account_snapshot(snapshot,
+            local_balances=[BalanceSnapshot("btc",D("0.5"),D("0"))],
+            local_orders=(), local_trades=old_trade)
+        self.assertTrue(report.consistent)
+        self.assertEqual(report.checked_trades,0)
+
     def test_reconcile_account_snapshot_uses_all_three_ledgers(self):
         snapshot = SimpleNamespace(
+            observed_at_ms=1700000000000,
             wallets=({"currency":"btc","balance":"0.5","activeBalance":"0.5","blockedBalance":"0"},),
             orders=({"id":1,"type":"buy","status":"Done","amount":"0.1",
                      "matchedAmount":"0.1","fee":"0.001"},),
