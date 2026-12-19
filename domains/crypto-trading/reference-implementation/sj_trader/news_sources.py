@@ -101,7 +101,11 @@ class PersistentNewsCollector:
             content_hash TEXT PRIMARY KEY, canonical_url TEXT NOT NULL,
             source_id TEXT NOT NULL, published_at TEXT NOT NULL,
             first_seen_ms INTEGER NOT NULL)""")
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(news_seen)")}
+        if "title_hash" not in columns:
+            self.db.execute("ALTER TABLE news_seen ADD COLUMN title_hash TEXT")
         self.db.execute("CREATE INDEX IF NOT EXISTS idx_news_url ON news_seen(canonical_url)")
+        self.db.execute("CREATE INDEX IF NOT EXISTS idx_news_title_hash ON news_seen(title_hash, published_at)")
         self.db.execute("""CREATE TABLE IF NOT EXISTS news_feed_health(
             source_id TEXT PRIMARY KEY, last_attempt_ms INTEGER NOT NULL,
             last_success_ms INTEGER, consecutive_failures INTEGER NOT NULL,
@@ -188,8 +192,10 @@ class PersistentNewsCollector:
                     if exists:
                         feed_duplicates += 1
                         continue
-                    self.db.execute("INSERT INTO news_seen VALUES(?,?,?,?,?)",
-                                    (digest, canonical, feed.source_id, published, now_ms))
+                    self.db.execute("""INSERT INTO news_seen
+                        (content_hash,canonical_url,source_id,published_at,first_seen_ms,title_hash)
+                        VALUES(?,?,?,?,?,?)""",
+                        (digest, canonical, feed.source_id, published, now_ms, title_hash))
                     feed_accepted.append(NewsItem(canonical, title, published,
                         datetime.fromtimestamp(now_ms / 1000, timezone.utc).isoformat(),
                         feed.source_id, description))
