@@ -320,6 +320,21 @@ class NobitexMarketStore:
                ORDER BY s.exchange_update_ms,s.captured_at_ms""",
             (symbol,start_ms,end_ms)).fetchall())
 
+    def orderbook_snapshot_rows_by_capture(self, symbol: str, start_ms: int, end_ms: int):
+        """Return snapshots ordered by local capture time, not exchange event time.
+
+        This query is intended for point-in-time replay: captured_at_ms is the
+        earliest time the local research process could have observed a snapshot.
+        """
+        if not isinstance(symbol, str) or not symbol or end_ms <= start_ms or start_ms <= 0:
+            raise StoreError("invalid order-book capture time range")
+        return tuple(self._conn.execute(
+            """SELECT s.*,b.payload_sha256,b.raw_payload
+               FROM orderbook_snapshots s JOIN raw_batches b ON b.id=s.raw_batch_id
+               WHERE s.symbol=? AND s.captured_at_ms>=? AND s.captured_at_ms<?
+               ORDER BY s.captured_at_ms,s.id""",
+            (symbol,start_ms,end_ms)).fetchall())
+
     def orderbook_snapshot(self, snapshot_id: int):
         """Return one snapshot's metadata and ordered levels, or None if absent."""
         if isinstance(snapshot_id,bool) or not isinstance(snapshot_id,int) or snapshot_id < 1:
