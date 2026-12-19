@@ -116,6 +116,38 @@ class OrderBookReplayTests(unittest.TestCase):
         self.assertNotEqual(int(row["id"]), future)
         self.assertEqual(self.store.schema_version(), 5)
 
+
+    def test_execution_time_snapshot_is_used_without_lookahead(self):
+        decision_book = self.add_snapshot(10_100, update_ms=10_000)
+        execution_book = self.add_snapshot(10_900, update_ms=10_800)
+        after_execution = self.add_snapshot(11_100, update_ms=11_000)
+        report = replay_orderbook_decisions(
+            self.store,
+            symbol="BTCIRT",
+            decisions=(OrderBookDecision(
+                10_500, "buy", D("1"), observation_time_ms=11_000
+            ),),
+            maximum_capture_age_ms=2_000,
+            maximum_exchange_age_ms=2_000,
+        )
+        item = report.observations[0]
+        self.assertEqual(item.snapshot_id, execution_book)
+        self.assertNotEqual(item.snapshot_id, decision_book)
+        self.assertNotEqual(item.snapshot_id, after_execution)
+        self.assertEqual(item.decision_time_ms, 10_500)
+        self.assertEqual(item.observation_time_ms, 11_000)
+        self.assertEqual(item.status, "estimated")
+
+    def test_observation_time_cannot_precede_decision_time(self):
+        with self.assertRaises(ValueError):
+            replay_orderbook_decisions(
+                self.store,
+                symbol="BTCIRT",
+                decisions=(OrderBookDecision(
+                    10_500, "buy", D("1"), observation_time_ms=10_400
+                ),),
+            )
+
     def test_empty_and_invalid_inputs(self):
         empty = replay_orderbook_decisions(
             self.store, symbol="BTCIRT", decisions=()
