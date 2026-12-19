@@ -23,6 +23,7 @@ from sj_trader.research_runner import run_research, load_candles
 from sj_trader.ai_paper import AIPaperOrchestrator, AIPaperError
 from sj_trader.ml_forecaster import train_chronological_model
 from sj_trader.prediction_ledger import PredictionLedger
+from sj_trader.quality_monitor import evaluate_model_quality
 from sj_trader.forecast_service import (save_active_model_snapshot, load_active_model_snapshot, run_forecast_cycle)
 from sj_trader.paper import PaperTradingEngine, PaperTradingError
 from sj_trader.paper_controller import PaperExecutionController
@@ -244,6 +245,30 @@ class ForecastCycleWorker(QThread):
                 store.close()
 
 
+class ModelQualityWorker(QThread):
+    succeeded = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, model_version, window_size=100):
+        super().__init__()
+        self.model_version = model_version
+        self.window_size = window_size
+
+    def run(self):
+        ledger = None
+        try:
+            ledger = PredictionLedger(prediction_ledger_db())
+            report = evaluate_model_quality(
+                ledger, model_version=self.model_version, symbol="BTCIRT",
+                window_size=self.window_size, windows=3)
+            self.succeeded.emit(report)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+        finally:
+            if ledger is not None:
+                ledger.close()
+
+
 class Workbench(QMainWindow):
     def __init__(self, *, auto_start_market=True):
         super().__init__()
@@ -271,6 +296,7 @@ class Workbench(QMainWindow):
         self.account_worker = None
         self.ml_worker = None
         self.forecast_worker = None
+        self.quality_worker = None
         self.active_model_interval = None
         self.forecast_timer = QTimer(self)
         self.forecast_timer.setInterval(30000)
@@ -290,6 +316,7 @@ class Workbench(QMainWindow):
         self.tabs.addTab(self._security_tab(), "امنیت و API")
         self.tabs.addTab(self._skills_tab(), "کتابخانه مهارت‌ها")
         self.tabs.addTab(self._ml_tab(), "آزمایشگاه یادگیری ماشین")
+        self.tabs.addTab(self._quality_tab(), "سلامت مدل و Drift")
         self.setCentralWidget(self.tabs)
         self.timer = QTimer(self)
         self.timer.setInterval(5000)
@@ -612,6 +639,80 @@ class Workbench(QMainWindow):
         self.ml_train_button.setEnabled(True)
         self.ml_state.setText("آموزش رد شد؛ هیچ سفارشی اجرا نشد: " + message)
 
+    def _quality_tab(self):
+        page = QWidget()
+        box = QVBoxLayout(page)
+        box.addWidget(QLabel("پایش کیفیت مدل — فقط پیش‌بینی‌های بالغ و دارای برچسب واقعی؛ بدون آموزش مجدد یا سفارش‌گذاری."))
+        row = QHBoxLayout()
+        self.quality_resolution = QComboBox()
+        self.quality_resolution.addItems(list(RESOLUTIONS.keys()))
+        self.quality_resolution.setCurrentText("60")
+        self.quality_button = QPushButton("ارزیابی Drift و مقایسه پنجره‌ها")
+        self.quality_button.clicked.connect(self.run_quality_check)
+        row.addWidget(QLabel("بازه کندل مدل"))
+        row.addWidget(self.quality_resolution)
+        row.addWidget(self.quality_button)
+        box.addLayout(row)
+        self.quality_state = QLabel("برای ارزیابی، مدل ذخیره‌شده و حداقل ۳۰۰ پیش‌بینی بالغ لازم است.")
+        self.quality_state.setWordWrap(True)
+        box.addWidget(self.quality_state)
+        self.quality_details = QTextEdit()
+        self.quality_details.setReadOnly(True)
+        box.addWidget(self.quality_details)
+        box.addWidget(QLabel("هشدارها فقط گزارش می‌شوند. هر هشدار بحرانی یا پنجره ناکافی، ارتقای مدل به Paper را مسدود می‌کند؛ هیچ ارتقای خودکار، تعویض مدل یا تغییر وزن عامل‌ها انجام نمی‌شود."))
+        return page
+
+    def run_quality_check(self):
+        if self.quality_worker is not None and self.quality_worker.isRunning():
+            return
+        interval_ms = RESOLUTIONS[self.quality_resolution.currentText()]
+        try:
+            _model, snapshot = load_active_model_snapshot(
+                model_snapshot_dir(), interval_ms=interval_ms, symbol="BTCIRT")
+        except Exception as exc:
+            self.quality_state.setText("مدل ذخیره‌شده معتبر نیست: " + str(exc))
+            return
+        self.quality_button.setEnabled(False)
+        self.quality_state.setText("در حال ارزیابی پنجره‌های زمانی و Drift کلی/رژیمی در پس‌زمینه…")
+        self.quality_worker = ModelQualityWorker(snapshot.model_version, window_size=100)
+        self.quality_worker.succeeded.connect(self.quality_check_done)
+        self.quality_worker.failed.connect(self.quality_check_failed)
+        self.quality_worker.finished.connect(lambda: self.quality_button.setEnabled(True))
+        self.quality_worker.start()
+
+    def quality_check_done(self, report):
+        lines = [f"مدل: {report.model_version} | نماد: {report.symbol}",
+                 f"Drift کلی: {report.overall_drift_status}",
+                 f"ارتقای پژوهشی به Paper: {'مسدود' if report.promotion_blocked else 'از نظر این بررسی مسدود نیست؛ سایر شروط همچنان الزامی‌اند'}",
+                 "", "مقایسه زمانی (هر پنجره ۱۰۰ برچسب بالغ):"]
+        for window in report.windows:
+            lines.append(
+                f"{window.label}: n={window.samples} | accuracy={window.accuracy if window.accuracy is not None else '—'} "
+                f"| balanced={window.balanced_accuracy if window.balanced_accuracy is not None else '—'} "
+                f"| Brier={window.brier_score if window.brier_score is not None else '—'} "
+                f"| log-loss={window.log_loss if window.log_loss is not None else '—'} "
+                f"| {window.start_ms}..{window.end_ms}")
+        lines.extend(["", "Drift به تفکیک رژیم:"])
+        for item in report.regime_drift.slices:
+            lines.append(
+                f"{item.regime}: status={item.status} | labelled={item.labelled_samples} "
+                f"| baseline={item.baseline_samples} | current={item.current_samples}")
+        if not report.regime_drift.slices:
+            lines.append("رژیم ثبت‌شده کافی وجود ندارد؛ داده‌های قدیمی بدون metadata به‌صورت خودکار برچسب‌گذاری نمی‌شوند.")
+        lines.extend(["", "هشدارها:"])
+        if report.alerts:
+            for alert in report.alerts:
+                lines.append(f"[{alert.severity}] {alert.code}: {alert.message}")
+        else:
+            lines.append("در پنجره‌های بررسی‌شده هشدار آستانه‌ای ثبت نشد؛ این به معنی اثبات سودآوری نیست.")
+        self.quality_details.setPlainText("\n".join(lines))
+        self.quality_state.setText(
+            f"ارزیابی تمام شد | پیش‌بینی بالغ: {report.windows[-1].samples if report.windows else 0} در آخرین پنجره "
+            f"| هشدار: {len(report.alerts)} | Promotion blocked: {report.promotion_blocked}")
+
+    def quality_check_failed(self, message):
+        self.quality_state.setText("ارزیابی کیفیت انجام نشد: " + message)
+
     def _ai_paper_tab(self):
         page = QWidget()
         box = QVBoxLayout(page)
@@ -927,7 +1028,7 @@ class Workbench(QMainWindow):
     def closeEvent(self, event):
         self.timer.stop()
         self.forecast_timer.stop()
-        for worker in (self.market_worker, self.dataset_worker, self.research_worker, self.account_worker, self.ml_worker, self.forecast_worker):
+        for worker in (self.market_worker, self.dataset_worker, self.research_worker, self.account_worker, self.ml_worker, self.forecast_worker, self.quality_worker):
             if worker is not None and worker.isRunning():
                 worker.wait(30000)
                 if worker.isRunning():
