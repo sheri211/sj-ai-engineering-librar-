@@ -16,6 +16,7 @@ class NewsSourceProfile:
     canonical_host: str
     publisher_group: str
     ownership_verified: bool = False
+    editorial_independence_verified: bool = False
     wire_parent: str | None = None
     wire_relationship_verified: bool = False
     confidence: float = 0.0
@@ -80,21 +81,27 @@ class NewsSourceRegistry:
     def assess(self, source_id: str, url: str) -> SourceAssessment:
         profile = self._by_id.get(source_id)
         try:
-            host = (urlparse(url).hostname or "").lower()
+            parsed = urlparse(url)
+            host = (parsed.hostname or "").lower()
+            secure_url = parsed.scheme.lower() == "https" and bool(host) and parsed.username is None and parsed.password is None
         except ValueError:
             host = ""
+            secure_url = False
         if profile is None:
             return SourceAssessment(source_id, "unknown:" + (source_id or "empty"),
                 False, False, False, 0.0, False, "Unknown source; zero trust by default.")
-        host_matches = host == profile.canonical_host.lower()
+        host_matches = secure_url and host == profile.canonical_host.lower()
         if not host_matches:
             return SourceAssessment(source_id, profile.publisher_group, True,
                 False, False, 0.0, False, "Feed host does not match registered canonical host.")
-        provenance_verified = profile.ownership_verified and (
-            profile.wire_parent is None or profile.wire_relationship_verified)
+        provenance_verified = (
+            profile.ownership_verified
+            and profile.editorial_independence_verified
+            and (profile.wire_parent is None or profile.wire_relationship_verified)
+        )
         eligible = provenance_verified and profile.confidence > 0
-        reason = ("Verified provenance profile." if eligible else
-                  "Publisher identity is listed, but ownership/wire independence is not verified.")
+        reason = ("Ownership, editorial independence and wire relationships are verified." if eligible else
+                  "Ownership, editorial independence, or wire relationships are not fully verified.")
         return SourceAssessment(source_id, profile.publisher_group, True,
             True, provenance_verified, profile.confidence if provenance_verified else 0.0,
             eligible, reason)
