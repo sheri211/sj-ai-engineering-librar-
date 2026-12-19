@@ -32,7 +32,7 @@ Threshold defaults are engineering alert thresholds, not universal statistical s
 Insufficient samples, missing regime metadata, or warming-up drift windows are not represented as a clean bill of health.
 
 ## Alert and promotion policy
-Critical quality alerts and incomplete evidence set the report's `promotion_blocked` flag. `PaperPromotionGate` additionally requires `PromotionEvidence.quality_guard_passed=True`; its default is `False`. This is an explicit fail-closed evidence field. The caller must compute and review the quality report and deliberately provide a positive evidence result. No scheduler or model cycle calls the promotion gate automatically.
+Critical quality alerts and incomplete evidence set the report's `promotion_blocked` flag. `PaperPromotionGate` additionally requires a concrete `PromotionEvidence.quality_report`. Its default is `None`, which blocks promotion. The gate calls `promotion_quality_blockers()` itself; callers cannot replace the report with a boolean assertion. A report containing insufficient evidence, critical alerts, warming-up regimes or incomplete regime metadata blocks eligibility. No scheduler or model cycle calls the promotion gate automatically.
 
 A clear diagnostic report does not by itself establish strategy profitability, execution quality, or eligibility for Live. Existing independent walk-forward, data provenance, duration, regime coverage, test and drift requirements remain in force.
 
