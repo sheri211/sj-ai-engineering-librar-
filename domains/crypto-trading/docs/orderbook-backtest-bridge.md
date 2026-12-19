@@ -4,9 +4,10 @@
 
 The BTCIRT research runner can now attach locally captured order-book depth
 observations to accepted fills from each out-of-sample walk-forward fold.
-This joins the strategy's signal decision timestamp and requested base
-quantity to the latest snapshot that was locally captured no later than that
-decision. The replay still checks exchange timestamp and both freshness limits.
+This retains the strategy's signal decision timestamp and requested base
+quantity, but selects the latest snapshot locally captured no later than the
+simulated next-bar execution timestamp. The replay still checks exchange
+timestamp and both freshness limits.
 
 ## What the report means
 
@@ -33,10 +34,14 @@ or place orders.
 1. **Not actual execution.** A visible-depth sweep is a hypothetical estimate.
    It does not model hidden liquidity, queue priority, cancellations, matching
    engine latency, or the user's actual order acceptance.
-2. **Decision-time liquidity, not next-open liquidity.** The OHLC backtest
-   executes at the next candle open. The bridge deliberately uses only a
-   snapshot available at signal decision time. It is a pre-trade liquidity
-   diagnostic, not a reconstruction of the later next-open book.
+2. **Next-open snapshot, not actual matching-engine execution.** The OHLC
+   backtest executes at the next candle open. The bridge selects a snapshot
+   available by that simulated execution timestamp, so it can reflect book
+   changes after the signal decision without look-ahead. It still does not
+   model network/processing latency, book changes during order transit, queue
+   position, or actual matching-engine fills. The next-open timestamp is a
+   simulation reference, not proof the user's order could have reached the
+   exchange at that exact instant.
 3. **Accepted fills only.** The current `BacktestResult` retains rejected
    signal reasons but not their side and requested quantity. Rejected signals
    are therefore excluded from this bridge's denominator. Coverage must not
