@@ -93,6 +93,14 @@ class LocalAccountLedger:
         if not kind or not source_ref or created_at_ms <= 0:
             raise LocalLedgerError("kind, source reference and timestamp are required")
         row = (transaction_id, currency.lower(), bucket, str(amount), kind, source_ref, created_at_ms)
+        opening = self.db.execute("SELECT amount FROM opening_balances WHERE currency=? AND bucket=?",
+                                  (currency.lower(), bucket)).fetchone()
+        if opening is None:
+            raise LocalLedgerError("movement references currency/bucket without opening balance")
+        prior = self.db.execute("SELECT COALESCE(SUM(CAST(delta AS NUMERIC)),0) FROM asset_journal WHERE currency=? AND bucket=?",
+                                (currency.lower(), bucket)).fetchone()[0]
+        if Decimal(str(opening[0])) + Decimal(str(prior)) + amount < 0:
+            raise LocalLedgerError("journal movement would make a local balance negative")
         try:
             self.db.execute("""INSERT INTO asset_journal
                 (entry_id,transaction_id,currency,bucket,delta,kind,source_ref,created_at_ms)
