@@ -96,7 +96,9 @@ This model does not meet the previously discussed 70% accuracy ambition. Its agg
 - API credentials remain in Windows Credential Manager.
 - Read-only private API access only.
 - Any mismatch or reconciliation failure trips the durable RiskGuard stop.
-- The reconciliation latch is not cleared automatically. An operator must review a consistent latest report and explicitly confirm reset.
+- The reconciliation latch is not cleared automatically. Reset requires a fresh (under five minutes) consistent report with independently checked balances, orders and trades, a nonempty local ledger, runtime checks, and an explicit human attestation that the local order history and the rolling three-day trade history cover the full comparison window. The UI cannot independently prove that source completeness claim.
+- The reconciliation reset action cannot clear unrelated manual kill-switch or daily-loss stops.
+- A matching numeric `fee` field is not proof of fee-currency equivalence. Nobitex's currently normalized response does not provide a verified fee-currency field in this implementation. Asset-level journal movements can affect balance reconciliation, but per-fill fee denomination is explicitly not certified.
 - Paper matching and agent analysis cannot bypass the RiskGuard.
 
 ## 6. Verification still required
