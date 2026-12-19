@@ -10,7 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from .backtest import SignalSide
 from .orderbook_replay import OrderBookDecision, OrderBookReplayReport, replay_orderbook_decisions
 
 
