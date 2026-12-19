@@ -62,6 +62,25 @@ class NewsCollectorTests(unittest.TestCase):
         finally:
             collector.close()
 
+    def test_feed_with_late_invalid_entry_is_atomic(self):
+        broken = b"""<rss version="2.0"><channel>
+        <item><title>Valid first item</title><link>https://news.example/valid</link>
+        <pubDate>Sat, 19 Dec 2026 10:00:00 +0000</pubDate><description>Valid.</description></item>
+        <item><title>Invalid second item</title><link>https://news.example/invalid</link>
+        <description>Missing publication timestamp.</description></item>
+        </channel></rss>"""
+        collector = PersistentNewsCollector(self.path,
+            (NewsFeed("publisher-a", "https://news.example/rss"),),
+            fetcher=lambda url: (broken, url))
+        try:
+            report = collector.collect(now_ms=1797675000000)
+            self.assertEqual(len(report.items), 0)
+            self.assertEqual(len(report.rejected_feeds), 1)
+            self.assertEqual(collector.db.execute("SELECT COUNT(*) FROM news_seen").fetchone()[0], 0)
+            self.assertEqual(collector.source_health()[0].consecutive_failures, 1)
+        finally:
+            collector.close()
+
     def test_inactive_feed_is_not_requested(self):
         collector = PersistentNewsCollector(self.path,
             (NewsFeed("disabled", "https://news.example/rss", False),), fetcher=self.fetcher)
