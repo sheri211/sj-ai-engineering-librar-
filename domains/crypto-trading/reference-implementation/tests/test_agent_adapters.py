@@ -1,8 +1,8 @@
 import unittest
 from decimal import Decimal as D
-from sj_trader.agent_adapters import order_flow_evidence,news_evidence,ml_evidence
+from sj_trader.agent_adapters import order_flow_evidence,news_evidence,news_pipeline_evidence,ml_evidence
 from sj_trader.order_flow_agent import OrderFlowReport
-from sj_trader.news_agent import NewsReport,ValidatedNews
+from sj_trader.news_agent import NewsReport,ValidatedNews\nfrom sj_trader.news_pipeline import NewsPipelineReport\nfrom sj_trader.news_sources import NewsIngestionReport\nfrom sj_trader.news_lineage import StoryLineage
 from sj_trader.ml_forecaster import Forecast
 
 class AgentAdapterTests(unittest.TestCase):
@@ -16,6 +16,21 @@ class AgentAdapterTests(unittest.TestCase):
         item=ValidatedNews("src","https://example.com/a",1000,1.0,"a"*64,1.0,"positive",0.9)
         report=NewsReport((item,),(),1.0,"insufficient_verified_news")
         self.assertEqual(news_evidence(report,reliability="1").status,"insufficient_news")
+
+    def test_conflicted_pipeline_lineage_blocks_news_evidence(self):
+        items = (
+            ValidatedNews("a", "https://a.example/story", 1000, 1.0, "a"*64, 0.8, "positive", 0.9),
+            ValidatedNews("b", "https://b.example/story", 2000, 1.0, "b"*64, 0.6, "positive", 0.8),
+        )
+        analysis = NewsReport(items, (), 0.7, "validated_news_available")
+        ingestion = NewsIngestionReport((), 2, (), 0)
+        lineage = StoryLineage("story-1", 2, ("a", "b"),
+            ("https://a.example/story", "https://b.example/story"),
+            ("correction",), True, "manual review required")
+        report = NewsPipelineReport(ingestion, analysis, False, (lineage,))
+        evidence = news_pipeline_evidence(report, reliability="0.9")
+        self.assertEqual(evidence.status, "conflicted")
+        self.assertEqual(evidence.reliability, D("0"))
 
     def test_ml_adapter_does_not_invent_reliability(self):
         forecast=Forecast("up",(0.1,0.2,0.7),0.7,"v1",500,100,"b"*64)
