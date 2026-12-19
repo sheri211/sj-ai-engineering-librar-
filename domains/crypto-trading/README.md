@@ -1,6 +1,6 @@
 # SJ Quant Trading Domain
 
-> **Current status (2026-12-19):** The authoritative baseline audit is [audit-0-100-2026-12-19.md](docs/audit-0-100-2026-12-19.md). Phase-2 additions are tracked in [local-ledger-paper-agent-ml-phase-2.md](docs/local-ledger-paper-agent-ml-phase-2.md). A real one-year BTCIRT hourly OOS experiment completed (8,760 candles; 2,500 OOS predictions; Accuracy 45.24%; Balanced Accuracy 36.21%; majority-class baseline 43.48%; only 2/5 folds beat baseline, so research eligibility is false); see [the reproducible report](docs/results/real-btcirt-oos-2026-12-19.json). Independent local ledger import, reconciliation controls, persistent Paper Limit Matching and a fail-closed Agent Bridge are now present. This is still **not** a production-ready autonomous trading bot: private-account verification, complete local fills import from the user's own source, validated live news, exchange-history completeness certification, Windows release signing and all live-order capability remain unapproved/unimplemented.
+> **Current status (2026-12-19):** The baseline product-completion audit scores 43/100 for the goal of an autonomous live trading bot; see [audit-0-100-2026-12-19.md](docs/audit-0-100-2026-12-19.md). The expanded [open-source trading-system benchmark](docs/open-source-trading-benchmark-2026-12-19.md) reviews Freqtrade, Hummingbot, NautilusTrader, Jesse, OctoBot, CCXT, QuantConnect LEAN, Superalgos, Qlib, FinRL, VectorBT and Nobitex-specific projects. Selected original patterns have been added: moving-block Monte Carlo stress on chronological OOS equity curves and a durable, idempotent observed-order event journal. The private Nobitex client is read-only (account/history and read-only order-status lookup); there is still no order-placement/cancellation route. Real read-only account verification, forward order-book capture, end-to-end OOS Monte Carlo report validation, Windows installer smoke tests and any live execution approval remain outstanding.
 
 Reusable engineering, research and operational knowledge for **SJ Autonomous Crypto Trader**, initially targeting Nobitex spot markets.
 
@@ -61,11 +61,11 @@ The reference implementation is scoped to **Nobitex BTCIRT spot**:
 - Public Nobitex order-book and recent-trades read adapter.
 - Decimal-safe technical indicators (SMA, EMA, RSI, MACD, ATR, ADX, Bollinger Bands).
 - Trade-to-OHLCV aggregation with UTC boundaries and incomplete-candle marking.
-- No authenticated private API, order placement, withdrawal or transfer functionality in this research stage.
+- Optional authenticated private API is restricted to profile, wallet, order-history, trade-history and read-only order-status lookup; no order placement, cancellation, margin, withdrawal or transfer capability is exposed.
 
 See [Nobitex candle pipeline](docs/nobitex-candle-data-pipeline.md), [technical indicators contract](docs/technical-indicators-engine.md), and [market intelligence requirements](docs/market-intelligence-and-forecasting.md).
 
-The reference test suite passed through GitHub Actions on Windows and Ubuntu with Python 3.11 and 3.12: 107 tests in each of the four matrix jobs (428 successful test executions). This validates the tested code paths, not live Nobitex data completeness or production trading readiness; exchange payload behavior, rate limits and real-world data continuity still require monitored validation.
+The reference suite is continuously tested on Windows and Ubuntu through GitHub Actions, including the Persian desktop UI smoke test. Check the latest workflow run before treating a specific commit as green. Unit tests validate code paths, not live Nobitex data completeness or production trading readiness; exchange payload behavior, rate limits and real-world data continuity still require monitored validation.
 
 - SQLite local market store for Nobitex raw public payloads, normalized trades, OHLCV candles, ingestion runs and data-gap records. See [Nobitex local market store](docs/nobitex-local-market-store.md).
 - Exact response replay is idempotent; overlapping recent-trade windows are not falsely deduplicated because the current parsed contract has no stable trade ID.
