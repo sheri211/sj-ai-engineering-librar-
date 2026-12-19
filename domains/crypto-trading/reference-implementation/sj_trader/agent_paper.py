@@ -6,6 +6,7 @@ from decimal import Decimal
 from .meta_agent import AgentEvidence, MetaAgent, MetaDecision
 from .paper_controller import PaperExecutionController
 from .market_data import OrderBook
+from .agent_adapters import order_flow_evidence, news_evidence, ml_evidence
 
 
 @dataclass(frozen=True)
@@ -37,3 +38,14 @@ class AgentPaperBridge:
             side = "buy" if decision.action == "BULLISH_BIAS" else "sell"
             fill = self.paper.market_order(side, self.quantity, book, now_ms=now_ms)
         return AgentPaperResult(decision, fill, fill is not None)
+
+    def evaluate_specialists(self, flow_report, news_report, forecast, book: OrderBook, *,
+                             now_ms: int, reliability: Decimal | str = "0.75",
+                             execute: bool = False) -> AgentPaperResult:
+        """Adapt actual specialist reports into the same governed council contract."""
+        evidence = [
+            order_flow_evidence(flow_report, reliability=reliability),
+            news_evidence(news_report, reliability=reliability),
+            ml_evidence(forecast, observed_at_ms=now_ms, reliability=reliability),
+        ]
+        return self.evaluate(evidence, book, now_ms=now_ms, execute=execute)
