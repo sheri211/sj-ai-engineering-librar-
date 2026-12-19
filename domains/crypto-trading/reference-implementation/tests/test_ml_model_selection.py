@@ -27,9 +27,13 @@ class NestedModelSelectionTests(unittest.TestCase):
             min_train_candles=500, test_block_candles=30, max_folds=3)
         self.assertEqual(len(report.folds), 3)
         for fold in report.folds:
-            self.assertEqual(len(fold.candidate_scores), 9)
+            self.assertEqual(len(fold.candidate_scores), 15)
             self.assertTrue(any(score.name.startswith("gaussian_nb_")
                                 for score in fold.candidate_scores))
+            self.assertTrue(any(score.name.startswith("decision_tree_")
+                                for score in fold.candidate_scores))
+            self.assertEqual(sum(score.name.startswith("decision_tree_")
+                                 for score in fold.candidate_scores), 6)
             self.assertTrue(any(score.name.startswith("softmax_")
                                 for score in fold.candidate_scores))
             self.assertTrue(all(score.epochs == 160 for score in fold.candidate_scores
