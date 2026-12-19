@@ -114,7 +114,7 @@ class OrderBookReplayTests(unittest.TestCase):
         self.assertEqual(int(row["id"]), latest)
         self.assertNotEqual(int(row["id"]), older)
         self.assertNotEqual(int(row["id"]), future)
-        self.assertEqual(self.store.schema_version(), 5)
+        self.assertEqual(self.store.schema_version(), 6)
 
 
     def test_execution_time_snapshot_is_used_without_lookahead(self):
