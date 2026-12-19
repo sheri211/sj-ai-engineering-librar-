@@ -209,6 +209,6 @@ All 101 roadmap slots now have a corresponding `SKILL.md` file. They remain `dra
 
 ## Runtime integration status
 
-A read-only Python catalog loader is available at `reference-implementation/sj_trader/skill_registry.py`. It discovers the repository skill files, validates metadata and exposes entries to application services. It never executes skill instructions and every entry has `grants_order_authority=False`. Automated tests assert exactly 100 entries and reject malformed metadata.
+A read-only Python catalog loader is available at `reference-implementation/sj_trader/skill_registry.py`. It discovers the repository skill files, validates metadata and exposes entries to application services. It never executes skill instructions and every entry has `grants_order_authority=False`. Automated tests assert exactly 101 entries and reject malformed metadata.
 
 The loader currently depends on the repository skill directory being present. A distributable Windows installer must bundle these skill assets and test their integrity; that packaging step and a production desktop UI are not yet complete.
