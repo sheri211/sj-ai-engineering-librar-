@@ -31,12 +31,12 @@ Reusable engineering, research and operational knowledge for **SJ Autonomous Cry
 
 ## Current deliverables
 - Architecture and risk policy.
-- 101-skill coverage catalog.
+- 102-skill coverage catalog.
 - Strategy/bot taxonomy.
 - Open-source framework benchmark.
 - Nobitex API integration notes.
 - Engineering requirements and test matrix.
-- 101 authored skills currently exist under `skills/` (all draft): API contract, quant research, bot taxonomy, order execution safety, portfolio risk, market-data quality, strategy validation, credential security, professional strategy research, candlestick price action, microstructure, order-book analysis, event-driven backtesting, anti-overfitting, execution-cost modeling, position sizing, spot ledger, order reconciliation, paper operations, Nobitex rate-limit resilience, news governance, ML governance, Windows release, observability/incident response, supply-chain security configuration validation, Nobitex WebSocket streaming, market metadata, private API permission boundaries, daily-loss circuit breakers, tail-risk stress testing, regime-conditioned evaluation, point-in-time provenance, dataset audit, Persian RTL desktop UX, backup/recovery, clock synchronization, network hardening, paper-soak release gates and performance attribution. See [audited skill coverage](docs/skill-coverage.md).
+- 102 authored skills currently exist under `skills/` (all draft): API contract, quant research, bot taxonomy, order execution safety, portfolio risk, market-data quality, strategy validation, credential security, professional strategy research, candlestick price action, microstructure, order-book analysis, event-driven backtesting, anti-overfitting, execution-cost modeling, position sizing, spot ledger, order reconciliation, paper operations, Nobitex rate-limit resilience, news governance, ML governance, Windows release, observability/incident response, supply-chain security configuration validation, Nobitex WebSocket streaming, market metadata, private API permission boundaries, daily-loss circuit breakers, tail-risk stress testing, regime-conditioned evaluation, point-in-time provenance, dataset audit, Persian RTL desktop UX, backup/recovery, clock synchronization, network hardening, paper-soak release gates and performance attribution. See [audited skill coverage](docs/skill-coverage.md).
 
 ## Phase-2 implementation and measured ML result
 
@@ -48,7 +48,7 @@ Reusable engineering, research and operational knowledge for **SJ Autonomous Cry
 - Real BTCIRT experiment: 365-day public hourly range, 8,760 candles received, 8,759 closed slots, 100% observed coverage, 5 chronological OOS folds and 2,500 OOS predictions. Accuracy 45.24%, balanced accuracy 36.21%, always-flat baseline 16.12%, majority-class baseline 43.48%, and only 2 of 5 folds beat the majority baseline. Research eligibility is false; Brier 0.6218 and log-loss 1.0219. This is a research classification result, not trading PnL or a profitability claim. Promotion remains blocked by fold robustness and uncertified exchange-history completeness.
 
 ## Important status distinction
-This is an engineering knowledge base, **not yet a runnable trading bot**. The skill catalog is not 100% complete: all 101 skill slots have authored files, and all 100 remain draft pending source review and behavioral validation. A dedicated CI validator now checks this domain's skill metadata and structure. No live order capability is implemented or enabled by these documents.
+This is an engineering knowledge base, **not yet a runnable trading bot**. The skill catalog is not 100% complete: all 102 skill slots have authored files, and all 100 remain draft pending source review and behavioral validation. A dedicated CI validator now checks this domain's skill metadata and structure. No live order capability is implemented or enabled by these documents.
 
 ## Recommended implementation sequence
 1. Freeze official Nobitex endpoint/auth/permission contracts.
@@ -98,12 +98,12 @@ The reference implementation includes a provenance-aware BTCIRT dataset manifest
 
 ## Skill catalog runtime
 
-The reference implementation includes a read-only skill loader at `reference-implementation/sj_trader/skill_registry.py` with metadata discovery, safe content retrieval and deterministic lexical lookup. The build process bundles all 101 Markdown assets into the Python wheel, and CI verifies the installed package outside the source checkout. It does not execute arbitrary Markdown, grant permissions or authorize orders. Full desktop UI integration and production product shell remain incomplete; see [skill runtime integration](docs/skill-runtime-integration.md).
+The reference implementation includes a read-only skill loader at `reference-implementation/sj_trader/skill_registry.py` with metadata discovery, safe content retrieval and deterministic lexical lookup. The build process bundles all 102 Markdown assets into the Python wheel, and CI verifies the installed package outside the source checkout. It does not execute arbitrary Markdown, grant permissions or authorize orders. Full desktop UI integration and production product shell remain incomplete; see [skill runtime integration](docs/skill-runtime-integration.md).
 
 
 ## Windows desktop shell
 
-A Persian RTL PySide6 desktop shell is now available in `reference-implementation/sj_trader/desktop_app.py`. It includes a real 101-skill browser, explicit status pages and a manual read-only BTCIRT order-book refresh from Nobitex public REST with a two-second request guard and stale-data warning; it deliberately does not fabricate balances or orders. See [Windows quick start](docs/windows-desktop-quickstart.md). Private account access, paper execution, order management, secure credential integration and signed production installer are not yet complete.
+A Persian RTL PySide6 desktop shell is now available in `reference-implementation/sj_trader/desktop_app.py`. It includes a real 102-skill browser, explicit status pages and a manual read-only BTCIRT order-book refresh from Nobitex public REST with a two-second request guard and stale-data warning; it deliberately does not fabricate balances or orders. See [Windows quick start](docs/windows-desktop-quickstart.md). Private account access, paper execution, order management, secure credential integration and signed production installer are not yet complete.
 
 
 ## Functional desktop workbench (2026-12-19)
@@ -136,7 +136,7 @@ executable AI agents.
 
 ## Governed AI-to-Paper decision engine
 
-A deterministic five-strategy decision council is now implemented in `reference-implementation/sj_trader/ai_paper.py` and exposed in the Persian workbench as `هوش استراتژی / Paper`. It evaluates EMA, RSI, MACD, Bollinger and Breakout votes with a causal regime gate, requires contiguous fresh BTCIRT candles and a fresh order book, and abstains under unknown/high-volatility regimes. A proposed action can reach only the existing PaperExecutionController after a second evaluation and explicit human confirmation. The strategy confidence display is a vote ratio, not a calibrated probability. The engine is not an LLM and does not execute Skill Markdown; all 101 skills remain draft reference material. See [AI-to-Paper governance](docs/ai-to-paper-governance.md).
+A deterministic five-strategy decision council is now implemented in `reference-implementation/sj_trader/ai_paper.py` and exposed in the Persian workbench as `هوش استراتژی / Paper`. It evaluates EMA, RSI, MACD, Bollinger and Breakout votes with a causal regime gate, requires contiguous fresh BTCIRT candles and a fresh order book, and abstains under unknown/high-volatility regimes. A proposed action can reach only the existing PaperExecutionController after a second evaluation and explicit human confirmation. The strategy confidence display is a vote ratio, not a calibrated probability. The engine is not an LLM and does not execute Skill Markdown; all 102 skills remain draft reference material. See [AI-to-Paper governance](docs/ai-to-paper-governance.md).
 
 
 ## Research-only ML forecaster
@@ -152,3 +152,11 @@ Added an expanding-window outer Walk-Forward evaluator, labelled model-drift dia
 ### Delayed-label drift monitoring
 
 The research package now includes `sj_trader.prediction_ledger.PredictionLedger` for durable SQLite forecast records and horizon-gated realised labels, plus `sj_trader.drift_service.evaluate_persisted_drift` to rebuild a frozen reference/current window from labelled records. The Meta-Agent emits advisory `BULLISH_BIAS` / `BEARISH_BIAS` / `ABSTAIN` states, never order verbs. Continuous scheduling and live forecast-to-ledger integration are not yet enabled.
+
+
+## Market structure analysis
+
+- Added `skills/market-structure-analysis/SKILL.md` and `reference-implementation/sj_trader/market_structure.py`.
+- The engine timestamps pivots only after right-side confirmation bars close, compares HH/LH/HL/LL, detects close-confirmed BOS/CHoCH, wick-and-close liquidity sweeps, and pivot-centered price zones.
+- These are descriptive research features. They do not infer actual institutional intent or independently authorize a trade.
+- Unit coverage: `reference-implementation/tests/test_market_structure.py`.
