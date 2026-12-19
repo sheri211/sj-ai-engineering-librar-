@@ -28,6 +28,7 @@ class MarketStructureTests(unittest.TestCase):
         self.assertEqual(high.origin_time_ms, 3)
         self.assertEqual(high.confirmation_time_ms, 6)
         self.assertEqual(high.confirmation_time_ms, candles[high.confirmation_index].timestamp_ms + 1)
+        self.assertEqual(report.as_of_time_ms, candles[-1].timestamp_ms + 1)
 
     def test_high_and_low_pivots_create_zones(self):
         candles = [
