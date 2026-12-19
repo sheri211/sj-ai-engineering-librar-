@@ -28,6 +28,22 @@ class PredictionLedgerTests(unittest.TestCase):
             self.assertEqual(report.status,"drift_detected")
             self.assertIn("out_of_sample_accuracy_drop",report.alerts)
 
+    def test_persisted_drift_compares_frozen_baseline_with_latest_window(self):
+        with PredictionLedger(":memory:") as ledger:
+            for i in range(60):
+                ts=1000+i*1000
+                actual=i%3
+                predicted=actual if i<40 else (actual+1)%3
+                probabilities=tuple(0.8 if k==predicted else 0.1 for k in range(3))
+                pid=ledger.record(symbol="BTCIRT",predicted_at_ms=ts,horizon_ms=100,
+                    probabilities=probabilities,features=(0.0,),model_version="recent-v1",
+                    dataset_sha256="e"*64)
+                ledger.resolve(pid,actual_class=actual,observed_at_ms=ts+100)
+            report=evaluate_persisted_drift(ledger,model_version="recent-v1",
+                baseline_size=20,current_size=20)
+            self.assertEqual(report.status,"drift_detected")
+            self.assertIn("out_of_sample_accuracy_drop",report.alerts)
+
     def test_counts_report_only_requested_model(self):
         with PredictionLedger(":memory:") as ledger:
             pid=ledger.record(symbol="BTCIRT",predicted_at_ms=1000,horizon_ms=100,
