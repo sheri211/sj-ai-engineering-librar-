@@ -5,7 +5,7 @@ from sj_trader.paper_promotion import PaperPromotionGate,PromotionEvidence
 
 class PaperPromotionTests(unittest.TestCase):
     def test_incomplete_evidence_fails_closed(self):
-        wf=WalkForwardReport((),0,0.0,0.0,1.0,2.0,1.0,"0"*64,False,("insufficient",))
+        wf=WalkForwardReport((),0,0.0,0.0,1.0,1.0,2.0,1.0,"0"*64,False,("insufficient",))
         drift=DriftReport(0,0.0,0.0,0.0,0.0,0.0,(),(),"warming_up")
         evidence=PromotionEvidence(wf,drift,False,False,False,False,False,0,"",0,0)
         result=PaperPromotionGate().evaluate(evidence)
