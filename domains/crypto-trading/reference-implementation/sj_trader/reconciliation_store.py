@@ -81,15 +81,16 @@ class ReconciliationStore:
             risk_guard.emergency_stop("reconciliation_mismatch")
         return run_id
 
-    def reset(self, *, operator_confirmed: bool, health_checks_passed: bool):
+    def reset(self, *, operator_confirmed: bool, health_checks_passed: bool,
+              history_coverage_attested: bool = False):
         row = self.db.execute("""SELECT consistent,checked_balances,checked_orders,checked_trades
             FROM reconciliation_runs ORDER BY run_id DESC LIMIT 1""").fetchone()
         # A balance-only comparison, or an empty-vs-empty order/trade comparison,
         # is not sufficient evidence to release the durable safety latch.
-        if (not operator_confirmed or not health_checks_passed or row is None
-                or not row[0] or row[1] < 1 or row[2] < 1 or row[3] < 1):
+        if (not operator_confirmed or not health_checks_passed or not history_coverage_attested
+                or row is None or not row[0] or row[1] < 1 or row[2] < 1 or row[3] < 1):
             raise ReconciliationStoreError(
-                "reset requires operator confirmation, passed health checks and a consistent report with independently checked balances, orders and trades")
+                "reset requires operator confirmation, passed runtime checks, explicit history-coverage attestation and a consistent report with independently checked balances, orders and trades")
         self.db.execute("""UPDATE reconciliation_latch SET halted=0,reason='',
             updated_at_ms=CAST(strftime('%s','now') AS INTEGER)*1000 WHERE singleton=1""")
 
