@@ -40,6 +40,32 @@ class ControllerTests(unittest.TestCase):
    self.controller.market_order("buy","0.1",loss_book,now_ms=100001)
   self.assertTrue(self.controller.risk.halted)
 
+ def test_risk_limits_reject_float_bool_nan_and_nonpositive_values(self):
+  from sj_trader.risk import RiskLimits
+  for value in (1.0, True, D("NaN"), D("Infinity"), D("0"), D("-1")):
+   with self.subTest(value=value):
+    with self.assertRaises(ValueError):
+     RiskLimits(max_order_quote=value)
+
+ def test_risk_guard_rejects_non_decimal_and_nonfinite_inputs(self):
+  self.risk.reset(operator_confirmed=True,health_checks_passed=True)
+  invalid_cases = (
+   {"quantity": 0.1},
+   {"price": D("NaN")},
+   {"current_position_quote": D("Infinity")},
+   {"daily_pnl_quote": D("NaN")},
+   {"spread_bps": D("Infinity")},
+   {"book_age_ms": True},
+  )
+  base = dict(side="buy", quantity=D("0.1"), price=D("100"),
+      current_position_quote=D("0"), daily_pnl_quote=D("0"),
+      spread_bps=D("1"), book_age_ms=100)
+  for change in invalid_cases:
+   with self.subTest(change=change):
+    args = dict(base); args.update(change)
+    with self.assertRaises(RiskRejected):
+     self.risk.validate(**args)
+
  def test_kill_switch_blocks_subsequent_order(self):
   self.risk.reset(operator_confirmed=True,health_checks_passed=True)
   self.risk.emergency_stop("test")
