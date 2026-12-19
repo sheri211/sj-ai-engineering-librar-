@@ -17,7 +17,7 @@ def make_result():
         60_000, 120_000, SignalSide.BUY, Decimal("0.01"),
         Decimal("10000"), Decimal("2"),
     )
-    rejected = RejectedSignal(120_000, "insufficient_quote_balance")
+    rejected = RejectedSignal(120_000, "insufficient_quote_balance", SignalSide.BUY, D("0.1"), 180_000, "execution")
     return BacktestResult(
         (fill,), (rejected,), curve, Decimal("1000"),
         Decimal("990"), Decimal("-0.01"), Decimal("0.02"),
