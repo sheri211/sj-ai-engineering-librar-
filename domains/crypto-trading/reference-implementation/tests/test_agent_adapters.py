@@ -13,8 +13,9 @@ class AgentAdapterTests(unittest.TestCase):
     def test_order_flow_conflict_is_marked_not_silently_voted(self):
         report=OrderFlowReport("BTCIRT",1000,10,D("8"),D("2"),D("0.6"),D("100"),D("-0.2"),D("0.4"),D("100"),D("10"),"BUY_PRESSURE",("top_level_depth_conflicts_with_trade_flow",))
         evidence=order_flow_evidence(report,reliability="0.8")
-        self.assertEqual(evidence.direction,"bullish")
-        self.assertEqual(evidence.status,"conflicted")
+        self.assertEqual(evidence.direction,"neutral")
+        self.assertEqual(evidence.reliability,D("0"))
+        self.assertEqual(evidence.status,"unverified_trade_side_semantics")
 
     def test_news_requires_two_accepted_sources(self):
         item=ValidatedNews("src","https://example.com/a",1000,1.0,"a"*64,1.0,"positive",0.9)
