@@ -88,7 +88,7 @@ def parse_historical_ohlc(payload:bytes|str|dict)->tuple[Candle,...]:
 
 class NobitexHistoricalCandleClient:
     """Public unauthenticated OHLC history. One request per >=1.05s, max 500 rows/page."""
-    def __init__(self,base_url=BASE_URL,timeout=10.0,transport:Transport=_http_get,
+    def __init__(self,base_url=BASE_URL,timeout=15.0,transport:Transport=_http_get,
                  monotonic:Callable[[],float]=time.monotonic,sleep:Callable[[float],None]=time.sleep,
                  max_retries=2,retry_base_seconds=1.0):
         if not base_url.startswith("https://"):raise ValueError("base_url must use HTTPS")
