@@ -26,3 +26,24 @@ exchange acceptance, matching-engine processing, or actual fill probability.
 Fees are excluded. Do not add these diagnostics to backtest PnL as if they were
 realized transaction costs. A future strategy-level integration must choose a
 single cost decomposition to avoid double-counting spread and slippage.
+
+## Windows workflow
+
+From the `reference-implementation` directory, collect forward-only public
+BTCIRT order-book observations. The minimum request interval is five seconds;
+ten seconds is the default:
+
+```powershell
+python .\scripts\capture_nobitex_orderbook.py --database .\data\nobitex-market.sqlite3 --symbol BTCIRT --duration-seconds 3600 --interval-seconds 10
+```
+
+Then report visible-depth coverage for BTC sizes such as 0.001, 0.005 and 0.01.
+Replace the timestamp placeholders with the actual local-capture Unix-millisecond
+window:
+
+```powershell
+python .\scripts\report_depth_profile.py --database .\data\nobitex-market.sqlite3 --symbol BTCIRT --start-ms <START_UNIX_MS> --end-ms <END_UNIX_MS> --quantities 0.001,0.005,0.01 --maximum-exchange-age-ms 2000
+```
+
+The SQLite database remains local. The report is descriptive research evidence;
+do not interpret its visible-depth coverage as the probability of a live fill.
