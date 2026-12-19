@@ -1240,7 +1240,6 @@ class Workbench(QMainWindow):
             except Exception as exc:
                 self.risk.emergency_stop("account_reconciliation_failed")
                 reconciliation_text = "خطای تطبیق؛ توقف اضطراری فعال شد: " + str(exc)
-        self.api_state.setText(self.api_state.text() + " | " + reconciliation_text)
         wallet_lines = []
         for wallet in snapshot.wallets:
             currency = str(wallet.get("currency", "")).upper()
@@ -1248,7 +1247,9 @@ class Workbench(QMainWindow):
                 wallet_lines.append(
                     f"{currency}: آزاد {wallet.get('activeBalance', '0')} | مسدود {wallet.get('blockedBalance', '0')}")
         username = str(snapshot.profile.get("username", "—"))
-        self.api_state.setText("اتصال موفق؛ چهار endpoint فقط‌خواندنی پاسخ معتبر دادند. هیچ سفارشی ارسال نشده است.")
+        self.api_state.setText(
+            "اتصال موفق؛ چهار endpoint فقط‌خواندنی پاسخ معتبر دادند. هیچ سفارشی ارسال نشده است. | "
+            + reconciliation_text)
         self.api_summary.setText(
             f"حساب: {username}\n" + "\n".join(wallet_lines) +
             f"\nکل سفارش‌های BTC/IRT: {observed} (باز: {len(snapshot.open_orders)})\nمعاملات اخیر BTC/IRT: {len(snapshot.recent_trades)}")
