@@ -92,7 +92,12 @@ def reconcile_account_snapshot(snapshot, *, local_balances, local_orders, local_
     """Compare a single read-only remote snapshot to independently persisted local records."""
     remote_balances = parse_remote_balances(snapshot.wallets)
     local_order_rows = tuple(local_orders)
-    local_trade_rows = tuple(local_trades)
+    # Nobitex's documented trade-history endpoint exposes only a rolling
+    # three-day window. Older local fills are outside the remote comparison
+    # horizon and must not be reported as missing exchange trades.
+    cutoff_ms = snapshot.observed_at_ms - 3 * 24 * 60 * 60 * 1000
+    local_trade_rows = tuple(t for t in local_trades
+                             if cutoff_ms <= t.timestamp_ms <= snapshot.observed_at_ms)
     # An empty independent local ledger is not evidence that the exchange has
     # zero orders/trades. Skip those dimensions until local records are imported;
     # callers must display the resulting zero checked-count as unverified.
