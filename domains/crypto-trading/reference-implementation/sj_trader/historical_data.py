@@ -23,6 +23,8 @@ MAX_CANDLES_PER_PAGE=500
 MIN_REQUEST_INTERVAL_SECONDS=1.05
 
 class HistoricalDataError(RuntimeError):pass
+class HistoricalTransientError(HistoricalDataError):pass
+class HistoricalRateLimitError(HistoricalDataError):pass
 
 @dataclass(frozen=True)
 class HistoricalFetchResult:
@@ -45,10 +47,11 @@ def _http_get(url,timeout):
             return response.read()
     except urllib.error.HTTPError as exc:
         body=exc.read()
-        if exc.code==429:raise HistoricalDataError("Nobitex OHLC rate limit HTTP 429; stop and retry after cooldown") from exc
+        if exc.code==429:raise HistoricalRateLimitError("Nobitex OHLC rate limit HTTP 429; stop and retry after cooldown") from exc
+        if 500<=exc.code<=599:raise HistoricalTransientError(f"Nobitex OHLC transient HTTP {exc.code}") from exc
         raise HistoricalDataError(f"Nobitex OHLC HTTP {exc.code}") from exc
     except (urllib.error.URLError,TimeoutError,OSError) as exc:
-        raise HistoricalDataError("Nobitex OHLC transport failed") from exc
+        raise HistoricalTransientError("Nobitex OHLC transport failed transiently") from exc
 
 def _decimal(value,field):
     if isinstance(value,bool) or not isinstance(value,(str,int,Decimal)):
