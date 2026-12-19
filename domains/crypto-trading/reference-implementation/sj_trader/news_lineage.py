@@ -13,13 +13,13 @@ from urllib.parse import urlparse
 
 
 _REVISION_PATTERNS = {
-    "correction": re.compile(r"\\b(correct(?:ion|ed)?|we corrected|erratum)\\b", re.I),
-    "retraction": re.compile(r"\\b(retract(?:ion|ed)?|withdrawn|pulled back)\\b", re.I),
-    "update": re.compile(r"\\b(update|updated|developing|follow[- ]?up)\\b", re.I),
-    "denial": re.compile(r"\\b(den(?:y|ies|ied)|denial|disputes?|refutes?)\\b", re.I),
+    "correction": re.compile(r"\b(correct(?:ion|ed)?|we corrected|erratum)\b", re.I),
+    "retraction": re.compile(r"\b(retract(?:ion|ed)?|withdrawn|pulled back)\b", re.I),
+    "update": re.compile(r"\b(update|updated|developing|follow[- ]?up)\b", re.I),
+    "denial": re.compile(r"\b(den(?:y|ies|ied)|denial|disputes?|refutes?)\b", re.I),
 }
-_POSITIVE = re.compile(r"\\b(approved|approval|inflow|inflows|increase[sd]?|rise[sd]?|surge[sd]?|wins?|accept(?:ed|s)?)\\b", re.I)
-_NEGATIVE = re.compile(r"\\b(rejected|rejection|outflow|outflows|decrease[sd]?|fall[en]?|crash(?:ed)?|decline[sd]?|denied|loses?|lost)\\b", re.I)
+_POSITIVE = re.compile(r"\b(approved|approval|inflow|inflows|increase[sd]?|rise[sd]?|surge[sd]?|wins?|accept(?:ed|s)?)\b", re.I)
+_NEGATIVE = re.compile(r"\b(rejected|rejection|outflow|outflows|decrease[sd]?|fall[en]?|crash(?:ed)?|decline[sd]?|denied|loses?|lost)\b", re.I)
 _STOP = {"the","a","an","and","or","to","of","in","on","for","with","from","by","as","at","is","are","was","were","be","after","before","says","said","bitcoin","btc","crypto","market","report","reports","news","update","updated","correction","corrected","retraction","retracted","denial","denies","denied"}
 
 
