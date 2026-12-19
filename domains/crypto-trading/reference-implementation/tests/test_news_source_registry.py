@@ -29,6 +29,21 @@ def test_default_registry_never_assumes_domain_diversity_is_independence():
     assert report.status == "unverified"
 
 
+def test_http_and_userinfo_urls_are_rejected():
+    registry = NewsSourceRegistry()
+    assert not registry.assess("coindesk", "http://www.coindesk.com/story").host_matches_registry
+    assert not registry.assess("coindesk", "https://user@www.coindesk.com/story").host_matches_registry
+
+
+def test_ownership_without_editorial_independence_is_not_a_verified_vote():
+    profile = replace(DEFAULT_SOURCE_REGISTRY[0], ownership_verified=True, confidence=0.9)
+    registry = NewsSourceRegistry((profile,))
+    result = registry.assess(profile.source_id, "https://www.coindesk.com/story")
+    assert result.provenance_verified is False
+    assert result.eligible_independent_vote is False
+    assert result.confidence == 0
+
+
 def test_unknown_source_and_host_mismatch_receive_zero_trust():
     registry = NewsSourceRegistry()
     unknown = registry.assess("unknown_feed", "https://unknown.example/story")
@@ -41,10 +56,10 @@ def test_unknown_source_and_host_mismatch_receive_zero_trust():
 
 def test_verified_profiles_count_wire_parent_once():
     profiles = tuple(
-        replace(p, ownership_verified=True, confidence=0.8,
+        replace(p, ownership_verified=True, editorial_independence_verified=True, confidence=0.8,
                 wire_parent="shared-wire", wire_relationship_verified=True)
         if p.source_id in {"coindesk", "cointelegraph"}
-        else replace(p, ownership_verified=True, confidence=0.7)
+        else replace(p, ownership_verified=True, editorial_independence_verified=True, confidence=0.7)
         for p in DEFAULT_SOURCE_REGISTRY
     )
     registry = NewsSourceRegistry(profiles)
@@ -59,7 +74,7 @@ def test_verified_profiles_count_wire_parent_once():
 
 
 def test_same_publisher_group_cannot_vote_twice():
-    profiles = tuple(replace(p, ownership_verified=True, confidence=0.8,
+    profiles = tuple(replace(p, ownership_verified=True, editorial_independence_verified=True, confidence=0.8,
                              wire_parent="same-group", wire_relationship_verified=True)
                     for p in DEFAULT_SOURCE_REGISTRY
                     if p.source_id in {"coindesk", "cointelegraph"})
