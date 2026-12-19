@@ -38,6 +38,11 @@ class NewsCollectorTests(unittest.TestCase):
             second = collector.collect(now_ms=1797675000000)
             self.assertEqual(len(second.items), 0)
             self.assertEqual(second.duplicates, 1)
+            health = collector.source_health()
+            self.assertEqual(len(health), 1)
+            self.assertEqual(health[0].consecutive_failures, 0)
+            self.assertEqual(health[0].last_item_count, 0)
+            self.assertIsNotNone(health[0].last_success_ms)
         finally:
             collector.close()
 
@@ -50,6 +55,10 @@ class NewsCollectorTests(unittest.TestCase):
             report = collector.collect(now_ms=1797675000000)
             self.assertEqual(len(report.items), 0)
             self.assertEqual(len(report.rejected_feeds), 1)
+            health = collector.source_health()
+            self.assertEqual(health[0].consecutive_failures, 1)
+            self.assertIsNone(health[0].last_success_ms)
+            self.assertIsNotNone(health[0].last_error)
         finally:
             collector.close()
 
