@@ -28,7 +28,12 @@ class WalkForwardTests(unittest.TestCase):
             self.assertGreaterEqual(fold.calibration_samples, 30)
             self.assertTrue(0.25 <= fold.calibration_temperature <= 4.0)
         self.assertTrue(0 <= result.accuracy <= 1)
+        self.assertTrue(0 <= result.always_flat_accuracy <= 1)
+        self.assertTrue(0 <= result.majority_class_accuracy <= 1)
+        self.assertGreaterEqual(result.majority_class_accuracy, result.always_flat_accuracy)
         self.assertTrue(0 <= result.brier_score <= 2)
+        for fold in result.folds:
+            self.assertGreaterEqual(fold.majority_class_accuracy, fold.always_flat_accuracy)
 
     def test_rejects_gapped_data(self):
         rows=list(make_candles())
