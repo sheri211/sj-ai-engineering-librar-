@@ -28,6 +28,26 @@ jobs:
         run: |
           Set-ExecutionPolicy -Scope Process Bypass
           & .\domains\crypto-trading\reference-implementation\scripts\build_windows_installer.ps1
+      - name: Install, upgrade and uninstall smoke test (preserve user data)
+        shell: pwsh
+        run: |
+          $installer = ".\domains\crypto-trading\packaging\windows\Output\SJTrader-Setup-0.2.0.exe"
+          $target = Join-Path $env:RUNNER_TEMP "SJTrader-Install-Smoke"
+          $appData = Join-Path $env:APPDATA "SJ\SJTrader"
+          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$target"
+          if ($LASTEXITCODE -ne 0) { throw "Initial installer run failed." }
+          if (-not (Test-Path (Join-Path $target "SJTrader.exe"))) { throw "Installed executable missing." }
+          New-Item -ItemType Directory -Force -Path $appData | Out-Null
+          "preserve-me" | Set-Content -LiteralPath (Join-Path $appData "upgrade-smoke.txt")
+          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$target"
+          if ($LASTEXITCODE -ne 0) { throw "In-place upgrade run failed." }
+          if ((Get-Content -LiteralPath (Join-Path $appData "upgrade-smoke.txt") -Raw).Trim() -ne "preserve-me") { throw "User data changed during upgrade." }
+          $uninstaller = Join-Path $target "unins000.exe"
+          & $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          if ($LASTEXITCODE -ne 0) { throw "Uninstall smoke test failed." }
+          if (Test-Path $target) { throw "Install directory remains after uninstall." }
+          if (-not (Test-Path (Join-Path $appData "upgrade-smoke.txt"))) { throw "User data was removed by uninstall." }
+          Remove-Item -LiteralPath $appData -Recurse -Force
       - name: Sign installer when protected certificate secrets are configured
         if: env.HAS_SIGNING_CERT == 'true'
         shell: pwsh
@@ -42,7 +62,7 @@ jobs:
           $certs = Import-PfxCertificate -FilePath $pfx -CertStoreLocation "Cert:\CurrentUser\My" -Password $secure
           $cert = $certs | Where-Object { $_.HasPrivateKey } | Select-Object -First 1
           if (-not $cert) { throw "No signing certificate with private key was imported." }
-          $installer = ".\domains\crypto-trading\packaging\windows\Output\SJTrader-Setup-0.1.0.exe"
+          $installer = ".\domains\crypto-trading\packaging\windows\Output\SJTrader-Setup-0.2.0.exe"
           $signtool = (Get-Command signtool.exe -ErrorAction Stop).Source
           & $signtool sign /sha1 $cert.Thumbprint /s My /fd SHA256 /td SHA256 /tr $env:TIMESTAMP_SERVER $installer
           if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed." }
@@ -55,13 +75,13 @@ jobs:
       - name: Generate SHA-256 manifest
         shell: pwsh
         run: |
-          $file = ".\domains\crypto-trading\packaging\windows\Output\SJTrader-Setup-0.1.0.exe"
+          $file = ".\domains\crypto-trading\packaging\windows\Output\SJTrader-Setup-0.2.0.exe"
           Get-FileHash -Algorithm SHA256 $file | Format-List | Out-File ".\domains\crypto-trading\packaging\windows\Output\SHA256.txt"
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: SJTrader-Windows-Installer
           path: |
-            domains/crypto-trading/packaging/windows/Output/SJTrader-Setup-0.1.0.exe
+            domains/crypto-trading/packaging/windows/Output/SJTrader-Setup-0.2.0.exe
             domains/crypto-trading/packaging/windows/Output/SHA256.txt
           if-no-files-found: error
