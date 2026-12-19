@@ -87,7 +87,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --force-reinstall dist/*.whl
-          python -c "import os, subprocess, sys; code = 'from sj_trader.skill_registry import load_skill_catalog; print(len(load_skill_catalog(expected_count=101)))'; subprocess.run([sys.executable, '-c', code], cwd=os.environ['RUNNER_TEMP'], check=True)"
+          python -c "import os, subprocess, sys; code = 'from sj_trader.skill_registry import load_skill_catalog; print(len(load_skill_catalog(expected_count=102)))'; subprocess.run([sys.executable, '-c', code], cwd=os.environ['RUNNER_TEMP'], check=True)"
 
   desktop-smoke:
     name: Persian desktop UI smoke test
@@ -110,5 +110,5 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          python -c "from PySide6.QtWidgets import QApplication; from sj_trader.desktop_app import create_window; app = QApplication([]); window = create_window(); assert window.skill_list.count() == 101; assert window.market_refresh_button.text() == 'دریافت آخرین Order Book'; assert window.windowTitle() == 'SJ Trader'; print('Desktop shell smoke passed'); window.close()"
+          python -c "from PySide6.QtWidgets import QApplication; from sj_trader.desktop_app import create_window; app = QApplication([]); window = create_window(); assert window.skill_list.count() == 102; assert window.market_refresh_button.text() == 'دریافت آخرین Order Book'; assert window.windowTitle() == 'SJ Trader'; print('Desktop shell smoke passed'); window.close()"
           python -m unittest discover -s tests -p test_workbench_smoke.py -v
