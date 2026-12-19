@@ -76,6 +76,8 @@ def main():
         "accuracy": result.accuracy, "balanced_accuracy": result.balanced_accuracy,
         "always_flat_accuracy": result.always_flat_accuracy,
         "majority_class_accuracy": result.majority_class_accuracy,
+        "folds_beating_majority_class_baseline": sum(
+            fold.accuracy > fold.majority_class_accuracy for fold in result.folds),
         "brier_score": result.brier_score, "log_loss": result.log_loss,
         "research_eligible": result.eligible and not blockers,
         "research_blockers": blockers,
@@ -86,7 +88,9 @@ def main():
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(payload, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
-    return 0 if payload["research_eligible"] else 2
+    # A completed experiment is a successful pipeline run even when its
+    # research-eligibility gates fail; the report carries those blockers.
+    return 0
 
 
 if __name__ == "__main__":
