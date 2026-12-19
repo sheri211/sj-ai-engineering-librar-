@@ -20,6 +20,7 @@ _ALLOWED = {
     ("GET", "/users/wallets/list"),
     ("GET", "/market/orders/list"),
     ("GET", "/market/trades/list"),
+    ("POST", "/market/orders/status"),
 }
 
 class NobitexAPIError(RuntimeError):
@@ -88,6 +89,68 @@ class NobitexReadOnlyClient:
             code = payload.get("code", "unknown") if isinstance(payload, dict) else "invalid_response"
             raise NobitexAPIError(f"Nobitex API rejected read request: {code}")
         return payload
+
+    def _post_read(self, path: str, body: dict) -> dict:
+        if ("POST", path) not in _ALLOWED:
+            raise NobitexAPIError("endpoint is not in the read-only allow-list")
+        if not isinstance(body, dict):
+            raise NobitexAPIError("read-only POST body must be an object")
+        raw_body = json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        headers = sign_request(
+            self.public_key, self.private_key, "POST", path, raw_body
+        ).as_dict()
+        headers["Accept"] = "application/json"
+        headers["Content-Type"] = "application/json"
+        headers["User-Agent"] = "SJTrader/0.1 read-only"
+        req = Request(BASE_URL + path, data=raw_body, headers=headers, method="POST")
+        try:
+            status, raw = self.transport(req, self.timeout)
+        except HTTPError as exc:
+            raise NobitexAPIError(f"Nobitex HTTP error {exc.code}") from None
+        except (URLError, TimeoutError, OSError) as exc:
+            raise NobitexAPIError(f"Nobitex network error: {type(exc).__name__}") from None
+        if status != 200:
+            raise NobitexAPIError(f"Nobitex returned HTTP {status}")
+        if not isinstance(raw, (bytes, bytearray)):
+            raise NobitexAPIError("Nobitex transport returned a non-byte response")
+        if len(raw) > MAX_RESPONSE_BYTES:
+            raise NobitexAPIError("Nobitex response exceeded the 2 MiB safety limit")
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise NobitexAPIError("Nobitex returned invalid JSON") from None
+        if not isinstance(payload, dict) or payload.get("status") not in {"ok", "success"}:
+            code = payload.get("code", "unknown") if isinstance(payload, dict) else "invalid_response"
+            raise NobitexAPIError(f"Nobitex API rejected read request: {code}")
+        return payload
+
+    def order_status(
+        self, *, order_id: int | None = None, client_order_id: str | None = None
+    ) -> dict:
+        """Read a single BTCIRT Spot order; this POST endpoint does not mutate state."""
+        if order_id is None and client_order_id is None:
+            raise ValueError("order_id or client_order_id is required")
+        if order_id is not None and (
+            isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0
+        ):
+            raise ValueError("order_id must be a positive integer")
+        if client_order_id is not None and (
+            not isinstance(client_order_id, str) or not client_order_id.strip()
+            or len(client_order_id) > 128
+        ):
+            raise ValueError("client_order_id must be a non-empty string of at most 128 characters")
+        body = {}
+        if order_id is not None:
+            body["id"] = order_id
+        if client_order_id is not None:
+            body["clientOrderId"] = client_order_id
+        data = self._post_read("/market/orders/status", body)
+        row = data.get("order")
+        if not isinstance(row, dict):
+            raise NobitexAPIError("order status response has unexpected shape")
+        if not self._spot_btcirt([row]):
+            raise NobitexAPIError("returned order is not a BTCIRT Spot order")
+        return row
 
     def profile(self) -> dict:
         data = self._get("/users/profile")
