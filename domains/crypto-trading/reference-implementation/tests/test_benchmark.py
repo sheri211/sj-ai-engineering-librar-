@@ -19,6 +19,11 @@ class BenchmarkTests(unittest.TestCase):
   p=calculate_performance(r)
   self.assertEqual(p.realized_pnl,D("0"))
   self.assertGreater(r.final_equity,r.initial_equity)
+ def test_spread_is_included_in_initial_buy_execution(self):
+  cs=[Candle.from_values(i*1000+1000,D("100"),D("101"),D("99"),D("100"),D("1")) for i in range(2)]
+  cfg=BacktestConfig(D("1000"),1000,D("0"),D("0"),D("200"))
+  r=run_buy_and_hold(cs,cfg)
+  self.assertEqual(r.fills[0].execution_price,D("101"))
  def test_requires_contiguous_candles(self):
   cs=[Candle.from_values(t,D("100"),D("101"),D("99"),D("100"),D("1")) for t in (1000,3000)]
   with self.assertRaises(ValueError):run_buy_and_hold(cs,BacktestConfig(D("1000"),1000))
