@@ -63,7 +63,11 @@ class ReconciliationStoreTests(unittest.TestCase):
         self.store.record(complete_sample, observed_at_ms=3000)
         with self.assertRaises(ReconciliationStoreError):
             self.store.reset(operator_confirmed=False, health_checks_passed=True)
-        self.store.reset(operator_confirmed=True, health_checks_passed=True)
+        with self.assertRaises(ReconciliationStoreError):
+            self.store.reset(operator_confirmed=True, health_checks_passed=True,
+                              history_coverage_attested=False)
+        self.store.reset(operator_confirmed=True, health_checks_passed=True,
+                         history_coverage_attested=True)
         self.assertFalse(self.store.halted)
 
 
