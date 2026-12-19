@@ -1,0 +1,129 @@
+{
+  "venue": "nobitex",
+  "symbol": "BTCIRT",
+  "resolution": "60",
+  "generated_at": "2026-12-19T05:46:01.789708+00:00",
+  "requested_from_seconds": 1766123130,
+  "requested_to_seconds": 1797659130,
+  "pages_requested": 18,
+  "candles_received": 8760,
+  "closed_candles": 8759,
+  "expected_slots": 8759,
+  "coverage_ratio": "1",
+  "manifest_completeness": "observed_partial_stream",
+  "manifest_id": 1,
+  "dataset_sha256": "ccaeac56f23047c5667efd1f85b6e6d83548bb190851d0849fdb7fee7f8477d2",
+  "oos_predictions": 2500,
+  "folds": [
+    {
+      "train_end_ms": 1788643800000,
+      "test_start_ms": 1788647400000,
+      "test_end_ms": 1790443800000,
+      "train_samples": 5294,
+      "test_samples": 500,
+      "accuracy": 0.474,
+      "balanced_accuracy": 0.38869234800838576,
+      "always_flat_accuracy": 0.192,
+      "brier_score": 0.6354585377295089,
+      "log_loss": 1.0492130328115383,
+      "class_counts": [
+        192,
+        96,
+        212
+      ],
+      "calibration_samples": 936,
+      "calibration_temperature": 1.1067734375318243
+    },
+    {
+      "train_end_ms": 1790443800000,
+      "test_start_ms": 1790447400000,
+      "test_end_ms": 1792243800000,
+      "train_samples": 5719,
+      "test_samples": 500,
+      "accuracy": 0.426,
+      "balanced_accuracy": 0.3413065605625983,
+      "always_flat_accuracy": 0.168,
+      "brier_score": 0.6206564362680873,
+      "log_loss": 1.0240111485454682,
+      "class_counts": [
+        202,
+        84,
+        214
+      ],
+      "calibration_samples": 1011,
+      "calibration_temperature": 0.9391132661691546
+    },
+    {
+      "train_end_ms": 1792243800000,
+      "test_start_ms": 1792247400000,
+      "test_end_ms": 1794043800000,
+      "train_samples": 6144,
+      "test_samples": 500,
+      "accuracy": 0.436,
+      "balanced_accuracy": 0.38103018165208535,
+      "always_flat_accuracy": 0.218,
+      "brier_score": 0.6402669666113536,
+      "log_loss": 1.059179597551426,
+      "class_counts": [
+        212,
+        109,
+        179
+      ],
+      "calibration_samples": 1086,
+      "calibration_temperature": 0.8329784137255605
+    },
+    {
+      "train_end_ms": 1794043800000,
+      "test_start_ms": 1794047400000,
+      "test_end_ms": 1795843800000,
+      "train_samples": 6569,
+      "test_samples": 500,
+      "accuracy": 0.458,
+      "balanced_accuracy": 0.36134175886586006,
+      "always_flat_accuracy": 0.136,
+      "brier_score": 0.6109869163591722,
+      "log_loss": 1.0035728673278972,
+      "class_counts": [
+        233,
+        68,
+        199
+      ],
+      "calibration_samples": 1161,
+      "calibration_temperature": 0.7948890502840175
+    },
+    {
+      "train_end_ms": 1795843800000,
+      "test_start_ms": 1795847400000,
+      "test_end_ms": 1797643800000,
+      "train_samples": 6994,
+      "test_samples": 500,
+      "accuracy": 0.468,
+      "balanced_accuracy": 0.3515111180707799,
+      "always_flat_accuracy": 0.092,
+      "brier_score": 0.6016732716792978,
+      "log_loss": 0.9735764008577847,
+      "class_counts": [
+        248,
+        46,
+        206
+      ],
+      "calibration_samples": 1236,
+      "calibration_temperature": 0.916800294070464
+    }
+  ],
+  "accuracy": 0.4524,
+  "balanced_accuracy": 0.3621157331924545,
+  "always_flat_accuracy": 0.1612,
+  "brier_score": 0.6218084257294839,
+  "log_loss": 1.021910609418823,
+  "research_eligible": true,
+  "research_blockers": [],
+  "promotion_eligible": false,
+  "promotion_blockers": [
+    "exchange_history_completeness_not_independently_certified"
+  ],
+  "warning": "Real public OHLC data is used only when this script is executed successfully. Results are not a profit guarantee and do not enable live trading.",
+  "workflow_run_id": 50450509152,
+  "workflow_commit": "aeffb9f92e72bcd23f8cd348e50149272cda0bc7",
+  "workflow_artifact_id": 17293354858
+}
