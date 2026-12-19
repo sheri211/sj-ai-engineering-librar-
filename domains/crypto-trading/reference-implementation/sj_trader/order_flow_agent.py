@@ -28,6 +28,7 @@ class OrderFlowAgent:
                  imbalance_threshold: Decimal | str = "0.20"):
         self.max_age_ms=max_age_ms; self.depth_levels=depth_levels
         self.threshold=Decimal(str(imbalance_threshold))
+        self.trade_side_semantics_verified = False
         if max_age_ms <= 0 or not 1 <= depth_levels <= 50 or not 0 < self.threshold < 1:
             raise ValueError("invalid order-flow configuration")
 
