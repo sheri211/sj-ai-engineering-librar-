@@ -111,7 +111,7 @@ Before any future code import:
 ## Validation still required
 
 - Run the new Monte Carlo unit tests in Windows and Ubuntu CI.
-- Add an end-to-end report path to the BTCIRT research workflow, using only OOS fold equity curves.
+- Execute the integrated OOS Monte Carlo report on the corrected real BTCIRT dataset and inspect every fold result.
 - Implement and test a perturbation-based look-ahead audit for SJ strategy interfaces.
 - Add durable execution-event history and late/duplicate fill reconciliation.
 - Verify Nobitex API key signing with an official test vector and then a real read-only account response from the user's local Windows installation.
