@@ -1,6 +1,7 @@
 """Read-only Nobitex historical OHLC client with bounded page retrieval."""
 from __future__ import annotations
 import json
+import math
 import time
 import urllib.parse
 import urllib.request
@@ -94,8 +95,9 @@ class NobitexHistoricalCandleClient:
         if timeout<=0:raise ValueError("timeout must be positive")
         if isinstance(max_retries,bool) or not isinstance(max_retries,int) or not 0<=max_retries<=5:
             raise ValueError("max_retries must be between 0 and 5")
-        if isinstance(retry_base_seconds,bool) or not isinstance(retry_base_seconds,(int,float)) or retry_base_seconds<=0:
-            raise ValueError("retry_base_seconds must be positive")
+        if (isinstance(retry_base_seconds,bool) or not isinstance(retry_base_seconds,(int,float))
+                or not math.isfinite(float(retry_base_seconds)) or not 0<float(retry_base_seconds)<=30):
+            raise ValueError("retry_base_seconds must be finite and in (0, 30]")
         self.base_url=base_url.rstrip("/");self.timeout=timeout;self.transport=transport
         self.monotonic=monotonic;self.sleep=sleep;self.last_request=None
         self.max_retries=max_retries;self.retry_base_seconds=float(retry_base_seconds)
