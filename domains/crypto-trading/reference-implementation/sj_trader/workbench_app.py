@@ -203,7 +203,7 @@ class MLResearchWorker(QThread):
             cycle = run_forecast_cycle(
                 ledger, model_snapshot_dir(), candles,
                 interval_ms=interval_ms,
-                now_ms=max(int(time.time() * 1000), candles[-1].timestamp_ms + interval_ms),
+                now_ms=int(time.time() * 1000),
                 symbol="BTCIRT")
             self.succeeded.emit({"report": report, "snapshot": snapshot, "cycle": cycle})
         except Exception as exc:
