@@ -185,10 +185,18 @@ class PersistentNewsCollector:
                     published = _published(pub)
                     if not title or len(title) > 500 or len(description) > 50000:
                         raise NewsIngestionError("feed item has invalid title or summary length")
-                    digest = hashlib.sha256((re.sub(r"\s+", " ", title).strip().casefold()
-                        + "\n" + re.sub(r"\s+", " ", description).strip().casefold()).encode()).hexdigest()
-                    exists = self.db.execute("SELECT 1 FROM news_seen WHERE content_hash=? OR canonical_url=?",
-                                              (digest, canonical)).fetchone()
+                    normalized_title = re.sub(r"\\s+", " ", title).strip().casefold()
+                    digest = hashlib.sha256((normalized_title + "\\n"
+                        + re.sub(r"\\s+", " ", description).strip().casefold()).encode()).hexdigest()
+                    title_hash = hashlib.sha256(normalized_title.encode()).hexdigest()
+                    from datetime import timedelta
+                    published_dt = datetime.fromisoformat(published)
+                    lower = (published_dt - timedelta(hours=36)).isoformat()
+                    upper = (published_dt + timedelta(hours=36)).isoformat()
+                    exists = self.db.execute("""SELECT 1 FROM news_seen
+                        WHERE content_hash=? OR canonical_url=?
+                           OR (title_hash=? AND published_at BETWEEN ? AND ?)""",
+                        (digest, canonical, title_hash, lower, upper)).fetchone()
                     if exists:
                         feed_duplicates += 1
                         continue
