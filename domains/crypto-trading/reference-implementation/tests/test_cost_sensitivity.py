@@ -48,6 +48,27 @@ class CostSensitivityTests(unittest.TestCase):
                 slippage_levels_bps=("0",), training_bars=5,
                 test_bars=5, minimum_folds=2, minimum_closed_trades=0)
 
+    def test_float_and_boolean_cost_levels_are_rejected(self):
+        for invalid in (0.1, True):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ResearchError):
+                    evaluate_cost_sensitivity(
+                        self.candles, {"NO_TRADE": lambda history: None},
+                        self.config, self.manifest,
+                        fee_levels_bps=(invalid,), spread_levels_bps=("0",),
+                        slippage_levels_bps=("0",), training_bars=5,
+                        test_bars=5, minimum_folds=2, minimum_closed_trades=0)
+
+    def test_scenario_count_is_bounded(self):
+        with self.assertRaises(ResearchError):
+            evaluate_cost_sensitivity(
+                self.candles, {"NO_TRADE": lambda history: None},
+                self.config, self.manifest,
+                fee_levels_bps=("0", "1"), spread_levels_bps=("0", "1"),
+                slippage_levels_bps=("0", "1"), training_bars=5,
+                test_bars=5, minimum_folds=2, minimum_closed_trades=0,
+                maximum_scenarios=7)
+
     def test_always_flat_name_is_reserved(self):
         with self.assertRaises(ResearchError):
             evaluate_cost_sensitivity(
