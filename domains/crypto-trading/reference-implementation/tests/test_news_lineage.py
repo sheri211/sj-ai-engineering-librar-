@@ -25,6 +25,15 @@ class NewsLineageTests(unittest.TestCase):
         self.assertTrue(story.polarity_conflict)
         self.assertIsNotNone(story.conflict_note)
 
+    def test_standalone_correction_is_retained_for_fail_closed_review(self):
+        item = self.item("publisher-a", "Correction: Bitcoin ETF approval report",
+                         "Correction: earlier headline was inaccurate.",
+                         "2026-12-19T10:00:00+00:00")
+        lineages = build_story_lineages([item])
+        self.assertEqual(len(lineages), 1)
+        self.assertEqual(lineages[0].observation_count, 1)
+        self.assertIn("correction", lineages[0].revision_types)
+
     def test_detects_retraction_marker(self):
         items = [
             self.item("a", "Exchange announces reserve audit", "Audit details released.",
