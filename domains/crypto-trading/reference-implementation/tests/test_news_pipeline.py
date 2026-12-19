@@ -41,6 +41,41 @@ class PipelineTests(unittest.TestCase):
             finally:
                 pipeline.close()
 
+    def test_lineage_persists_across_separate_collection_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pipeline = NewsResearchPipeline(Path(tmp) / "persistent-lineage.sqlite3",
+                feeds=(NewsFeed("publisher", "https://news.example/rss"),),
+                source_weights={"news.example": 0.8})
+            versions = [
+                b"""<rss version="2.0"><channel><item>
+                <title>Bitcoin ETF approved by regulator</title>
+                <link>https://news.example/story</link>
+                <pubDate>Sat, 19 Dec 2026 10:00:00 +0000</pubDate>
+                <description>The regulator approved the ETF.</description>
+                </item></channel></rss>""",
+                b"""<rss version="2.0"><channel><item>
+                <title>Correction: Bitcoin ETF rejected by regulator</title>
+                <link>https://news.example/story</link>
+                <pubDate>Sat, 19 Dec 2026 11:00:00 +0000</pubDate>
+                <description>The regulator rejected the ETF.</description>
+                </item></channel></rss>""",
+            ]
+            position = {"value": 0}
+            def fetch(url):
+                body = versions[position["value"]]
+                position["value"] += 1
+                return body, url
+            pipeline.collector.fetcher = fetch
+            try:
+                first = pipeline.run(now_ms=1797675000000)
+                second = pipeline.run(now_ms=1797675060000)
+                self.assertEqual(len(first.story_lineages), 0)
+                self.assertEqual(len(second.story_lineages), 1)
+                self.assertIn("correction", second.story_lineages[0].revision_types)
+                self.assertTrue(second.story_lineages[0].polarity_conflict)
+            finally:
+                pipeline.close()
+
     def test_pipeline_never_authorizes_trading_and_uses_verified_domain_registry(self):
         with tempfile.TemporaryDirectory() as tmp:
             pipeline = NewsResearchPipeline(Path(tmp) / "news.sqlite3",
