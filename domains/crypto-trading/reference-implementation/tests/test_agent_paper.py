@@ -25,7 +25,8 @@ class AgentPaperBridgeTests(unittest.TestCase):
         self.risk = RiskGuard()
         self.controller = PaperExecutionController(self.engine, self.risk)
         self.council = MetaAgent({"technical":"1","flow":"1","order_flow":"1","news":"1","ml":"1"},
-                                 min_agents=3,min_confidence="0.5",min_agreement="0.7")
+                                 min_agents=3,min_confidence="0.5",min_agreement="0.7",
+                                 trusted_independence_groups=("test-technical-source","test-flow-source","test-ml-source"))
         self.bridge = AgentPaperBridge(self.council,self.controller,quantity="0.001")
         self.now = 1700000000000
         self.book = OrderBook("BTCIRT",self.now,D("100"),
