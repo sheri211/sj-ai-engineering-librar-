@@ -13,6 +13,10 @@ Reusable engineering, research and operational knowledge for **SJ Autonomous Cry
 - These are morphology observations only. Trend context, confirmed market structure, support/resistance zones, volume confirmation and multi-timeframe alignment remain separate research layers; no pattern independently creates an order.
 - See [Candlestick and Price Action Skill](skills/candlestick-price-action/SKILL.md) and [Professional Strategy Playbook](docs/professional-strategy-playbook.md).
 
+## In-app Academy and co-learning
+
+- Product acceptance specification: [In-app Academy and Co-Learning System](docs/in-app-academy-co-learning-spec.md). It defines the embedded curriculum, strategy school, source-grounded code walkthroughs, persistent learner progress, quizzes, offline behavior, privacy gates and acceptance tests. The specification is not a claim that the full feature is already implemented.
+
 ## Product baseline
 - Exchange: Nobitex through documented official APIs only.
 - Initial instrument: BTCIRT, subject to symbol/market metadata verification.
