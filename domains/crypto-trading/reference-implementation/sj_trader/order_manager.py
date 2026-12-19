@@ -85,15 +85,19 @@ class OrderManager:
                 "SELECT client_order_id,symbol,side,status,amount,filled,fee,last_seen_ms "
                 "FROM observed_orders WHERE order_id=?", (order.order_id,)).fetchone()
             if row is not None:
-                old_filled, old_seen = Decimal(row[5]), row[7]
+                old_filled, old_fee, old_seen = Decimal(row[5]), Decimal(row[6]), row[7]
                 if observed_at_ms < old_seen:
                     raise OrderStateError("out-of-order remote snapshot timestamp")
                 if order.status not in _ALLOWED.get(row[3], set()):
                     raise OrderStateError("invalid remote order status transition")
                 if order.filled < old_filled:
                     raise OrderStateError("cumulative filled amount cannot decrease")
-                if (row[1], row[2]) != (order.symbol, order.side):
-                    raise OrderStateError("order identity cannot change across snapshots")
+                if order.fee < old_fee:
+                    raise OrderStateError("cumulative fee cannot decrease")
+                if (row[0], row[1], row[2], row[4]) != (
+                    order.client_order_id, order.symbol, order.side, str(order.amount)
+                ):
+                    raise OrderStateError("order identity and original amount cannot change across snapshots")
             self.db.execute("""INSERT INTO observed_orders
                 (order_id,client_order_id,symbol,side,status,amount,filled,fee,last_seen_ms)
                 VALUES(?,?,?,?,?,?,?,?,?)
