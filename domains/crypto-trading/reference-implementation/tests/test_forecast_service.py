@@ -55,6 +55,10 @@ class ForecastServiceTests(unittest.TestCase):
                                        now_ms=rows[31].timestamp_ms + 60000)
             self.assertTrue(first.recorded)
             self.assertEqual(first.pending, 1)
+            stored = ledger._db.execute("SELECT regime,regime_config_sha256,regime_source FROM forecasts").fetchone()
+            self.assertEqual(stored["regime"], "unknown")
+            self.assertEqual(len(stored["regime_config_sha256"]), 64)
+            self.assertEqual(stored["regime_source"], "causal_regimes_v1")
             repeated = run_forecast_cycle(ledger, folder, rows[:32], interval_ms=60000,
                                           now_ms=rows[31].timestamp_ms + 60000)
             self.assertFalse(repeated.recorded)
