@@ -106,6 +106,11 @@ class PersistentNewsCollector:
             self.db.execute("ALTER TABLE news_seen ADD COLUMN title_hash TEXT")
         self.db.execute("CREATE INDEX IF NOT EXISTS idx_news_url ON news_seen(canonical_url)")
         self.db.execute("CREATE INDEX IF NOT EXISTS idx_news_title_hash ON news_seen(title_hash, published_at)")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS news_story_observations(
+            observation_hash TEXT PRIMARY KEY, canonical_url TEXT NOT NULL,
+            title TEXT NOT NULL, text TEXT NOT NULL, published_at TEXT NOT NULL,
+            fetched_at TEXT NOT NULL, source_id TEXT NOT NULL)""")
+        self.db.execute("CREATE INDEX IF NOT EXISTS idx_news_story_published ON news_story_observations(published_at)")
         self.db.execute("""CREATE TABLE IF NOT EXISTS news_feed_health(
             source_id TEXT PRIMARY KEY, last_attempt_ms INTEGER NOT NULL,
             last_success_ms INTEGER, consecutive_failures INTEGER NOT NULL,
@@ -113,6 +118,17 @@ class PersistentNewsCollector:
 
     def close(self):
         self.db.close()
+
+    def recent_story_items(self, *, now_ms: int, max_age_hours: int = 72):
+        """Return persisted raw observations for lineage; includes syndicated duplicates."""
+        if now_ms <= 0 or not 1 <= max_age_hours <= 168:
+            raise ValueError("valid now_ms and max_age_hours are required")
+        from datetime import timedelta
+        cutoff = datetime.fromtimestamp(now_ms / 1000, timezone.utc) - timedelta(hours=max_age_hours)
+        rows = self.db.execute("""SELECT canonical_url,title,published_at,fetched_at,source_id,text
+            FROM news_story_observations WHERE published_at>=? ORDER BY published_at,source_id""",
+            (cutoff.isoformat(),)).fetchall()
+        return tuple(NewsItem(*row) for row in rows)
 
     def source_health(self):
         rows = self.db.execute("""SELECT source_id,last_attempt_ms,last_success_ms,
@@ -193,6 +209,15 @@ class PersistentNewsCollector:
                     published_dt = datetime.fromisoformat(published)
                     lower = (published_dt - timedelta(hours=36)).isoformat()
                     upper = (published_dt + timedelta(hours=36)).isoformat()
+                    fetched_at = datetime.fromtimestamp(now_ms / 1000, timezone.utc).isoformat()
+                    observation_hash = hashlib.sha256(
+                        (feed.source_id + "\\n" + canonical + "\\n" + published
+                         + "\\n" + digest).encode()).hexdigest()
+                    self.db.execute("""INSERT OR IGNORE INTO news_story_observations
+                        (observation_hash,canonical_url,title,text,published_at,fetched_at,source_id)
+                        VALUES(?,?,?,?,?,?,?)""",
+                        (observation_hash, canonical, title, description, published,
+                         fetched_at, feed.source_id))
                     # Reuse of an article URL is not sufficient to call a later
                     # revision a duplicate: publishers often update a story in place.
                     # Exact content and near-time title matches remain deduplicated.
