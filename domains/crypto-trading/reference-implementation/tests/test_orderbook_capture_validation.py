@@ -9,7 +9,7 @@ def row(t,digest,exchange=None,duration=8):
             "payload_sha256":digest*64,"request_duration_ms":duration,"request_started_at_ms":t-duration if duration else t}
 class CaptureValidationTests(unittest.TestCase):
     def test_valid_capture_passes_quality_gate(self):
-        rows=[row(1000+i*100,"a" if i%2 else "b") for i in range(10)]
+        rows=[row(1000+i*100,chr(97+i)) for i in range(10)]
         result=validate_orderbook_capture(FakeStore(rows),symbol="BTCIRT",start_ms=1,end_ms=5000,minimum_snapshots=10,maximum_gap_ms=200)
         self.assertTrue(result.eligible_for_research); self.assertEqual(result.request_timing_measured,10)
         self.assertFalse(result.historical_backfill_available); self.assertFalse(result.actual_execution_verified)
