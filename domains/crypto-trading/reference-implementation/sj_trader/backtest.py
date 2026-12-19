@@ -88,6 +88,10 @@ class BacktestFill:
 class RejectedSignal:
     decision_time_ms: int
     reason: str
+    side: SignalSide
+    quantity: Decimal
+    execution_time_ms: int | None
+    stage: str
 
 
 @dataclass(frozen=True)
@@ -147,9 +151,9 @@ def run_backtest(
     for decision_time, signal in sorted(by_decision.items()):
         index = candle_ends[decision_time]
         if index + 1 >= len(candles):
-            rejected.append(RejectedSignal(decision_time, "no_next_candle"))
+            rejected.append(RejectedSignal(decision_time, "no_next_candle", signal.side, signal.quantity, None, "scheduling"))
         elif candles[index + 1].timestamp_ms != decision_time:
-            rejected.append(RejectedSignal(decision_time, "next_candle_gap"))
+            rejected.append(RejectedSignal(decision_time, "next_candle_gap", signal.side, signal.quantity, None, "scheduling"))
         else:
             scheduled[decision_time] = signal
 
@@ -174,7 +178,7 @@ def run_backtest(
             if signal.side is SignalSide.BUY:
                 required = notional + fee
                 if required > cash:
-                    rejected.append(RejectedSignal(signal.decision_time_ms, "insufficient_quote_balance"))
+                    rejected.append(RejectedSignal(signal.decision_time_ms, "insufficient_quote_balance", signal.side, signal.quantity, candle.timestamp_ms, "execution"))
                 else:
                     cash -= required
                     base += signal.quantity
@@ -182,7 +186,7 @@ def run_backtest(
                                                signal.side, signal.quantity, execution_price, fee))
             else:
                 if signal.quantity > base:
-                    rejected.append(RejectedSignal(signal.decision_time_ms, "insufficient_base_quantity"))
+                    rejected.append(RejectedSignal(signal.decision_time_ms, "insufficient_base_quantity", signal.side, signal.quantity, candle.timestamp_ms, "execution"))
                 else:
                     cash += notional - fee
                     base -= signal.quantity
