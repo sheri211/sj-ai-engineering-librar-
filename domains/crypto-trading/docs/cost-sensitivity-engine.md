@@ -9,7 +9,7 @@ The research runner now evaluates the same chronological out-of-sample windows o
 - Slippage per fill: 0, 5, 10 bps
 - Total: 36 scenarios per strategy suite
 
-Override with `--fee-grid-bps`, `--spread-grid-bps`, and `--slippage-grid-bps` as comma-separated non-negative decimal values.
+Override with `--fee-grid-bps`, `--spread-grid-bps`, and `--slippage-grid-bps` as comma-separated non-negative decimal values. The engine rejects float/bool inputs and caps a grid at 100 unique scenarios by default to prevent accidental combinatorial runs.
 
 ## Accounting and comparisons
 
