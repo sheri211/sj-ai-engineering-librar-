@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][string]$BackupPath,
-    [string]$DataDirectory = (Join-Path $env:APPDATA "SJ\SJTrader")
+    [string]$DataDirectory = (Join-Path $env:APPDATA "SJTrader")
 )
 $ErrorActionPreference = "Stop"
 if (Get-Process -Name "SJTrader" -ErrorAction SilentlyContinue) { throw "Close SJ Trader completely before running this data operation." }
