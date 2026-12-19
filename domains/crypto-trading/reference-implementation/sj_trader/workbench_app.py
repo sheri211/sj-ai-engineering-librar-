@@ -33,6 +33,7 @@ from sj_trader.nobitex_private import NobitexReadOnlyClient
 from sj_trader.order_manager import OrderManager
 from sj_trader.reconciliation import OrderSnapshot
 from sj_trader.reconciliation_store import ReconciliationStore
+from sj_trader.account_sync import parse_remote_balances, parse_remote_orders, parse_remote_trades
 from sj_trader.skill_registry import load_skill_catalog, search_skills, read_skill
 
 
@@ -999,13 +1000,11 @@ class Workbench(QMainWindow):
     def account_loaded(self, snapshot):
         observed = 0
         try:
-            for raw in snapshot.orders:
-                order = OrderSnapshot(
-                    str(raw.get("id")), raw.get("clientOrderId"), "BTCIRT",
-                    str(raw.get("type", "")).lower(), str(raw.get("status", "")),
-                    Decimal(str(raw.get("amount", "0"))),
-                    Decimal(str(raw.get("matchedAmount", "0"))),
-                    Decimal(str(raw.get("fee", "0"))))
+            # Validate every remote ledger independently; missing fee/timestamp/balance fields fail closed.
+            remote_balances = parse_remote_balances(snapshot.wallets)
+            remote_orders = parse_remote_orders(snapshot.orders)
+            remote_trades = parse_remote_trades(snapshot.recent_trades)
+            for order in remote_orders:
                 self.order_manager.apply_remote_snapshot(order, observed_at_ms=snapshot.observed_at_ms)
                 observed += 1
         except Exception as exc:
