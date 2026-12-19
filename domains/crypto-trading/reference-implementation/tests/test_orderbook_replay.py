@@ -105,6 +105,17 @@ class OrderBookReplayTests(unittest.TestCase):
             "exchange_timestamp_after_decision",
         )
 
+
+    def test_indexed_asof_lookup_returns_latest_captured_snapshot(self):
+        older = self.add_snapshot(10_100, update_ms=10_000)
+        latest = self.add_snapshot(10_200, update_ms=10_100)
+        future = self.add_snapshot(10_600, update_ms=10_500)
+        row = self.store.latest_orderbook_snapshot_before_capture("BTCIRT", 10_500)
+        self.assertEqual(int(row["id"]), latest)
+        self.assertNotEqual(int(row["id"]), older)
+        self.assertNotEqual(int(row["id"]), future)
+        self.assertEqual(self.store.schema_version(), 5)
+
     def test_empty_and_invalid_inputs(self):
         empty = replay_orderbook_decisions(
             self.store, symbol="BTCIRT", decisions=()
