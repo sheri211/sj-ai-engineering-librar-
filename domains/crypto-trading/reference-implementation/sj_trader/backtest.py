@@ -46,6 +46,8 @@ class BacktestConfig:
             raise BacktestError("slippage_bps must be in [0, 10000)")
         if self.spread_bps < 0 or self.spread_bps >= 20000:
             raise BacktestError("spread_bps must be in [0, 20000)")
+        if self.slippage_bps + self.spread_bps / Decimal(2) >= 10000:
+            raise BacktestError("combined spread and slippage must keep sell prices positive")
         if isinstance(self.interval_ms, bool) or not isinstance(self.interval_ms, int) or self.interval_ms <= 0:
             raise BacktestError("interval_ms must be a positive integer")
 
