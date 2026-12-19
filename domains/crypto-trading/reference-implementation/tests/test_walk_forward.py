@@ -61,6 +61,19 @@ class WalkForwardTests(unittest.TestCase):
                 self.config,training_bars=2,test_bars=2
             )
 
+    def test_consistent_nonzero_exchange_interval_phase_is_accepted(self):
+        candles=make_candles(7,starts=[1_800_000 + 1000*i for i in range(7)])
+        result=evaluate_walk_forward(
+            candles,lambda history: None,self.config,training_bars=2,test_bars=2
+        )
+        self.assertEqual(len(result.folds),2)
+
+    def test_mixed_interval_phases_are_rejected(self):
+        candles=make_candles(6,starts=[1000,2000,3000,4500,5500,6500])
+        with self.assertRaises(WalkForwardError):
+            evaluate_walk_forward(candles,lambda history: None,self.config,
+                                  training_bars=2,test_bars=2)
+
     def test_gaps_are_rejected_instead_of_bridged(self):
         candles=make_candles(6,starts=[1000,2000,3000,5000,6000,7000])
         with self.assertRaises(WalkForwardError):
