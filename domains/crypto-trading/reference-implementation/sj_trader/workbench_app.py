@@ -67,6 +67,14 @@ def model_snapshot_dir() -> Path:
     return path
 
 
+def append_new_trade_batch_prices(existing_prices, feed_result, *, limit=500):
+    """Append one newly persisted raw trade batch; ignore exact batch replays."""
+    values = list(existing_prices)
+    if feed_result.ingestion.inserted:
+        values.extend(trade.price for trade in feed_result.trades)
+    return values[-limit:]
+
+
 class Chart(QWidget):
     def __init__(self):
         super().__init__()
@@ -430,9 +438,7 @@ class Workbench(QMainWindow):
         # A repeated raw response is idempotent in SQLite; it must also be
         # idempotent in the chart. The public trade payload has no stable trade
         # ID, so do not guess at cross-response deduplication.
-        if feed_result.ingestion.inserted:
-            self.prices.extend(t.price for t in feed_result.trades)
-            self.prices = self.prices[-500:]
+        self.prices = append_new_trade_batch_prices(self.prices, feed_result)
         self.chart.set_values(self.prices)
         self.last_price.setText("Last: " + format(book.last_trade_price, ",f"))
         self.best_bid.setText("Bid: " + format(book.best_bid, ",f"))
