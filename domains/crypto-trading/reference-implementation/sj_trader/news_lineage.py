@@ -99,9 +99,11 @@ def build_story_lineages(items, *, max_age_hours: int = 72) -> tuple[StoryLineag
 
     result = []
     for group in groups:
-        if len(group) < 2:
-            continue
         revisions = sorted({kind for row in group for kind in row[2]})
+        # Keep standalone correction/retraction/update/denial notices visible;
+        # otherwise a one-item correction could bypass the governed evidence gate.
+        if len(group) < 2 and not revisions:
+            continue
         signs = {row[3] for row in group if row[3] != 0}
         conflict = len(signs) > 1
         urls = tuple(sorted({row[5] for row in group}))
