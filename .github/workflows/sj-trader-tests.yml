@@ -41,6 +41,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          Set-ExecutionPolicy -Scope Process Bypass
           $scripts = @(
             "..\packaging\windows\backup-user-data.ps1",
             "..\packaging\windows\restore-user-data.ps1",
