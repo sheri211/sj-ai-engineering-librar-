@@ -32,6 +32,20 @@ class HistoricalDatasetTests(unittest.TestCase):
         self.assertEqual(manifest.completeness, "observed_partial_stream")
         self.assertEqual(len(manifest.dataset_sha256), 64)
 
+    def test_manifest_supports_exchange_local_hourly_phase(self):
+        interval = 3_600_000
+        rows = [
+            AggregatedCandle(Candle(1_800_000,D("10"),D("10"),D("10"),D("10"),D("1")),interval,1,True),
+            AggregatedCandle(Candle(5_400_000,D("11"),D("11"),D("11"),D("11"),D("1")),interval,1,True),
+        ]
+        manifest = build_dataset_manifest(rows, symbol="BTCIRT", interval_ms=interval,
+            requested_start_ms=1_800_000, requested_end_ms=9_000_000,
+            generated_at_ms=10_000_000, source_endpoint="/market/udf/history",
+            collection_batch_count=1)
+        self.assertEqual(manifest.expected_slots,2)
+        self.assertEqual(manifest.observed_closed_candles,2)
+        self.assertEqual(manifest.coverage_ratio,D("1"))
+
     def test_hash_is_deterministic_for_same_dataset(self):
         a = self.build([bar(3000), bar(1000)])
         b = self.build([bar(1000), bar(3000)])
