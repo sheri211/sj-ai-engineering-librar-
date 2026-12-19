@@ -18,7 +18,8 @@ def main(argv=None):
     p.add_argument("--maximum-duplicate-ratio",type=float,default=0.95)
     p.add_argument("--output",default=None)
     a=p.parse_args(argv); end=a.end_ms or (time.time_ns()//1_000_000+1)
-    with NobitexMarketStore(Path(a.database).expanduser()) as store:
+    database=Path(a.database).expanduser(); database.parent.mkdir(parents=True,exist_ok=True)
+    with NobitexMarketStore(database) as store:
         report=validate_orderbook_capture(store,symbol=a.symbol,start_ms=a.start_ms,end_ms=end,
             minimum_snapshots=a.minimum_snapshots,maximum_gap_ms=a.maximum_gap_ms,
             maximum_duplicate_ratio=a.maximum_duplicate_ratio)
