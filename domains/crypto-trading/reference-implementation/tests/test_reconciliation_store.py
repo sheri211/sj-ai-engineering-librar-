@@ -82,5 +82,44 @@ class ReconciliationStoreTests(unittest.TestCase):
         self.assertFalse(self.store.halted)
 
 
+    def test_fee_audit_rejects_forged_or_inconsistent_summary(self):
+        report = reconcile_snapshots(
+            [BalanceSnapshot("btc", D("1"), D("0"))],
+            [BalanceSnapshot("btc", D("1"), D("0"))], [], [])
+        invalid_audits = [
+            {"complete": True, "total_fills": 2, "checked_fills": 1},
+            {"complete": True, "total_fills": 1, "checked_fills": 1,
+             "unresolved_fee_currency_trade_ids": ("t1",)},
+            {"complete": True, "total_fills": True, "checked_fills": 1},
+            {"complete": True, "total_fills": 1, "checked_fills": 1,
+             "exchange_fee_currency_independently_verified": True},
+            {"complete": True, "total_fills": 2, "checked_fills": 2,
+             "unresolved_fee_currency_trade_ids": ("t1",),
+             "zero_fee_missing_currency_trade_ids": ("t1",)},
+        ]
+        for audit in invalid_audits:
+            with self.subTest(audit=audit):
+                with self.assertRaises(ReconciliationStoreError):
+                    self.store.record(report, observed_at_ms=5000, fee_audit=audit)
+
+    def test_latest_report_exposes_local_audit_without_claiming_remote_verification(self):
+        report = reconcile_snapshots(
+            [BalanceSnapshot("btc", D("1"), D("0"))],
+            [BalanceSnapshot("btc", D("1"), D("0"))], [], [])
+        audit = {"complete": True, "total_fills": 1, "checked_fills": 1,
+                 "unresolved_fee_currency_trade_ids": (),
+                 "zero_fee_missing_currency_trade_ids": (),
+                 "unmatched_asset_movement_trade_ids": (),
+                 "exchange_fee_currency_independently_verified": False}
+        self.store.record(report, observed_at_ms=6000, fee_audit=audit)
+        latest = self.store.latest()
+        self.assertTrue(latest["fee_audit_complete"])
+        self.assertEqual(latest["fee_audit_total_fills"], 1)
+        self.assertEqual(latest["fee_audit_checked_fills"], 1)
+        self.assertEqual(latest["fee_audit_unresolved_fills"], 0)
+        self.assertFalse(latest["exchange_fee_currency_independently_verified"])
+
+
+
 if __name__ == "__main__":
     unittest.main()
