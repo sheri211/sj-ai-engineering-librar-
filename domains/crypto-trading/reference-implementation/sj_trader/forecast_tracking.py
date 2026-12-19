@@ -1,8 +1,4 @@
-"""Closed-candle forecast tracking and delayed outcome resolution.
-
-Local-only: no exchange credentials or order routes. Candle timestamps are
-interval starts; a horizon-H label matures after the target candle closes.
-"""
+"""Closed-candle forecast tracking and delayed outcome resolution."""
 from __future__ import annotations
 import math
 from typing import Sequence
@@ -15,28 +11,28 @@ class ForecastTrackingError(ValueError):
 
 def record_latest_forecast(ledger: PredictionLedger, model: ChronologicalSoftmaxModel,
                            candles: Sequence[Candle], *, interval_ms: int,
-                           symbol: str = "BTCIRT", model_version: str | None = None) -> int:
-    """Persist a forecast for the latest closed candle; duplicates are errors."""
+                           symbol: str = "BTCIRT", model_version: str | None = None,
+                           regime: str | None = None, regime_config_sha256: str | None = None,
+                           regime_source: str | None = None) -> int:
+    """Persist latest closed-candle forecast and its same-candle causal regime."""
     data = tuple(candles)
-    if interval_ms <= 0 or len(data) < 21:
-        raise ForecastTrackingError("positive interval and at least 21 candles are required")
+    if interval_ms <= 0 or len(data) < 21: raise ForecastTrackingError("positive interval and at least 21 candles are required")
     if any(b.timestamp_ms-a.timestamp_ms != interval_ms for a,b in zip(data,data[1:])):
         raise ForecastTrackingError("forecast input must be contiguous")
-    if data[-1].timestamp_ms % interval_ms:
-        raise ForecastTrackingError("latest candle timestamp is not interval-aligned")
+    if data[-1].timestamp_ms % interval_ms: raise ForecastTrackingError("latest candle timestamp is not interval-aligned")
     forecast = model.predict(data)
     features = model.features(data)
-    # Timestamp marks interval start; target close is observable after H+1 intervals.
     maturity_ms = (model.horizon + 1) * interval_ms
-    return ledger.record(symbol=symbol, predicted_at_ms=data[-1].timestamp_ms,
-        horizon_ms=maturity_ms, probabilities=forecast.probabilities, features=features,
-        model_version=model_version or model.VERSION, dataset_sha256=model.dataset_sha256)
+    return ledger.record(symbol=symbol,predicted_at_ms=data[-1].timestamp_ms,
+        horizon_ms=maturity_ms,probabilities=forecast.probabilities,features=features,
+        model_version=model_version or model.VERSION,dataset_sha256=model.dataset_sha256,
+        regime=regime,regime_config_sha256=regime_config_sha256,regime_source=regime_source)
 
 def resolve_matured_forecasts(ledger: PredictionLedger, candles: Sequence[Candle], *,
                               interval_ms: int, now_ms: int, edge_bps: float,
                               symbol: str = "BTCIRT", model_version: str | None = None,
                               limit: int = 1000) -> tuple[int,int]:
-    """Resolve only when exact target candle exists and its close time has passed."""
+    """Resolve labels only when exact target candle exists and its close has passed."""
     data = tuple(candles)
     if interval_ms <= 0 or now_ms <= 0 or not math.isfinite(edge_bps) or not 0 < edge_bps <= 500:
         raise ForecastTrackingError("invalid resolver parameters")
@@ -45,19 +41,13 @@ def resolve_matured_forecasts(ledger: PredictionLedger, candles: Sequence[Candle
     by_start = {c.timestamp_ms:c for c in data}
     resolved = waiting = 0
     threshold = edge_bps / 10000.0
-    for pending in ledger.pending_due(now_ms=now_ms, limit=limit,
-                                      model_version=model_version, symbol=symbol):
-        if pending.symbol != symbol:
-            continue
+    for pending in ledger.pending_due(now_ms=now_ms,limit=limit,model_version=model_version,symbol=symbol):
         target_start = pending.label_due_at_ms - interval_ms
-        target = by_start.get(target_start)
-        origin = by_start.get(pending.predicted_at_ms)
+        target, origin = by_start.get(target_start), by_start.get(pending.predicted_at_ms)
         if origin is None or target is None or target_start + interval_ms > now_ms:
-            waiting += 1
-            continue
+            waiting += 1; continue
         realised = math.log(float(target.close / origin.close))
         actual_class = 0 if realised < -threshold else 2 if realised > threshold else 1
-        ledger.resolve(pending.prediction_id, actual_class=actual_class,
-                       observed_at_ms=target_start + interval_ms)
+        ledger.resolve(pending.prediction_id,actual_class=actual_class,observed_at_ms=target_start+interval_ms)
         resolved += 1
-    return resolved, waiting
+    return resolved,waiting
