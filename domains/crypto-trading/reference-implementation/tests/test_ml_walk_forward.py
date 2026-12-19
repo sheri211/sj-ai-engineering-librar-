@@ -24,6 +24,9 @@ class WalkForwardTests(unittest.TestCase):
         for left,right in zip(result.folds,result.folds[1:]):
             self.assertLess(left.test_end_ms,right.test_start_ms)
             self.assertLess(left.train_end_ms,right.test_start_ms)
+        for fold in result.folds:
+            self.assertGreaterEqual(fold.calibration_samples, 30)
+            self.assertTrue(0.25 <= fold.calibration_temperature <= 4.0)
         self.assertTrue(0 <= result.accuracy <= 1)
         self.assertTrue(0 <= result.brier_score <= 2)
 
