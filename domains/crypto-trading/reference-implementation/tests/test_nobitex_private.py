@@ -103,7 +103,7 @@ class ReadOnlyClientTests(unittest.TestCase):
         self.assertEqual(req.method,"POST")
         self.assertEqual(urlsplit(req.full_url).path,"/market/orders/status")
         self.assertEqual(json.loads(req.data),{"id":7})
-        self.assertIn("Nobitex-signature",{key.lower(): value for key,value in req.headers.items()})
+        self.assertIn("nobitex-signature",{key.lower(): value for key,value in req.headers.items()})
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
         from sj_trader.nobitex_auth import decode_private_seed
         seed=decode_private_seed("A"*43)
