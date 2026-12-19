@@ -41,8 +41,8 @@ jobs:
           $target = Join-Path $env:RUNNER_TEMP "SJTrader-Install-Smoke"
           $appData = Join-Path $env:APPDATA "SJTrader"
           $installLog = Join-Path $env:RUNNER_TEMP "sjtrader-install.log"
-          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=`"$target`"" "/LOG=$installLog"
-          $installExit = $LASTEXITCODE
+          $installProcess = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$target`"", "/LOG=$installLog") -Wait -PassThru
+          $installExit = $installProcess.ExitCode
           if ($installExit -ne 0) {
             if (Test-Path $installLog) { Get-Content -LiteralPath $installLog }
             throw "Initial installer run failed with exit code $installExit."
@@ -51,16 +51,16 @@ jobs:
           New-Item -ItemType Directory -Force -Path $appData | Out-Null
           "preserve-me" | Set-Content -LiteralPath (Join-Path $appData "upgrade-smoke.txt")
           $upgradeLog = Join-Path $env:RUNNER_TEMP "sjtrader-upgrade.log"
-          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=`"$target`"" "/LOG=$upgradeLog"
-          $upgradeExit = $LASTEXITCODE
+          $upgradeProcess = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$target`"", "/LOG=$upgradeLog") -Wait -PassThru
+          $upgradeExit = $upgradeProcess.ExitCode
           if ($upgradeExit -ne 0) {
             if (Test-Path $upgradeLog) { Get-Content -LiteralPath $upgradeLog }
             throw "In-place upgrade run failed with exit code $upgradeExit."
           }
           if ((Get-Content -LiteralPath (Join-Path $appData "upgrade-smoke.txt") -Raw).Trim() -ne "preserve-me") { throw "User data changed during upgrade." }
           $uninstaller = Join-Path $target "unins000.exe"
-          & $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-          if ($LASTEXITCODE -ne 0) { throw "Uninstall smoke test failed." }
+          $uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -PassThru
+          if ($uninstallProcess.ExitCode -ne 0) { throw "Uninstall smoke test failed with exit code $($uninstallProcess.ExitCode)." }
           if (Test-Path $target) { throw "Install directory remains after uninstall." }
           if (-not (Test-Path (Join-Path $appData "upgrade-smoke.txt"))) { throw "User data was removed by uninstall." }
           Remove-Item -LiteralPath $appData -Recurse -Force
