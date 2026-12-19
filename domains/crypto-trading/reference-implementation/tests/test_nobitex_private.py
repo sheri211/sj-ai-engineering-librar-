@@ -89,6 +89,46 @@ class ReadOnlyClientTests(unittest.TestCase):
         with self.assertRaisesRegex(NobitexAPIError,"stable id"):
             self.client.order_history(status="all",page_size=1,max_pages=2)
 
+    def test_order_status_uses_signed_read_only_post(self):
+        captured={}
+        order={"id":7,"type":"buy","status":"Done","srcCurrency":"btc",
+               "dstCurrency":"rls","tradeType":"Spot"}
+        def transport(req, timeout):
+            captured["request"]=req
+            return 200,json.dumps({"status":"ok","order":order}).encode()
+        self.client.transport=transport
+        result=self.client.order_status(order_id=7)
+        req=captured["request"]
+        self.assertEqual(result,order)
+        self.assertEqual(req.method,"POST")
+        self.assertEqual(urlsplit(req.full_url).path,"/market/orders/status")
+        self.assertEqual(json.loads(req.data),{"id":7})
+        self.assertIn("Nobitex-Signature",req.headers)
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from sj_trader.nobitex_auth import decode_private_seed
+        seed=decode_private_seed("A"*43)
+        public=Ed25519PrivateKey.from_private_bytes(seed).public_key()
+        timestamp=req.headers["Nobitex-Timestamp"]
+        message=timestamp.encode()+b"POST/market/orders/status"+req.data
+        signature=req.headers["Nobitex-Signature"]
+        signature_bytes=__import__("base64").urlsafe_b64decode(
+            signature+"="*((4-len(signature)%4)%4))
+        public.verify(signature_bytes,message)
+
+    def test_order_status_requires_identity_and_btcirt_spot(self):
+        with self.assertRaises(ValueError):
+            self.client.order_status()
+        with self.assertRaises(ValueError):
+            self.client.order_status(order_id=True)
+        self.client.transport=lambda req,timeout:(200,json.dumps({"status":"ok","order":{
+            "id":8,"srcCurrency":"eth","dstCurrency":"rls","tradeType":"Spot"}}).encode())
+        with self.assertRaisesRegex(NobitexAPIError,"not a BTCIRT Spot"):
+            self.client.order_status(order_id=8)
+
+    def test_read_only_post_allowlist_rejects_mutations(self):
+        with self.assertRaises(NobitexAPIError):
+            self.client._post_read("/market/orders/add",{"type":"buy"})
+
     def test_rejects_bad_response(self):
         self.client.transport=lambda req, timeout:(200,b'{"status":"failed","code":"bad"}')
         with self.assertRaises(NobitexAPIError):
