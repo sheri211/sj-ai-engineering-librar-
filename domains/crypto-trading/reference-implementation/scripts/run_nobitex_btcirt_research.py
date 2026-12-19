@@ -54,8 +54,10 @@ def main() -> int:
 
     if args.to_ms <= args.from_ms or args.interval_ms <= 0:
         parser.error("invalid time range or interval")
-    if args.from_ms % args.interval_ms or args.to_ms % args.interval_ms:
-        parser.error("from/to must align to the requested candle interval")
+    if (args.to_ms - args.from_ms) % args.interval_ms:
+        parser.error("requested duration must be a whole number of candle intervals")
+    # Dataset-manifest validation below checks the actual observed candle phase.
+    # Nobitex hourly candles can be offset from Unix-hour boundaries.
 
     quantity = Decimal(args.quantity_btc)
     strategies = {
