@@ -59,6 +59,8 @@ def main() -> int:
         parser.error("invalid time range or interval")
     if (args.to_ms - args.from_ms) % args.interval_ms:
         parser.error("requested duration must be a whole number of candle intervals")
+    if not 100 <= args.monte_carlo_iterations <= 50000 or args.monte_carlo_block_size <= 0:
+        parser.error("invalid Monte Carlo iterations or block size")
     # Dataset-manifest validation below checks the actual observed candle phase.
     # Nobitex hourly candles can be offset from Unix-hour boundaries.
 
@@ -227,6 +229,13 @@ def main() -> int:
         "simulation_only": True,
         "live_trading_enabled": False,
         "strategies": records,
+        "oos_monte_carlo_stress": {
+            "iterations_per_fold": args.monte_carlo_iterations,
+            "requested_block_size": args.monte_carlo_block_size,
+            "method": "moving_block_bootstrap_of_each_chronological_OOS_fold_equity_curve",
+            "interpretation": "Descriptive path stress only; not a probability forecast, strategy promotion gate, or live profitability proof.",
+            "strategies": monte_carlo_reports,
+        },
         "latency_stress_diagnostics": {
             "hypothetical_only": True,
             "actual_fills_verified": False,
