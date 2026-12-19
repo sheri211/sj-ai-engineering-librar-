@@ -4,7 +4,7 @@ Loads secrets only from Windows Credential Manager and calls only the client's
 four GET allow-listed endpoints. It never submits, cancels, transfers, or withdraws.
 """
 from __future__ import annotations
-import argparse, json, sys, time
+import argparse, json, os, sys, time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path: sys.path.insert(0,str(ROOT))
@@ -44,7 +44,8 @@ def main(argv=None):
         "account_data_values_redacted":True,
         "live_order_execution_tested":False,
     }
-    app_data = Path.home() / "AppData" / "Roaming" / "SJ" / "SJTrader"
+    roaming = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming")))
+    app_data = roaming / "SJ" / "SJTrader"
     ledger_path = app_data / "local-account-ledger.sqlite3"
     if ledger_path.exists():
         ledger = LocalAccountLedger(ledger_path)
