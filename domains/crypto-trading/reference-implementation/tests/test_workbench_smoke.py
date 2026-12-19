@@ -38,6 +38,8 @@ class WorkbenchSmokeTests(unittest.TestCase):
             self.assertFalse(window.agent_bridge_submit.isEnabled())
             self.assertTrue(hasattr(window, "account_ledger"))
             self.assertTrue(hasattr(window, "baseline_save"))
+            self.assertTrue(hasattr(window, "ledger_import_button"))
+            self.assertTrue(hasattr(window, "reconciliation_reset"))
             self.assertTrue(window.risk.halted)
             self.assertEqual(window.windowTitle(), "SJ Trader — Research Workbench")
             self.assertTrue(hasattr(window, "api_public"))
