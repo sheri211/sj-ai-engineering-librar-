@@ -105,7 +105,11 @@ class NobitexHistoricalCandleClient:
         raw=self.transport(url,self.timeout)
         candles=parse_historical_ohlc(raw)
         interval=RESOLUTIONS[resolution]
-        if any(c.timestamp_ms%interval for c in candles):raise HistoricalDataError("exchange returned misaligned candle timestamps")
+        # Candle boundaries may be anchored to the exchange's local session timezone
+        # (for example UTC+03:30 hourly bars); cadence, not Unix epoch modulo,
+        # is the invariant. The chronological model validates exact intervals.
+        if any(b.timestamp_ms-a.timestamp_ms != interval for a,b in zip(candles,candles[1:])):
+            raise HistoricalDataError("exchange returned non-contiguous candle timestamps")
         if any(c.timestamp_ms<from_seconds*1000 or c.timestamp_ms>=to_seconds*1000 for c in candles):
             raise HistoricalDataError("exchange returned candles outside requested range")
         return raw,candles
