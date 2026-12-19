@@ -4,7 +4,8 @@ from dataclasses import dataclass
 import math
 from .model_drift import DriftObservation
 from .prediction_ledger import PredictionLedger
-from .drift_service import evaluate_persisted_drift, evaluate_persisted_regime_drift
+from .drift_service import (evaluate_persisted_drift, evaluate_persisted_regime_drift,
+                           PersistedRegimeDriftReport)
 
 @dataclass(frozen=True)
 class WindowMetrics:
@@ -32,7 +33,7 @@ class ModelQualityReport:
     windows: tuple[WindowMetrics,...]
     alerts: tuple[QualityAlert,...]
     overall_drift_status: str
-    regime_drift: object
+    regime_drift: PersistedRegimeDriftReport
     promotion_blocked: bool
 
 def _metrics(label: str, rows: tuple[DriftObservation,...]) -> WindowMetrics:
@@ -110,7 +111,19 @@ def evaluate_model_quality(ledger: PredictionLedger, *, model_version: str,
         if item.status=="drift_detected":
             alerts.append(QualityAlert("critical","regime_drift:"+item.regime,
                 "افت کیفیت در رژیم بازار "+item.regime+" تشخیص داده شد.",None,None))
-    blocked=any(a.severity=="critical" or a.code=="insufficient_matured_evidence" for a in alerts) or overall_status!="no_drift_detected"
+    covered_regimes={item.regime for item in regime.slices
+                     if item.regime in {"trend_up","trend_down","range","high_volatility"}}
+    if len(covered_regimes)<3:
+        alerts.append(QualityAlert("warning","insufficient_regime_coverage",
+            "برای ارزیابی ارتقا، حداقل سه رژیم شناخته‌شده با پنجره‌های بالغ لازم است.",
+            float(len(covered_regimes)),3.0))
+    incomplete_regimes=any(item.status!="no_drift_detected" for item in regime.slices)
+    blocked=(any(a.severity=="critical" or a.code in {
+                "insufficient_matured_evidence","insufficient_regime_coverage"}
+                for a in alerts)
+             or overall_status!="no_drift_detected"
+             or len(covered_regimes)<3
+             or incomplete_regimes)
     return ModelQualityReport(model_version,symbol,compared,tuple(alerts),overall_status,regime,blocked)
 
 def promotion_quality_blockers(report: ModelQualityReport) -> tuple[str,...]:
@@ -121,6 +134,10 @@ def promotion_quality_blockers(report: ModelQualityReport) -> tuple[str,...]:
         blockers.append("insufficient_comparative_window_evidence")
     if report.overall_drift_status!="no_drift_detected":
         blockers.append("overall_drift_not_clear")
+    covered={item.regime for item in report.regime_drift.slices
+             if item.regime in {"trend_up","trend_down","range","high_volatility"}}
+    if len(covered)<3:
+        blockers.append("insufficient_matured_regime_coverage")
     if any(item.status!="no_drift_detected" for item in report.regime_drift.slices):
         blockers.append("one_or_more_regime_drift_windows_not_clear")
     return tuple(dict.fromkeys(blockers))
