@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
-from .market_data import OrderBook
+from .market_data import BookLevel, OrderBook, parse_order_book
 
 
 class OrderBookCostError(ValueError):
@@ -95,4 +95,40 @@ def estimate_depth_cost(
         implementation_shortfall_bps=shortfall,
         snapshot_age_ms=age,
         fully_filled=remaining == 0,
+    )
+
+
+
+def estimate_stored_snapshot_cost(
+    store,
+    snapshot_id: int,
+    *,
+    side: Literal["buy", "sell"],
+    base_quantity: Decimal,
+    now_ms: int,
+    maximum_age_ms: int = 2_000,
+) -> DepthCostEstimate:
+    """Estimate cost from a persisted snapshot after checking raw/normalized integrity."""
+    record = store.orderbook_snapshot(snapshot_id)
+    if record is None:
+        raise OrderBookCostError("stored order-book snapshot does not exist")
+    metadata = record["metadata"]
+    raw_book = parse_order_book(metadata["symbol"], metadata["raw_payload"])
+    bid_rows = [row for row in record["levels"] if row["side"] == "bid"]
+    ask_rows = [row for row in record["levels"] if row["side"] == "ask"]
+    bids = tuple(BookLevel(Decimal(row["price"]), Decimal(row["quantity"]))
+                 for row in bid_rows)
+    asks = tuple(BookLevel(Decimal(row["price"]), Decimal(row["quantity"]))
+                 for row in ask_rows)
+    if bids != raw_book.bids or asks != raw_book.asks:
+        raise OrderBookCostError("stored depth levels do not match the retained raw payload")
+    if int(metadata["exchange_update_ms"]) != raw_book.last_update_ms:
+        raise OrderBookCostError("stored exchange timestamp does not match raw payload")
+    book = OrderBook(
+        raw_book.symbol, raw_book.last_update_ms, raw_book.last_trade_price,
+        bids, asks,
+    )
+    return estimate_depth_cost(
+        book, side=side, base_quantity=base_quantity,
+        now_ms=now_ms, maximum_age_ms=maximum_age_ms,
     )
