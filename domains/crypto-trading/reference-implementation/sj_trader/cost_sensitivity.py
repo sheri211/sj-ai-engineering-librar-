@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from itertools import product
 
 from .backtest import BacktestConfig
@@ -32,9 +32,19 @@ class CostSensitivityReport:
 
 
 def _levels(values, name):
-    result = tuple(Decimal(str(value)) for value in values)
-    if not result:
+    try:
+        raw = tuple(values)
+    except TypeError as exc:
+        raise ResearchError(f"{name} levels must be an iterable of decimal values") from exc
+    if not raw:
         raise ResearchError(f"{name} must contain at least one level")
+    if any(isinstance(value, (float, bool)) for value in raw):
+        raise ResearchError(f"{name} levels must not contain float or bool values")
+    try:
+        result = tuple(value if isinstance(value, Decimal) else Decimal(str(value))
+                       for value in raw)
+    except (InvalidOperation, ValueError, TypeError) as exc:
+        raise ResearchError(f"{name} levels contain an invalid decimal value") from exc
     if any(not value.is_finite() or value < 0 for value in result):
         raise ResearchError(f"{name} levels must be finite and non-negative")
     return tuple(sorted(set(result)))
@@ -43,7 +53,7 @@ def _levels(values, name):
 def evaluate_cost_sensitivity(candles, strategies, config, manifest, *,
         fee_levels_bps, spread_levels_bps, slippage_levels_bps,
         training_bars, test_bars, step_bars=None, minimum_coverage=Decimal("0.95"),
-        minimum_folds=3, minimum_closed_trades=3):
+        minimum_folds=3, minimum_closed_trades=3, maximum_scenarios=100):
     """Re-run identical chronological OOS folds over every cost-grid point.
 
     Costs are scenario inputs, not claims about the user's account fee tier.
@@ -53,6 +63,13 @@ def evaluate_cost_sensitivity(candles, strategies, config, manifest, *,
     fees = _levels(fee_levels_bps, "fee")
     spreads = _levels(spread_levels_bps, "spread")
     slippages = _levels(slippage_levels_bps, "slippage")
+    if isinstance(maximum_scenarios, bool) or not isinstance(maximum_scenarios, int) or maximum_scenarios < 1:
+        raise ResearchError("maximum_scenarios must be a positive integer")
+    scenario_count = len(fees) * len(spreads) * len(slippages)
+    if scenario_count > maximum_scenarios:
+        raise ResearchError(
+            f"cost grid has {scenario_count} scenarios; maximum is {maximum_scenarios}"
+        )
     if not strategies:
         raise ResearchError("at least one strategy is required")
     flat = lambda history: None
