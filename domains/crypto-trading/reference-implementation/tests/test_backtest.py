@@ -69,13 +69,22 @@ class BacktestTests(unittest.TestCase):
         signal=BacktestSignal(2000,SignalSide.BUY,D("6"))
         result=run_backtest(candles,[signal],self.config())
         self.assertEqual(result.fills,())
-        self.assertEqual(result.rejections[0].reason,"insufficient_quote_balance")
+        rejected=result.rejections[0]
+        self.assertEqual(rejected.reason,"insufficient_quote_balance")
+        self.assertEqual(rejected.side,SignalSide.BUY)
+        self.assertEqual(rejected.quantity,D("6"))
+        self.assertEqual(rejected.execution_time_ms,2000)
+        self.assertEqual(rejected.stage,"execution")
 
     def test_insufficient_base_quantity_rejects_sell(self):
         candles=bars([D("100"),D("100")])
         signal=BacktestSignal(2000,SignalSide.SELL,D("1"))
         result=run_backtest(candles,[signal],self.config())
-        self.assertEqual(result.rejections[0].reason,"insufficient_base_quantity")
+        rejected=result.rejections[0]
+        self.assertEqual(rejected.reason,"insufficient_base_quantity")
+        self.assertEqual(rejected.side,SignalSide.SELL)
+        self.assertEqual(rejected.quantity,D("1"))
+        self.assertEqual(rejected.execution_time_ms,2000)
 
     def test_gap_between_candles_rejects_signal_instead_of_late_fill(self):
         candles=bars([D("100"),D("120")],starts=[1000,3000])
@@ -83,12 +92,18 @@ class BacktestTests(unittest.TestCase):
         result=run_backtest(candles,[signal],self.config())
         self.assertEqual(result.fills,())
         self.assertEqual(result.rejections[0].reason,"next_candle_gap")
+        self.assertEqual(result.rejections[0].side,SignalSide.BUY)
+        self.assertEqual(result.rejections[0].quantity,D("1"))
+        self.assertIsNone(result.rejections[0].execution_time_ms)
 
     def test_signal_without_following_candle_is_rejected(self):
         candles=bars([D("100"),D("110")])
         signal=BacktestSignal(3000,SignalSide.BUY,D("1"))
         result=run_backtest(candles,[signal],self.config())
         self.assertEqual(result.rejections[0].reason,"no_next_candle")
+        self.assertEqual(result.rejections[0].side,SignalSide.BUY)
+        self.assertEqual(result.rejections[0].quantity,D("1"))
+        self.assertIsNone(result.rejections[0].execution_time_ms)
 
     def test_unknown_decision_time_is_rejected(self):
         with self.assertRaises(BacktestError):
