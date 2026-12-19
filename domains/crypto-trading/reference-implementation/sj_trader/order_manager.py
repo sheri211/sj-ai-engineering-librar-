@@ -11,7 +11,9 @@ class OrderStateError(RuntimeError):
 
 
 _ALLOWED = {
-    "Active": {"Active", "PartiallyDone", "Done", "Canceled", "Rejected"},
+    "New": {"New", "Active", "Inactive", "Canceled", "Rejected"},
+    "Inactive": {"Inactive", "Active", "Canceled", "Rejected"},
+    "Active": {"Active", "Inactive", "PartiallyDone", "Done", "Canceled", "Rejected"},
     "PartiallyDone": {"PartiallyDone", "Done", "Canceled"},
     "Done": {"Done"},
     "Canceled": {"Canceled"},
