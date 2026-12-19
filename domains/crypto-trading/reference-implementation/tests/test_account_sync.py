@@ -29,7 +29,7 @@ class AccountSyncTests(unittest.TestCase):
         self.assertEqual(orders[0].order_id, "123")
         trades = parse_remote_trades(({
             "id":456,"orderId":123,"type":"buy","amount":"0.1",
-            "price":"100","fee":"0.0001","timestamp":1700000000000
+            "price":"100","fee":"0.0001","timestamp":"2023-11-14T22:13:20.000000+00:00"
         },))
         self.assertEqual(trades[0].order_id, "123")
 
@@ -46,7 +46,7 @@ class AccountSyncTests(unittest.TestCase):
             orders=({"id":1,"type":"buy","status":"Done","amount":"0.1",
                      "matchedAmount":"0.1","fee":"0.001"},),
             recent_trades=({"id":2,"orderId":1,"type":"buy","amount":"0.1",
-                            "price":"100","fee":"0.001","timestamp":1700000000000},),
+                            "price":"100","fee":"0.001","timestamp":"2023-11-14T22:13:20.000000+00:00"},),
         )
         report = reconcile_account_snapshot(
             snapshot,
