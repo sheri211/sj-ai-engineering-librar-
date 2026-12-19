@@ -943,6 +943,9 @@ class Workbench(QMainWindow):
 
     def enable_paper(self):
         book = self.last_book
+        if self.reconciliation_store.halted:
+            self.paper_state.setText("فعال‌سازی مسدود است: قفل پایدار تطبیق هنوز آزاد نشده است.")
+            return
         if book is None:
             self.paper_state.setText("فعال‌سازی مسدود شد: ابتدا Order Book دریافت کنید.")
             return
@@ -1102,6 +1105,9 @@ class Workbench(QMainWindow):
         if self.account_ledger.has_opening_balances:
             self.baseline_save.setEnabled(False)
         box.addWidget(self.baseline_save)
+        self.reconciliation_reset = QPushButton("تأیید انسانی و آزادسازی قفل تطبیق پس از گزارش سازگار")
+        self.reconciliation_reset.clicked.connect(self.reset_reconciliation_latch)
+        box.addWidget(self.reconciliation_reset)
         self.api_save.clicked.connect(self.save_credentials)
         self.api_test.clicked.connect(self.test_private_api)
         self.api_delete.clicked.connect(self.delete_credentials)
@@ -1118,6 +1124,21 @@ class Workbench(QMainWindow):
             "برای API Key فقط مجوز READ بده. محدودیت IP را مطابق پنل نوبیتکس تنظیم کن."))
         box.addStretch()
         return page
+
+    def reset_reconciliation_latch(self):
+        latest = self.reconciliation_store.latest()
+        if latest is None or not latest.get("consistent"):
+            self.api_state.setText("آزادسازی ممنوع: آخرین گزارش تطبیق وجود ندارد یا ناسازگار است.")
+            return
+        answer = QMessageBox.question(self, "آزادسازی قفل تطبیق", "آخرین گزارش موجودی سازگار است. بررسی‌های محلی و منبع داده را تأیید می‌کنید و قفل پایدار آزاد شود؟", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer != QMessageBox.Yes:
+            return
+        try:
+            self.reconciliation_store.reset(operator_confirmed=True, health_checks_passed=True)
+            self.risk.reset(operator_confirmed=True, health_checks_passed=True)
+            self.api_state.setText("قفل تطبیق با تأیید انسانی آزاد شد؛ گزارش سازگار حفظ شده است.")
+        except Exception as exc:
+            self.api_state.setText("آزادسازی قفل ناموفق: " + str(exc))
 
     def save_local_baseline(self):
         if self.account_ledger.has_opening_balances:
