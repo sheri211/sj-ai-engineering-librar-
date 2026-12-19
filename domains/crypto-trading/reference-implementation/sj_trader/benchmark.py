@@ -78,12 +78,12 @@ def compare_to_buy_and_hold(candles, strategy_result, config):
     baseline = run_buy_and_hold(candles, config)
     if strategy_result.initial_equity != baseline.initial_equity:
         raise BacktestError("initial equity mismatch")
+    if not strategy_result.equity_curve:
+        raise BacktestError("strategy equity curve must not be empty")
     strategy_times = tuple(point.timestamp_ms for point in strategy_result.equity_curve)
     baseline_times = tuple(point.timestamp_ms for point in baseline.equity_curve)
     if strategy_times != baseline_times:
         raise BacktestError("equity curve timestamps do not match benchmark span")
-    if not strategy_times:
-        raise BacktestError("strategy equity curve must not be empty")
     return BenchmarkComparison(
         strategy_result.total_return, baseline.total_return,
         strategy_result.total_return - baseline.total_return,
