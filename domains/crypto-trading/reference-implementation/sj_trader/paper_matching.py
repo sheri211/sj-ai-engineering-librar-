@@ -52,6 +52,9 @@ class PaperMatchingEngine:
             quantity TEXT NOT NULL, limit_price TEXT NOT NULL, filled TEXT NOT NULL,
             status TEXT NOT NULL, submitted_at_ms INTEGER NOT NULL,
             eligible_at_ms INTEGER NOT NULL, fill_count INTEGER NOT NULL DEFAULT 0)""")
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(paper_limit_orders)")}
+        if "last_book_update_ms" not in columns:
+            self.db.execute("ALTER TABLE paper_limit_orders ADD COLUMN last_book_update_ms INTEGER NOT NULL DEFAULT 0")
 
     def close(self):
         self.db.close()
@@ -100,6 +103,14 @@ class PaperMatchingEngine:
         age = now_ms - book.last_update_ms
         if age < 0 or age > self.max_book_age_ms:
             raise PaperMatchingError("stale or future order book")
+        last_book = self.db.execute(
+            "SELECT last_book_update_ms FROM paper_limit_orders WHERE order_id=?",
+            (order.order_id,)).fetchone()[0]
+        if book.last_update_ms <= last_book:
+            # A single displayed snapshot cannot be consumed repeatedly.
+            return order
+        self.db.execute("UPDATE paper_limit_orders SET last_book_update_ms=? WHERE order_id=?",
+                        (book.last_update_ms, order.order_id))
         levels = book.asks if order.side == "buy" else book.bids
         eligible = [x for x in levels if (x.price <= order.limit_price if order.side == "buy"
                                            else x.price >= order.limit_price)]
