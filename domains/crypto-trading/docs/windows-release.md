@@ -27,7 +27,7 @@ The packaging workflow does not prove that the private Nobitex API is integrated
 
 ## Upgrade, backup and recovery
 
-The stable Inno Setup AppId supports in-place upgrades. The installer prompts before closing the running application and does not own or delete the user's Qt AppDataLocation. Use the scripts in packaging/windows to make a pre-upgrade backup and restore a SHA-256-verified copy. Close SJ Trader before file-level backup/restore; the scripts abort if the desktop process is still running.
+The stable Inno Setup AppId supports in-place upgrades. On Windows, Qt AppDataLocation for the configured application name SJTrader is normally %APPDATA%\\SJTrader. The installer prompts before closing the running application and does not own or delete that user-data directory. Use the scripts in packaging/windows to make a pre-upgrade backup and restore a SHA-256-verified copy. Close SJ Trader before file-level backup/restore; the scripts abort if the desktop process is still running.
 
 GitHub Actions now installs the generated installer, runs an in-place upgrade, verifies a user-data sentinel survives, uninstalls the application, and verifies that the user-data directory remains. This is an installer lifecycle smoke test, not a full real-database recovery test.
 
