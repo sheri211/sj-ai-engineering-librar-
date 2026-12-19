@@ -57,11 +57,29 @@ class MarketStructureTests(unittest.TestCase):
             c(1, 10, 11, 9, 10),
             c(2, 10, 15, 9, 14),
             c(3, 14, 14, 10, 11),
-            c(4, 11, 16, 10, 15),
+            c(4, 11, 16, 10, 16),
         ]
         report = analyze_market_structure(candles, left_bars=1, right_bars=1)
         self.assertTrue(any(e.event_type == StructureEventType.BOS_BULLISH for e in report.events))
         self.assertEqual(report.bias, StructureBias.BULLISH)
+
+
+    def test_countertrend_break_is_choch(self):
+        candles = [
+            c(1, 10, 11, 9, 10),
+            c(2, 10, 15, 9, 14),
+            c(3, 13, 14, 10, 12),
+            c(4, 12, 16, 11, 16),
+            c(5, 15, 15, 11, 14),
+            c(6, 14, 14, 8, 9),
+            c(7, 10, 12, 10, 11),
+            c(8, 11, 12, 7, 7),
+        ]
+        report = analyze_market_structure(candles, left_bars=1, right_bars=1)
+        event_types = [event.event_type for event in report.events]
+        self.assertIn(StructureEventType.BOS_BULLISH, event_types)
+        self.assertIn(StructureEventType.CHOCH_BEARISH, event_types)
+        self.assertEqual(report.bias, StructureBias.BEARISH)
 
     def test_flat_equal_highs_do_not_create_duplicate_pivots(self):
         candles = [c(i, 10, 12, 9, 10) for i in range(1, 7)]
