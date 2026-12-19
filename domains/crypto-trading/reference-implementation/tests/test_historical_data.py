@@ -37,6 +37,11 @@ class HistoricalClientTests(unittest.TestCase):
   self.assertEqual(urlparse(urls[0]).path,"/market/udf/history")
   self.assertEqual(q,{"symbol":["BTCIRT"],"resolution":["1"],"from":["120"],"to":["300"],"page":["2"]})
   self.assertEqual(len(rows),2)
+ def test_accepts_exchange_timezone_offset_hourly_candle_boundary(self):
+  client=NobitexHistoricalCandleClient(transport=lambda url,timeout:payload(times=(1800,)))
+  _raw,rows=client.fetch_page(resolution="60",from_seconds=1800,to_seconds=5400)
+  self.assertEqual(rows[0].timestamp_ms,1800000)
+  self.assertNotEqual(rows[0].timestamp_ms % 3600000,0)
  def test_fetch_range_stops_after_short_page(self):
   calls=[]
   def transport(url,timeout):
