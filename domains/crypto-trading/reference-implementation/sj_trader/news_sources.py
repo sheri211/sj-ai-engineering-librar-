@@ -125,9 +125,12 @@ class PersistentNewsCollector:
             raise ValueError("valid now_ms and max_age_hours are required")
         from datetime import timedelta
         cutoff = datetime.fromtimestamp(now_ms / 1000, timezone.utc) - timedelta(hours=max_age_hours)
+        upper = datetime.fromtimestamp(now_ms / 1000, timezone.utc).isoformat()
         rows = self.db.execute("""SELECT canonical_url,title,published_at,fetched_at,source_id,text
-            FROM news_story_observations WHERE published_at>=? ORDER BY published_at,source_id""",
-            (cutoff.isoformat(),)).fetchall()
+            FROM news_story_observations
+            WHERE published_at>=? AND published_at<=?
+            ORDER BY published_at,source_id""",
+            (cutoff.isoformat(), upper)).fetchall()
         return tuple(NewsItem(*row) for row in rows)
 
     def source_health(self):
