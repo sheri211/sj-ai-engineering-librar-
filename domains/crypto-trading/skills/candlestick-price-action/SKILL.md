@@ -82,7 +82,7 @@ A reversal candle in the middle of a range is lower-context evidence than the sa
 - Higher timeframe establishes regime and major structure.
 - Setup timeframe identifies location and pattern.
 - Entry timeframe refines timing only after higher-timeframe alignment.
-- All bars must be aligned by UTC end time and completed status; no partial higher-timeframe candle may leak into a lower-timeframe decision. Convert stored start times to availability using the declared interval.
+- All bars must be aligned by UTC end time and completed status; no partial higher-timeframe candle may leak into a lower-timeframe decision. Convert stored start times to availability using the declared interval. Convert stored start times to availability using the declared interval.
 - Record each feature's source timestamp and availability watermark.
 - Conflicting timeframes reduce confidence or cause NO_TRADE; do not average contradictory labels into false certainty.
 
