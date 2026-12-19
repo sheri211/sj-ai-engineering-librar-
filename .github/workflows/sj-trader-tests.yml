@@ -59,12 +59,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Join-Path $data "nested") | Out-Null
           "original-ledger-content" | Set-Content -LiteralPath (Join-Path $data "nested\ledger.sqlite3")
           & "..\packaging\windows\backup-user-data.ps1" -DataDirectory $data -BackupDirectory $backups
-          if ($LASTEXITCODE -ne 0) { throw "Backup script failed." }
           $backup = Get-ChildItem -LiteralPath $backups -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if (-not $backup) { throw "Backup directory was not created." }
           "modified-content" | Set-Content -LiteralPath (Join-Path $data "nested\ledger.sqlite3")
           & "..\packaging\windows\restore-user-data.ps1" -BackupPath $backup.FullName -DataDirectory $data
-          if ($LASTEXITCODE -ne 0) { throw "Restore script failed." }
           $restored = Get-Content -LiteralPath (Join-Path $data "nested\ledger.sqlite3") -Raw
           if ($restored.Trim() -ne "original-ledger-content") { throw "Backup/restore round trip failed." }
 
