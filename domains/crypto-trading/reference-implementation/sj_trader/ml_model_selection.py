@@ -114,6 +114,78 @@ def _fit_gaussian_nb(candles, *, split, horizon, edge_bps, var_smoothing):
     return model, acc, bal, loss
 
 
+class DecisionTreeModel:
+    """Small dependency-free CART classifier with smoothed leaf probabilities."""
+    def __init__(self, root):
+        self.root = root
+
+    def probabilities_for_features(self, features):
+        node = self.root
+        while "probabilities" not in node:
+            node = node["left"] if float(features[node["feature"]]) <= node["threshold"] else node["right"]
+        return node["probabilities"]
+
+
+def _gini(counts):
+    total = sum(counts)
+    if total <= 0:
+        return 0.0
+    return 1.0 - sum((count / total) ** 2 for count in counts)
+
+
+def _fit_decision_tree(candles, *, split, horizon, edge_bps, max_depth, min_leaf):
+    rows = [(_features(candles, i), _label(candles, i, horizon, edge_bps))
+            for i in range(20, split - horizon)]
+    valid = [(_features(candles, i), _label(candles, i, horizon, edge_bps))
+             for i in range(split, len(candles) - horizon)]
+    if not rows or not valid:
+        raise ForecastError("decision-tree inner split has insufficient samples")
+    dimensions = len(rows[0][0])
+
+    def leaf(labels):
+        counts = [labels.count(k) for k in range(3)]
+        total = sum(counts) + 3.0
+        return {"probabilities": tuple((count + 1.0) / total for count in counts)}
+
+    def build(samples, depth):
+        labels = [label for _, label in samples]
+        if depth >= max_depth or len(samples) < 2 * min_leaf or len(set(labels)) == 1:
+            return leaf(labels)
+        parent_impurity = _gini([labels.count(k) for k in range(3)])
+        best = None
+        for feature in range(dimensions):
+            values = sorted(set(row[feature] for row, _ in samples))
+            if len(values) < 2:
+                continue
+            # Bound search cost and reduce unstable near-duplicate thresholds.
+            positions = sorted(set(int(i * (len(values) - 1) / 16) for i in range(1, 16)))
+            thresholds = [(values[p] + values[p + 1]) / 2 for p in positions if p + 1 < len(values)]
+            for threshold in thresholds:
+                left = [item for item in samples if item[0][feature] <= threshold]
+                right = [item for item in samples if item[0][feature] > threshold]
+                if len(left) < min_leaf or len(right) < min_leaf:
+                    continue
+                left_counts = [sum(label == k for _, label in left) for k in range(3)]
+                right_counts = [sum(label == k for _, label in right) for k in range(3)]
+                weighted = (len(left) * _gini(left_counts) + len(right) * _gini(right_counts)) / len(samples)
+                gain = parent_impurity - weighted
+                candidate = (gain, -feature, -threshold, feature, threshold, left, right)
+                if best is None or candidate[:3] > best[:3]:
+                    best = candidate
+        if best is None or best[0] <= 1e-10:
+            return leaf(labels)
+        _, _, _, feature, threshold, left, right = best
+        return {"feature": feature, "threshold": threshold,
+                "left": build(left, depth + 1), "right": build(right, depth + 1)}
+
+    model = DecisionTreeModel(build(rows, 0))
+    probabilities = [model.probabilities_for_features(row) for row, _ in valid]
+    labels = [label for _, label in valid]
+    predictions = [max(range(3), key=lambda k: p[k]) for p in probabilities]
+    _, balanced, loss, _ = _metrics(labels, predictions, probabilities)
+    return model, balanced, loss
+
+
 def _label(candles, index, horizon, edge_bps):
     change = math.log(float(candles[index + horizon].close) / float(candles[index].close))
     edge = edge_bps / 10000.0
@@ -185,6 +257,15 @@ def evaluate_nested_model_selection(candles: Sequence[Candle], *, interval_ms: i
                 f"gaussian_nb_smoothing{smoothing:g}", 0.0, smoothing, 0,
                 nb_balanced, nb_loss))
             candidate_models.append(model_nb)
+        for depth in (2, 3, 4):
+            for min_leaf in (10, 20):
+                tree_model, tree_balanced, tree_loss = _fit_decision_tree(
+                    train, split=inner_split, horizon=horizon, edge_bps=edge_bps,
+                    max_depth=depth, min_leaf=min_leaf)
+                candidate_scores.append(CandidateScore(
+                    f"decision_tree_depth{depth}_minleaf{min_leaf}",
+                    0.0, float(min_leaf), depth, tree_balanced, tree_loss))
+                candidate_models.append(tree_model)
         # Lexicographic selection: balanced accuracy first, log-loss as tie-breaker.
         best_index = max(range(len(candidate_scores)), key=lambda i: (
             candidate_scores[i].inner_balanced_accuracy,
