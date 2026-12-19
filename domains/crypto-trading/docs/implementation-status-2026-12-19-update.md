@@ -1,4 +1,6 @@
-# SJ Trader — implementation status update (2026-12-19)
+# SJ Trader — historical implementation status update (2026-12-19)
+
+> **Superseded snapshot:** This document records an earlier implementation stage and contains statements that no longer match the current code. Use [the end-to-end audit](audit-0-100-2026-12-19.md) as the current status source. The read-only Ed25519 client, Credential Manager UI and Workbench integration now exist, but are mocked-only and have not been verified against a real Nobitex account. Full reconciliation, live order routing and signed release remain incomplete.
 
 This status reflects code committed after the initial desktop shell. A successful CI run is evidence only for tested code paths; it is not evidence of live exchange connectivity, market-data completeness, profitability or production readiness.
 
