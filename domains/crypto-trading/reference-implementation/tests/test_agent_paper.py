@@ -19,7 +19,7 @@ class AgentPaperBridgeTests(unittest.TestCase):
                                          initial_quote="1000000")
         self.risk = RiskGuard()
         self.controller = PaperExecutionController(self.engine, self.risk)
-        self.council = MetaAgent({"technical":"1","flow":"1","ml":"1"},
+        self.council = MetaAgent({"technical":"1","flow":"1","order_flow":"1","news":"1","ml":"1"},
                                  min_agents=3,min_confidence="0.5",min_agreement="0.7")
         self.bridge = AgentPaperBridge(self.council,self.controller,quantity="0.001")
         self.now = 1700000000000
