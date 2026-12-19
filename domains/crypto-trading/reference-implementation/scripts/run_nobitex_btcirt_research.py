@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from sj_trader.backtest import BacktestConfig
+from sj_trader.backtest import BacktestConfig, BacktestError
+from sj_trader.monte_carlo import moving_block_bootstrap
 from sj_trader.research import run_nobitex_btcirt_research
 from sj_trader.cost_sensitivity import run_nobitex_btcirt_cost_sensitivity
 from sj_trader.orderbook_backtest import evaluate_orderbook_backtest_diagnostics
@@ -49,6 +50,8 @@ def main() -> int:
     parser.add_argument("--orderbook-max-capture-age-ms", type=int, default=2000)
     parser.add_argument("--orderbook-max-exchange-age-ms", type=int, default=2000)
     parser.add_argument("--latency-grid-ms", default="0,250,500,1000,2000", help="Hypothetical signal-to-arrival stress grid; not measured latency")
+    parser.add_argument("--monte-carlo-iterations", type=int, default=1000)
+    parser.add_argument("--monte-carlo-block-size", type=int, default=24)
     parser.add_argument("--output", default="reports/btcirt_strategy_ranking")
     args = parser.parse_args()
 
@@ -154,6 +157,56 @@ def main() -> int:
             "rejections": item.total_rejections,
             "reasons": list(item.reasons),
         })
+    monte_carlo_reports = []
+    for evaluation in ranking.evaluations:
+        fold_reports = []
+        for fold in evaluation.walk_forward.folds:
+            observation_count = len(fold.result.equity_curve)
+            if observation_count < 2:
+                fold_reports.append({
+                    "fold": fold.fold_number,
+                    "status": "insufficient_equity_observations",
+                    "observations": observation_count,
+                })
+                continue
+            block_size = min(args.monte_carlo_block_size, observation_count)
+            try:
+                report = moving_block_bootstrap(
+                    fold.result,
+                    iterations=args.monte_carlo_iterations,
+                    block_size=block_size,
+                    seed=20261219 + fold.fold_number,
+                )
+            except BacktestError as exc:
+                fold_reports.append({
+                    "fold": fold.fold_number,
+                    "status": "rejected",
+                    "reason": str(exc),
+                })
+                continue
+            fold_reports.append({
+                "fold": fold.fold_number,
+                "status": "ok",
+                "iterations": report.iterations,
+                "observations": report.observations,
+                "block_size": report.block_size,
+                "seed": report.seed,
+                "terminal_return_p05": str(report.terminal_return_p05),
+                "terminal_return_median": str(report.terminal_return_median),
+                "terminal_return_p95": str(report.terminal_return_p95),
+                "probability_of_loss": str(report.probability_of_loss),
+                "max_drawdown_median": str(report.max_drawdown_median),
+                "max_drawdown_p95": str(report.max_drawdown_p95),
+                "method": report.method,
+                "hypothetical_only": report.hypothetical_only,
+                "live_profitability_verified": report.live_profitability_verified,
+            })
+        monte_carlo_reports.append({
+            "strategy": evaluation.name,
+            "source": "chronological_out_of_sample_walk_forward_fold_equity",
+            "folds": fold_reports,
+        })
+
     payload = {
         "venue": ranking.venue,
         "symbol": ranking.symbol,
@@ -270,7 +323,7 @@ def main() -> int:
         "coverage_ratio": str(ranking.coverage_ratio),
         "completeness": ranking.completeness,
         "strategy_count": len(records),
-        "eligible_count": sum(1 for row in records if row["eligible"]),
+        "eligible_count": sum(1 for row in records if row["eligible"]),\n        "monte_carlo_fold_reports": sum(len(item["folds"]) for item in monte_carlo_reports),
         "cost_sensitivity_scenarios": len(cost_report.scenarios),
         "cost_sensitivity_break_even": [{
             k: (str(v) if isinstance(v, Decimal) else v) for k, v in row.items()
