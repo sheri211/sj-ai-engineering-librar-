@@ -45,6 +45,46 @@ class ReadOnlyClientTests(unittest.TestCase):
         with self.assertRaisesRegex(NobitexAPIError,"non-byte"):
             self.client.profile()
 
+
+    def test_order_history_paginates_all_statuses(self):
+        seen=[]
+        def transport(req, timeout):
+            from urllib.parse import parse_qs, urlsplit
+            q=parse_qs(urlsplit(req.full_url).query)
+            seen.append(q)
+            page=int(q["page"][0])
+            rows=[{"id":page,"srcCurrency":"btc","dstCurrency":"rls",
+                   "tradeType":"Spot","type":"buy","status":"Done",
+                   "amount":"0.1","matchedAmount":"0.1","fee":"0"}] if page <= 2 else []
+            return 200,json.dumps({"status":"ok","orders":rows}).encode()
+        self.client.transport=transport
+        rows=self.client.order_history(status="all",page_size=1,max_pages=5)
+        self.assertEqual([x["id"] for x in rows],[1,2])
+        self.assertEqual([x["status"] for x in rows],["Done","Done"])
+        self.assertTrue(all(x["status"]=="all" for x in [q for q in [s["status"] for s in seen]]))
+
+    def test_trade_history_uses_from_id_cursor_and_deduplicates(self):
+        seen=[]
+        def transport(req, timeout):
+            from urllib.parse import parse_qs, urlsplit
+            q=parse_qs(urlsplit(req.full_url).query)
+            seen.append(q)
+            if len(seen)==1:
+                rows=[{"id":10,"srcCurrency":"btc","dstCurrency":"rls","amount":"0.1"}]
+                return 200,json.dumps({"status":"ok","trades":rows,"hasNext":True}).encode()
+            rows=[{"id":11,"srcCurrency":"btc","dstCurrency":"rls","amount":"0.2"}]
+            return 200,json.dumps({"status":"ok","trades":rows,"hasNext":False}).encode()
+        self.client.transport=transport
+        rows=self.client.trade_history(page_size=1,max_pages=3)
+        self.assertEqual([x["id"] for x in rows],[10,11])
+        self.assertEqual(seen[1]["fromId"],["10"])
+
+    def test_pagination_requires_stable_ids(self):
+        self.client.transport=lambda req,timeout:(200,json.dumps(
+            {"status":"ok","orders":[{"status":"Done"}]}).encode())
+        with self.assertRaisesRegex(NobitexAPIError,"stable id"):
+            self.client.order_history(status="all",page_size=1,max_pages=2)
+
     def test_rejects_bad_response(self):
         self.client.transport=lambda req, timeout:(200,b'{"status":"failed","code":"bad"}')
         with self.assertRaises(NobitexAPIError):
