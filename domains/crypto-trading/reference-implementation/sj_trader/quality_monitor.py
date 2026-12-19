@@ -57,7 +57,8 @@ def compare_model_windows(ledger: PredictionLedger, *, model_version: str,
     if not model_version or not symbol or not 20 <= window_size <= 10000 or not 2 <= windows <= 12:
         raise ValueError("invalid model identity or comparison window bounds")
     rows=ledger.labelled_observations(model_version=model_version,symbol=symbol,
-                                      limit=window_size*windows)
+                                      limit=100000)
+    rows=rows[-window_size*windows:]
     if len(rows)<window_size*windows:
         return tuple(_metrics(f"window_{i+1}",tuple(rows[i*window_size:(i+1)*window_size]))
                      for i in range(windows))
