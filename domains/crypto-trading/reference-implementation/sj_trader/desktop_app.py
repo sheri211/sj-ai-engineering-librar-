@@ -334,7 +334,7 @@ class MainWindow(QMainWindow):
             selected = self.skill_catalog
         else:
             try:
-                selected = search_skills(query, limit=100, catalog=self.skill_catalog)
+                selected = search_skills(query, limit=102, catalog=self.skill_catalog)
             except ValueError:
                 selected = self.skill_catalog
         self._populate_skills(selected)
