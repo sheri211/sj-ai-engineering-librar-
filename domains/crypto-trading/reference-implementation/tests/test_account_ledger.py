@@ -55,6 +55,35 @@ class LocalAccountLedgerTests(unittest.TestCase):
         self.assertEqual(self.ledger.balances()[0].available, D("1"))
         self.assertEqual(len(self.ledger.trades()), 1)
 
+    def test_atomic_local_export_bundle_import_and_rollback(self):
+        fresh_path = Path(self.tmp.name) / "bundle.sqlite3"
+        ledger = LocalAccountLedger(fresh_path)
+        base = {
+            "schema_version":1,"source":"signed_local_trade_export",
+            "exported_at_ms":1700000000000,
+            "opening_balances":[
+                {"currency":"btc","available":"1","locked":"0"},
+                {"currency":"rls","available":"100000","locked":"0"}],
+            "movements":[
+                {"transaction_id":"trade-1","currency":"btc","bucket":"available","delta":"0.1","kind":"spot_buy","source_ref":"trade-1","created_at_ms":1700000000000},
+                {"transaction_id":"trade-1","currency":"rls","bucket":"available","delta":"-20000","kind":"spot_buy","source_ref":"trade-1","created_at_ms":1700000000000}],
+            "orders":[{"order_id":"o1","client_order_id":"c1","symbol":"BTCIRT","side":"buy","status":"Done","amount":"0.1","filled":"0.1","fee":"0.001"}],
+            "trades":[{"trade_id":"t1","order_id":"o1","symbol":"BTCIRT","side":"buy","quantity":"0.1","price":"200000","fee":"0.001","timestamp_ms":1700000000000}]}
+        try:
+            invalid = {**base, "movements":base["movements"] + [
+                {"transaction_id":"overspend","currency":"rls","bucket":"available","delta":"-999999","kind":"debit","source_ref":"bad","created_at_ms":1700000000001}]}
+            with self.assertRaises(LocalLedgerError):
+                ledger.import_bundle(invalid)
+            self.assertFalse(ledger.has_opening_balances)
+            result = ledger.import_bundle(base)
+            self.assertEqual(result,{"movements":2,"orders":1,"trades":1})
+            self.assertEqual(ledger.balances()[0].available,D("1.1"))
+            self.assertEqual(ledger.balances()[1].available,D("80000"))
+            self.assertEqual(len(ledger.orders()),1)
+            self.assertEqual(len(ledger.trades()),1)
+        finally:
+            ledger.close()
+
     def test_opening_balance_cannot_be_overwritten(self):
         with self.assertRaises(LocalLedgerError):
             self.ledger.set_opening_balances([BalanceSnapshot("btc",D("5"),D("0"))],
