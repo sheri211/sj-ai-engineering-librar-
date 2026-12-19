@@ -32,6 +32,8 @@ class CostSensitivityReport:
 
 
 def _levels(values, name):
+    if isinstance(values, (str, bytes)):
+        raise ResearchError(f"{name} levels must be a sequence, not a single string")
     try:
         raw = tuple(values)
     except TypeError as exc:
