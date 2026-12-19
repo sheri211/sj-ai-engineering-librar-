@@ -32,3 +32,12 @@ A polarity-conflict flag is raised only when simple, explicit positive and negat
 - A flagged correction, retraction, denial, or polarity conflict must be manually reviewed and must not be interpreted as a trading instruction.
 
 The News Agent remains research-only. Story lineage is not a validated alpha signal and is not connected to live execution.
+
+
+## Publisher provenance registry and Meta-Agent gate
+
+The source registry matches configured source IDs to exact canonical HTTPS hosts. It rejects HTTP and credential-bearing URLs. A source receives no independent vote unless ownership, editorial independence, and any declared wire-service relationship are explicitly verified in the registry. Multiple sites from one verified wire group count as one vote. The default registry deliberately has no such verification claims, so configured feeds currently contribute zero verified independent votes.
+
+The pipeline attaches a source assessment to each detected story lineage. The governed Paper adapter fails closed when there is no lineage-level assessment with at least two verified independent groups. A correction, retraction, denial, or lexical polarity conflict also forces zero reliability. Raw NewsReport objects that bypass persistent lineage/provenance are explicitly marked unverified_sources and cannot count toward the Meta-Agent quorum.
+
+Verification fields are policy inputs, not automatically discovered facts. They must be populated only after documented ownership/editorial-independence research; tests that construct verified profiles are synthetic policy tests and do not verify real publishers. Until that research is completed, the news channel abstains rather than inventing trust.
