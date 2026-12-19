@@ -96,14 +96,17 @@ class LocalAccountLedger:
         entry_key = "\\0".join((transaction_id, currency, bucket, kind, source_ref))
         import hashlib
         entry_id = hashlib.sha256(entry_key.encode("utf-8")).hexdigest()
-        self.db.execute("BEGIN IMMEDIATE")
+        owns_transaction = not self.db.in_transaction
+        if owns_transaction:
+            self.db.execute("BEGIN IMMEDIATE")
         try:
             existing = self.db.execute("""SELECT delta,created_at_ms FROM asset_journal
                 WHERE transaction_id=? AND currency=? AND bucket=? AND kind=? AND source_ref=?""",
                 (transaction_id, currency, bucket, kind, source_ref)).fetchone()
             if existing is not None:
                 if existing == (str(amount), created_at_ms):
-                    self.db.execute("COMMIT")
+                    if owns_transaction:
+                        self.db.execute("COMMIT")
                     return False
                 raise LocalLedgerError("conflicting duplicate journal movement")
             opening = self.db.execute("SELECT amount FROM opening_balances WHERE currency=? AND bucket=?",
@@ -119,8 +122,86 @@ class LocalAccountLedger:
                 (entry_id,transaction_id,currency,bucket,delta,kind,source_ref,created_at_ms)
                 VALUES(?,?,?,?,?,?,?,?)""",
                 (entry_id, transaction_id, currency, bucket, str(amount), kind, source_ref, created_at_ms))
-            self.db.execute("COMMIT")
+            if owns_transaction:
+                self.db.execute("COMMIT")
             return True
+        except Exception:
+            if owns_transaction:
+                self.db.execute("ROLLBACK")
+            raise
+
+    def import_bundle(self, bundle: dict) -> dict:
+        """Atomically import operator-exported local balances, movements, orders and fills.
+
+        Required top-level keys: schema_version, source, exported_at_ms,
+        opening_balances, movements, orders, trades. No remote API payload is accepted.
+        """
+        required = {"schema_version", "source", "exported_at_ms",
+                    "opening_balances", "movements", "orders", "trades"}
+        if not isinstance(bundle, dict) or set(bundle) != required or bundle.get("schema_version") != 1:
+            raise LocalLedgerError("local ledger bundle schema is invalid")
+        source = bundle["source"]
+        exported_at_ms = bundle["exported_at_ms"]
+        if not isinstance(source, str) or not source.strip() or len(source) > 200:
+            raise LocalLedgerError("local export source is required")
+        if isinstance(exported_at_ms, bool) or not isinstance(exported_at_ms, int) or exported_at_ms <= 0:
+            raise LocalLedgerError("exported_at_ms must be a positive integer")
+        for key in ("opening_balances", "movements", "orders", "trades"):
+            if not isinstance(bundle[key], list):
+                raise LocalLedgerError(key + " must be an array")
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            if bundle["opening_balances"]:
+                if self.has_opening_balances:
+                    raise LocalLedgerError("opening balances already exist; bundle cannot replace baseline")
+                baseline = []
+                for row in bundle["opening_balances"]:
+                    if not isinstance(row, dict) or set(row) != {"currency", "available", "locked"}:
+                        raise LocalLedgerError("invalid opening balance row")
+                    baseline.append(BalanceSnapshot(row["currency"],
+                        _d(row["available"], "opening_available"),
+                        _d(row["locked"], "opening_locked")))
+                for item in baseline:
+                    self.db.executemany("INSERT INTO opening_balances VALUES(?,?,?)", [
+                        (item.currency, "available", str(item.available)),
+                        (item.currency, "locked", str(item.locked))])
+            if not self.has_opening_balances:
+                raise LocalLedgerError("bundle must establish opening balances before movements")
+            movement_count = 0
+            for row in bundle["movements"]:
+                expected = {"transaction_id", "currency", "bucket", "delta",
+                            "kind", "source_ref", "created_at_ms"}
+                if not isinstance(row, dict) or set(row) != expected:
+                    raise LocalLedgerError("invalid local movement row")
+                self.post_movement(**row)
+                movement_count += 1
+            order_count = 0
+            for row in bundle["orders"]:
+                expected = {"order_id", "client_order_id", "symbol", "side",
+                            "status", "amount", "filled", "fee"}
+                if not isinstance(row, dict) or set(row) != expected:
+                    raise LocalLedgerError("invalid local order row")
+                self.record_order(OrderSnapshot(row["order_id"], row["client_order_id"],
+                    row["symbol"], row["side"], _d(row["amount"], "order_amount"),
+                    _d(row["filled"], "order_filled"), _d(row["fee"], "order_fee"),
+                    ) if False else OrderSnapshot(row["order_id"], row["client_order_id"],
+                    row["symbol"], row["side"], row["status"], _d(row["amount"], "order_amount"),
+                    _d(row["filled"], "order_filled"), _d(row["fee"], "order_fee")), source=source)
+                order_count += 1
+            trade_count = 0
+            for row in bundle["trades"]:
+                expected = {"trade_id", "order_id", "symbol", "side", "quantity",
+                            "price", "fee", "timestamp_ms"}
+                if not isinstance(row, dict) or set(row) != expected:
+                    raise LocalLedgerError("invalid local trade row")
+                self.record_trade(TradeSnapshot(row["trade_id"], row["order_id"],
+                    row["symbol"], row["side"], _d(row["quantity"], "trade_quantity"),
+                    _d(row["price"], "trade_price"), _d(row["fee"], "trade_fee"),
+                    row["timestamp_ms"]), source=source)
+                trade_count += 1
+            self.balances()  # final invariant check before commit
+            self.db.execute("COMMIT")
+            return {"movements": movement_count, "orders": order_count, "trades": trade_count}
         except Exception:
             self.db.execute("ROLLBACK")
             raise
