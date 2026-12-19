@@ -193,10 +193,13 @@ class PersistentNewsCollector:
                     published_dt = datetime.fromisoformat(published)
                     lower = (published_dt - timedelta(hours=36)).isoformat()
                     upper = (published_dt + timedelta(hours=36)).isoformat()
+                    # Reuse of an article URL is not sufficient to call a later
+                    # revision a duplicate: publishers often update a story in place.
+                    # Exact content and near-time title matches remain deduplicated.
                     exists = self.db.execute("""SELECT 1 FROM news_seen
-                        WHERE content_hash=? OR canonical_url=?
+                        WHERE content_hash=?
                            OR (title_hash=? AND published_at BETWEEN ? AND ?)""",
-                        (digest, canonical, title_hash, lower, upper)).fetchone()
+                        (digest, title_hash, lower, upper)).fetchone()
                     if exists:
                         feed_duplicates += 1
                         continue
