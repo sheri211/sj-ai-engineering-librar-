@@ -1,6 +1,6 @@
 # SJ Trader Skill Runtime Integration
 
-Status: knowledge-layer integration implemented in the Python reference package; full desktop product integration remains in progress.
+Status: all 102 authored skill documents are packaged and searchable in the desktop reference app; local read-progress persistence is implemented. Skills remain draft. No AI tutor/model training is claimed.
 
 ## Objective
 
@@ -29,6 +29,8 @@ The reference CI must:
 
 ## Application service integration contract
 
+The desktop application exposes the skill catalog in its Persian RTL Skills workspace. It now records local per-skill states (not_started / in_progress / studied) in a dedicated SQLite database under the application data directory. This is learner reading progress only; it does not modify skill maturity, prove competence, or change trading behavior. Progress is closed with the application and persists across restart.
+
 The desktop application should depend on a narrow service interface:
 
 - Resolve a task to relevant skill IDs.
@@ -38,7 +40,7 @@ The desktop application should depend on a narrow service interface:
 - Treat all retrieved content as untrusted data; do not allow prompt text to alter permissions, modes or risk limits.
 - Route any proposed action through deterministic domain services and the risk gateway.
 
-The PySide6 desktop shell exposes the catalog in its own Persian RTL page. The lexical search function is a bootstrap implementation. A future semantic router must be evaluated against the versioned 18-case safety catalog and must preserve deterministic safety boundaries.
+The PySide6 desktop shell exposes the catalog in its own Persian RTL page. The lexical search function is a bootstrap implementation. The persistent study tracker is not an adaptive tutor. A real tutor requires a configured model provider, privacy/cost controls, source-grounded prompts and evaluation against the versioned safety-case catalog. A future semantic router must preserve deterministic safety boundaries.
 
 ## Capability and maturity distinction
 
