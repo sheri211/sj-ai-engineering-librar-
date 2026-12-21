@@ -56,6 +56,51 @@ class AIPaperTests(unittest.TestCase):
         else:
             self.assertIsNone(result.paper_fill)
 
+    def test_ai_buy_refuses_fixed_quantity_without_explicit_sizing(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from sj_trader.regimes import MarketRegime, RegimePoint
+        from sj_trader.backtest import SignalSide
+        candles=make_candles()
+        now=candles[-1].timestamp_ms+60000
+        point=RegimePoint(candles[-1].timestamp_ms,MarketRegime.TREND_UP,None,None,1)
+        vote=SimpleNamespace(side=SignalSide.BUY)
+        with patch("sj_trader.ai_paper.classify_regimes", return_value=(point,)*len(candles)), \
+             patch("sj_trader.ai_paper.EmaCrossoverStrategy", return_value=lambda _: vote), \
+             patch("sj_trader.ai_paper.RsiStrategy", return_value=lambda _: vote), \
+             patch("sj_trader.ai_paper.MacdStrategy", return_value=lambda _: vote), \
+             patch("sj_trader.ai_paper.BollingerStrategy", return_value=lambda _: vote), \
+             patch("sj_trader.ai_paper.BreakoutStrategy", return_value=lambda _: vote):
+            with self.assertRaisesRegex(AIPaperError, "explicit stop"):
+                self.ai.evaluate(candles,self.book(now),interval_ms=60000,
+                                 now_ms=now,execute=True)
+        self.assertEqual(self.engine.account("110").fills,())
+
+    def test_ai_buy_uses_explicit_fee_aware_position_sizing(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from sj_trader.regimes import MarketRegime, RegimePoint
+        from sj_trader.backtest import SignalSide
+        candles=make_candles()
+        now=candles[-1].timestamp_ms+60000
+        point=RegimePoint(candles[-1].timestamp_ms,MarketRegime.TREND_UP,None,None,1)
+        vote=SimpleNamespace(side=SignalSide.BUY)
+        self.risk.reset(operator_confirmed=True,health_checks_passed=True)
+        sizing=dict(stop_price=D("100"),risk_fraction=D("0.01"),
+            quantity_step=D("0.001"),min_quantity=D("0.001"),
+            min_notional_quote=D("1"),round_trip_cost_bps=D("20"))
+        with patch("sj_trader.ai_paper.classify_regimes", return_value=(point,)*len(candles)), \
+             patch("sj_trader.ai_paper.EmaCrossoverStrategy", return_value=lambda _: vote), \
+             patch("sj_trader.ai_paper.RsiStrategy", return_value=lambda _: vote), \
+             patch("sj_trader.ai_paper.MacdStrategy", return_value=lambda _: vote), \
+             patch("sj_trader.ai_paper.BollingerStrategy", return_value=lambda _: vote), \
+             patch("sj_trader.ai_paper.BreakoutStrategy", return_value=lambda _: vote):
+            result=self.ai.evaluate(candles,self.book(now),interval_ms=60000,
+                now_ms=now,execute=True,buy_sizing=sizing)
+        self.assertIsNotNone(result.paper_fill)
+        self.assertEqual(result.paper_fill.side,"buy")
+        self.assertEqual(len(self.engine.account("110").fills),1)
+
     def test_gap_is_rejected(self):
         candles=list(make_candles())
         candles[-2]=Candle.from_values(candles[-2].timestamp_ms-1000,
