@@ -72,7 +72,8 @@ class AIPaperOrchestrator:
 
     def evaluate(self, candles: Sequence[Candle], book: OrderBook, *,
                  interval_ms: int, now_ms: int,
-                 execute: bool = False) -> AIPaperDecision:
+                 execute: bool = False,
+                 buy_sizing: dict | None = None) -> AIPaperDecision:
         if interval_ms <= 0 or now_ms <= 0:
             raise AIPaperError("valid interval_ms and now_ms are required")
         history = tuple(candles)
@@ -137,9 +138,26 @@ class AIPaperOrchestrator:
         supporting = buys if action == "BUY" else sells if action == "SELL" else 0
         confidence = Decimal(supporting) / Decimal(len(votes))
         fill = None
-        if execute and action in ("BUY", "SELL"):
-            # PaperExecutionController is the only permitted execution boundary.
-            fill = self.paper.market_order(action.lower(), self.quantity, book, now_ms=now_ms)
+        if execute and action == "BUY":
+            # Never turn the council's fixed research quantity into an executable
+            # buy. A BUY requires explicit stop/market metadata and fee-aware sizing.
+            required_sizing = {
+                "stop_price", "risk_fraction", "quantity_step",
+                "min_quantity", "min_notional_quote", "round_trip_cost_bps",
+            }
+            if not isinstance(buy_sizing, dict) or set(buy_sizing) != required_sizing:
+                raise AIPaperError(
+                    "AI Paper BUY requires explicit stop, risk fraction, "
+                    "market quantity rules and round-trip costs"
+                )
+            try:
+                sized = self.paper.sized_buy(book, now_ms=now_ms, **buy_sizing)
+            except Exception as exc:
+                raise AIPaperError("AI Paper BUY sizing/risk gate rejected: " + str(exc)) from exc
+            fill = sized.fill
+        elif execute and action == "SELL":
+            # Spot-only exit remains bounded by the Paper engine and RiskGuard.
+            fill = self.paper.market_order("sell", self.quantity, book, now_ms=now_ms)
         return AIPaperDecision(
             action, reason, regime_point.regime.value, confidence,
             buys, sells, abstains, len(history), close_ms, tuple(votes), fill,
