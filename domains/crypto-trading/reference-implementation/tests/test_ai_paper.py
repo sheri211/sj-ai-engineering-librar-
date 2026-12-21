@@ -86,7 +86,7 @@ class AIPaperTests(unittest.TestCase):
         point=RegimePoint(candles[-1].timestamp_ms,MarketRegime.TREND_UP,None,None,1)
         vote=SimpleNamespace(side=SignalSide.BUY)
         self.risk.reset(operator_confirmed=True,health_checks_passed=True)
-        sizing=dict(stop_price=D("100"),risk_fraction=D("0.01"),
+        sizing=dict(stop_price=D("100"),risk_fraction=D("0.000001"),
             quantity_step=D("0.001"),min_quantity=D("0.001"),
             min_notional_quote=D("1"),round_trip_cost_bps=D("20"))
         with patch("sj_trader.ai_paper.classify_regimes", return_value=(point,)*len(candles)), \
