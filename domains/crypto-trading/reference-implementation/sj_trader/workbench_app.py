@@ -44,6 +44,7 @@ from sj_trader.order_flow_agent import OrderFlowAgent
 from sj_trader.news_agent import NewsReport
 from sj_trader.account_sync import parse_remote_balances, parse_remote_orders, parse_remote_trades
 from sj_trader.skill_registry import load_skill_catalog, search_skills, read_skill
+from sj_trader.skill_learning import SkillLearningStore
 
 
 
@@ -362,6 +363,7 @@ class Workbench(QMainWindow):
         self.order_manager = OrderManager(app_dir() / "observed-orders.sqlite3")
         self.safety_database = app_dir() / "safety-state.sqlite3"
         self.risk = RiskGuard(database=self.safety_database)
+        self.skill_learning = SkillLearningStore(app_dir() / "skill-learning.sqlite3")
         self.reconciliation_store = ReconciliationStore(self.safety_database)
         self.account_ledger = LocalAccountLedger(app_dir() / "local-account-ledger.sqlite3")
         self.prices = []
@@ -1129,7 +1131,7 @@ class Workbench(QMainWindow):
     def _skills_tab(self):
         page = QWidget()
         box = QVBoxLayout(page)
-        box.addWidget(QLabel("کتابخانه مهارت‌های معامله‌گری — اسناد مرجع، نه عامل اجرایی مستقل"))
+        box.addWidget(QLabel("آکادمی دانش معامله‌گری و کتابخانه مهارت‌ها — ۱۰۲ سند مرجع بسته‌بندی‌شده؛ محتوای آن‌ها اجرا نمی‌شود و به‌تنهایی به معنی آموزش یا اعتبارسنجی AI نیست."))
         self.skill_search = QLineEdit()
         self.skill_search.setPlaceholderText("جست‌وجوی فارسی یا انگلیسی در مهارت‌ها…")
         box.addWidget(self.skill_search)
@@ -1148,6 +1150,12 @@ class Workbench(QMainWindow):
             self.skill_catalog = ()
             self.skill_state = QLabel("بارگذاری مهارت‌ها ناموفق: " + str(exc))
         box.addWidget(self.skill_state)
+        self.skill_progress = QLabel("")
+        box.addWidget(self.skill_progress)
+        self.skill_studied_button = QPushButton("این مهارت را مطالعه کردم")
+        self.skill_studied_button.clicked.connect(self.mark_current_skill_studied)
+        box.addWidget(self.skill_studied_button)
+        self.refresh_skill_progress()
         self.skill_search.textChanged.connect(self.filter_skills)
         self.skill_list.currentRowChanged.connect(self.show_skill)
         if self.skill_list.count():
@@ -1173,9 +1181,36 @@ class Workbench(QMainWindow):
         label = self.skill_list.item(row).text()
         name = label.split(" — ", 1)[0]
         try:
+            self.skill_learning.touch(name)
             self.skill_content.setPlainText(read_skill(name, self.skill_catalog))
+            self.skill_studied_button.setEnabled(True)
+            self.refresh_skill_progress()
         except Exception as exc:
             self.skill_content.setPlainText("خواندن مهارت ناموفق: " + str(exc))
+            self.skill_studied_button.setEnabled(False)
+
+    def mark_current_skill_studied(self):
+        row = self.skill_list.currentRow()
+        if row < 0:
+            return
+        name = self.skill_list.item(row).text().split(" — ", 1)[0]
+        try:
+            self.skill_learning.mark_studied(name)
+            self.refresh_skill_progress()
+            self.skill_state.setText(
+                "مطالعه ثبت شد؛ این ثبت شخصی، وضعیت علمی مهارت را از Draft به Validated تغییر نمی‌دهد."
+            )
+        except Exception as exc:
+            self.skill_state.setText("ثبت پیشرفت ناموفق: " + str(exc))
+
+    def refresh_skill_progress(self):
+        summary = self.skill_learning.summary()
+        self.skill_progress.setText(
+            f"پیشرفت مطالعه محلی: مطالعه‌شده {summary['studied']} | "
+            f"در حال مطالعه {summary['in_progress']} | "
+            f"شروع‌نشده {max(0, 102-summary['studied']-summary['in_progress'])} "
+            f"از ۱۰۲ مهارت"
+        )
 
     def _security_tab(self):
         page = QWidget()
@@ -1446,6 +1481,7 @@ class Workbench(QMainWindow):
         self.order_manager.close()
         self.reconciliation_store.close()
         self.risk.close()
+        self.skill_learning.close()
         super().closeEvent(event)
 
 
