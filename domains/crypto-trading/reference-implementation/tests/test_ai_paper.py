@@ -37,7 +37,7 @@ class AIPaperTests(unittest.TestCase):
 
     def book(self, now):
         return OrderBook("BTCIRT",now,D("110"),
-            (BookLevel(D("109"),D("2")),),(BookLevel(D("111"),D("2")),))
+            (BookLevel(D("109.9"),D("2")),),(BookLevel(D("110.1"),D("2")),))
 
     def test_analysis_only_never_executes(self):
         candles=make_candles()
