@@ -12,7 +12,7 @@ Use the following sources as complementary methods, not as interchangeable templ
   - Upstream: https://github.com/Leonxlnx/taste-skill
   - Skill: https://github.com/Leonxlnx/taste-skill/tree/main/skills/taste-skill
 - **Web Design Guidelines** — semantic controls, keyboard/focus behavior, forms, content handling, motion, responsive layout, localization and performance. Apply web-specific rules only to web surfaces; map equivalent requirements to native controls on native platforms.
-  - Upstream skill: https://github.com/vercel/examples/tree/main/.agents/skills/web-design-guidelines
+  - Upstream skill: https://github.com/vercel-labs/web-interface-guidelines
   - Live rules: https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md
 - **Awesome Design Skills / TypeUI** — use its curated design-system references to inform visual direction, then adapt tokens to SJ brand, users, content and platform. Do not copy a theme's demo brand palette blindly.
   - Browse styles: `npx typeui.sh list`; pull an approved style into a project with `npx typeui.sh pull <slug>` after documenting the adaptation.
