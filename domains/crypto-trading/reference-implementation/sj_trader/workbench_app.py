@@ -336,16 +336,26 @@ class Workbench(QMainWindow):
             app.setOrganizationName("SJ")
             app.setApplicationName("SJTrader")
         self.setWindowTitle("SJ Trader — Research Workbench")
+        self.setMinimumSize(1100, 720)
         self.resize(1380, 900)
         self.setLayoutDirection(Qt.RightToLeft)
         self.setStyleSheet("""
             QWidget { background:#111315; color:#E8E9E7; font-family:'Segoe UI'; font-size:10pt; }
-            QTabWidget::pane { border:1px solid #30373B; }
-            QTabBar::tab { background:#1A1E21; padding:12px 20px; }
-            QTabBar::tab:selected { background:#30363A; }
-            QLineEdit,QComboBox { background:#171A1D; border:1px solid #343B3F; padding:8px; }
-            QPushButton { background:#30363A; padding:10px 14px; border-radius:6px; }
+            QTabWidget::pane { border:1px solid #30373B; top:-1px; }
+            QTabBar::tab { background:#1A1E21; color:#B8BEC0; min-height:44px; padding:10px 16px; border:1px solid #30373B; }
+            QTabBar::tab:selected { background:#30363A; color:#F1F0EA; border-bottom:2px solid #C6B783; }
+            QTabBar::tab:focus { border:1px solid #C6B783; }
+            QLineEdit,QComboBox { background:#171A1D; border:1px solid #343B3F; border-radius:6px; min-height:40px; padding:7px 10px; selection-background-color:#5D5846; }
+            QLineEdit:focus,QComboBox:focus { border:1px solid #C6B783; }
+            QPushButton { background:#30363A; color:#F1F0EA; border:1px solid #41494E; min-height:44px; padding:9px 14px; border-radius:8px; }
+            QPushButton:hover { background:#3A4247; border-color:#667178; }
+            QPushButton:pressed { background:#252B2F; }
+            QPushButton:focus { border:1px solid #C6B783; }
+            QPushButton:disabled { background:#1B1F22; color:#70787B; border-color:#30373B; }
             QFrame { background:#1A1E21; border:1px solid #30373B; border-radius:8px; }
+            QListWidget::item { padding:8px; }
+            QTextEdit { background:#171A1D; border:1px solid #343B3F; border-radius:6px; padding:8px; }
+            QTextEdit:focus { border:1px solid #C6B783; }
         """)
         self.last_book = None
         self._last_market_request_monotonic = None
