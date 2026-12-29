@@ -109,6 +109,15 @@ jobs:
       - name: Launch UI offscreen and verify complete skill library
         env:
           QT_QPA_PLATFORM: offscreen
+          UI_EVIDENCE_DIR: ${{ runner.temp }}/sj-trader-ui
         run: |
           python -c "from PySide6.QtWidgets import QApplication; from sj_trader.desktop_app import create_window; app = QApplication([]); window = create_window(); assert window.skill_list.count() == 102; assert window.market_refresh_button.text() == 'دریافت آخرین Order Book'; assert window.windowTitle() == 'SJ Trader'; print('Desktop shell smoke passed'); window.close()"
           python -m unittest discover -s tests -p test_workbench_smoke.py -v
+      - name: Upload desktop UI screenshot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sj-trader-ui-evidence
+          path: ${{ runner.temp }}/sj-trader-ui/
+          if-no-files-found: warn
+          retention-days: 14
