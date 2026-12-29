@@ -352,7 +352,11 @@ class Workbench(QMainWindow):
             QPushButton:pressed { background:#252B2F; }
             QPushButton:focus { border:1px solid #C6B783; }
             QPushButton:disabled { background:#1B1F22; color:#70787B; border-color:#30373B; }
-            QFrame { background:#1A1E21; border:1px solid #30373B; border-radius:8px; }
+            QLabel { background:transparent; border:0; padding:0; }
+            QLabel#sectionTitle { color:#F1F0EA; font-size:12pt; font-weight:600; }
+            QLabel#marketState { background:#1A1E21; color:#B8BEC0; border:1px solid #30373B; border-radius:8px; padding:10px 12px; }
+            QLabel#marketMetric { background:#1A1E21; color:#F1F0EA; border:1px solid #30373B; border-radius:8px; padding:12px; font-weight:600; }
+            QLabel#marketNote { color:#9AA2A6; }
             QListWidget::item { padding:8px; }
             QTextEdit { background:#171A1D; border:1px solid #343B3F; border-radius:6px; padding:8px; }
             QTextEdit:focus { border:1px solid #C6B783; }
@@ -403,23 +407,43 @@ class Workbench(QMainWindow):
     def _market_tab(self):
         page = QWidget()
         box = QVBoxLayout(page)
-        box.addWidget(QLabel("BTCIRT — داده عمومی فقط‌خواندنی نوبیتکس"))
+        box.setContentsMargins(18, 16, 18, 16)
+        box.setSpacing(10)
+
+        title = QLabel("BTCIRT — داده عمومی فقط‌خواندنی نوبیتکس")
+        title.setObjectName("sectionTitle")
+        box.addWidget(title)
+
         self.market_state = QLabel("در انتظار دریافت داده…")
+        self.market_state.setObjectName("marketState")
+        self.market_state.setMinimumHeight(44)
+        self.market_state.setWordWrap(True)
         box.addWidget(self.market_state)
+
         self.chart = Chart()
-        box.addWidget(self.chart)
+        self.chart.setMinimumHeight(280)
+        box.addWidget(self.chart, 1)
+
         row = QHBoxLayout()
+        row.setSpacing(12)
         self.last_price = QLabel("Last: —")
         self.best_bid = QLabel("Bid: —")
         self.best_ask = QLabel("Ask: —")
-        row.addWidget(self.last_price)
-        row.addWidget(self.best_bid)
-        row.addWidget(self.best_ask)
+        for metric in (self.last_price, self.best_bid, self.best_ask):
+            metric.setObjectName("marketMetric")
+            metric.setMinimumHeight(52)
+            row.addWidget(metric, 1)
         box.addLayout(row)
+
         self.market_button = QPushButton("دریافت دستی")
+        self.market_button.setMaximumHeight(48)
         self.market_button.clicked.connect(self.refresh_market)
         box.addWidget(self.market_button)
-        box.addWidget(QLabel("نمودار از معاملات عمومی نمونه‌برداری‌شده ساخته می‌شود؛ برای تحلیل تاریخی از OHLC رسمی استفاده کنید."))
+
+        note = QLabel("نمودار از معاملات عمومی نمونه‌برداری‌شده ساخته می‌شود؛ برای تحلیل تاریخی از OHLC رسمی استفاده کنید.")
+        note.setObjectName("marketNote")
+        note.setWordWrap(True)
+        box.addWidget(note)
         return page
 
     def refresh_market(self):
