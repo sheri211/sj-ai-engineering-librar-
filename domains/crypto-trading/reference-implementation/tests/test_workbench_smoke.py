@@ -28,6 +28,8 @@ class WorkbenchSmokeTests(unittest.TestCase):
             self.assertGreaterEqual(window.minimumHeight(), 720)
             self.assertIn("QPushButton:focus", window.styleSheet())
             self.assertIn("QLineEdit:focus", window.styleSheet())
+            self.assertIn("QLabel#marketState", window.styleSheet())
+            self.assertNotIn("QFrame {", window.styleSheet())
             window.resize(1380, 900)
             window.show()
             self.app.processEvents()
