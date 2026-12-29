@@ -1,5 +1,6 @@
 import os
 import unittest
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -18,6 +19,32 @@ class WorkbenchSmokeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+
+
+    def test_workbench_window_size_focus_styles_and_visual_evidence(self):
+        window = Workbench(auto_start_market=False)
+        try:
+            self.assertGreaterEqual(window.minimumWidth(), 1100)
+            self.assertGreaterEqual(window.minimumHeight(), 720)
+            self.assertIn("QPushButton:focus", window.styleSheet())
+            self.assertIn("QLineEdit:focus", window.styleSheet())
+            window.resize(1380, 900)
+            window.show()
+            self.app.processEvents()
+            self.assertTrue(window.tabs.isVisible())
+            self.assertEqual(window.tabs.count(), 9)
+
+            evidence_dir = os.environ.get("UI_EVIDENCE_DIR")
+            if evidence_dir:
+                output = Path(evidence_dir)
+                output.mkdir(parents=True, exist_ok=True)
+                self.assertTrue(window.grab().save(str(output / "sj-trader-workbench.png")))
+
+            window.resize(1600, 900)
+            self.app.processEvents()
+            self.assertEqual(window.tabs.count(), 9)
+        finally:
+            window.close()
 
     def test_workbench_has_market_dataset_research_paper_and_security_tabs(self):
         window = Workbench(auto_start_market=False)
