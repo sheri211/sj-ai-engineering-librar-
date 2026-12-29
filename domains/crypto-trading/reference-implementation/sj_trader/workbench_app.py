@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt, QThread, Signal, QTimer, QStandardPaths
 from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QTabWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QLineEdit, QComboBox, QMessageBox, QFrame, QListWidget, QTextEdit, QFileDialog,
+    QLabel, QPushButton, QLineEdit, QComboBox, QMessageBox, QListWidget, QTextEdit, QFileDialog,
 )
 
 from sj_trader.market_data import NobitexPublicMarketData, OrderBook, parse_order_book
