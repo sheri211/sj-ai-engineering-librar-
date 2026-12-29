@@ -15,6 +15,7 @@ Use the following sources as complementary methods, not as interchangeable templ
   - Upstream skill: https://github.com/vercel/examples/tree/main/.agents/skills/web-design-guidelines
   - Live rules: https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md
 - **Awesome Design Skills / TypeUI** — use its curated design-system references to inform visual direction, then adapt tokens to SJ brand, users, content and platform. Do not copy a theme's demo brand palette blindly.
+  - Browse styles: `npx typeui.sh list`; pull an approved style into a project with `npx typeui.sh pull <slug>` after documenting the adaptation.
   - Registry: https://github.com/bergside/awesome-design-skills
   - TypeUI CLI: https://github.com/bergside/typeui
 - **Playwright CLI** — agent-driven inspection of actual web pages, accessibility snapshots, responsive states, screenshots and interaction checks.
