@@ -5,7 +5,7 @@ This repository is the authoritative source for reusable SJ engineering skills a
 ## Mandatory behavior
 - Treat a request to build an application as an end-to-end product delivery task, not a code-snippet task.
 - Inspect the target repository before changing it. Preserve existing architecture and user work; never overwrite blindly.
-- Select skills from `.agents/skills/` (which maps to the canonical `skills/` catalog) using `docs/agent-routing.md`. For all UI work, also follow `docs/cross-product-ui-quality-standard.md`; for SJ Trader follow `domains/crypto-trading/docs/ui-quality-standard.md`.
+- Select skills from `.agents/skills/` (which maps to the canonical `skills/` catalog) using `docs/agent-routing.md`. For all UI work, also read `cross-platform-ui-quality` from `skills/cross-platform-ui-quality/SKILL.md` and follow `docs/cross-product-ui-quality-standard.md`; for SJ Trader follow `domains/crypto-trading/docs/ui-quality-standard.md`.
 - Work autonomously through discovery, specification, architecture, UX, implementation, tests, security, documentation, CI and release preparation.
 - Use real integrations and real data. Never invent APIs, credentials, test results, build artifacts, device compatibility or release URLs.
 - Prefer small, reviewable commits and keep changes scoped to the requested product.
