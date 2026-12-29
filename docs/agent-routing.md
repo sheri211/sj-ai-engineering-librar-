@@ -17,7 +17,7 @@ Routing selects relevant guidance; it does not grant tool permissions or authori
 |---|---|---|
 | Complete app/product delivery | autonomous-product-engineering | product-discovery-specification, software-architecture, visual-ui-ux-engineering, testing-strategy, application-security, supply-chain-security, devops-ci-cd-engineering, release-engineering |
 | Requirements, roles, workflows | product-discovery-specification | software-architecture, database-engineering |
-| UI/UX, design tokens, accessibility, RTL | visual-ui-ux-engineering | frontend-art-direction, ux-pattern-research, ui-design-systems, platform-design-system-adaptation, accessibility-wcag-engineering, responsive-rtl-engineering, interaction-motion-design, visual-regression-qa, frontend-ui-engineering, testing-strategy |
+| UI/UX, design tokens, accessibility, RTL, Taste Skill, TypeUI, Playwright CLI | cross-platform-ui-quality | visual-ui-ux-engineering, frontend-art-direction, ux-pattern-research, ui-design-systems, platform-design-system-adaptation, accessibility-wcag-engineering, responsive-rtl-engineering, interaction-motion-design, visual-regression-qa, frontend-ui-engineering, testing-strategy |
 | Visual direction, brand styling, typography, composition | frontend-art-direction | ui-design-systems, visual-ui-ux-engineering, ux-pattern-research |
 | UX patterns, information architecture, workflow research | ux-pattern-research | product-discovery-specification, visual-ui-ux-engineering, accessibility-wcag-engineering |
 | WCAG, keyboard, screen readers, inclusive UI | accessibility-wcag-engineering | ui-design-systems, frontend-ui-engineering, testing-strategy |
