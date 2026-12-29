@@ -24,7 +24,7 @@ Use the following sources as complementary methods, not as interchangeable templ
   - For a project with Playwright 1.59+: `npx playwright cli --help`
 
 The SJ Engineering Library remains the operational source for reusable internal practices:
-`frontend-art-direction`, `visual-ui-ux-engineering`, `design-system-governance`, `responsive-rtl-engineering`, `accessibility-wcag-engineering`, and `visual-regression-qa`.
+`cross-platform-ui-quality`, `frontend-art-direction`, `visual-ui-ux-engineering`, `design-system-governance`, `responsive-rtl-engineering`, `accessibility-wcag-engineering`, and `visual-regression-qa`.
 These internal skills are draft until their own behavioral evaluation gates are passed; use them as guidance, not as proof of conformance.
 
 ## 2. Required workflow for every UI change
